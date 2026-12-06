@@ -11,7 +11,7 @@ export function formatSchoolDay(value: string | null) {
   return value ? schoolDay.format(new Date(`${value}T00:00:00Z`)) : "Not recorded";
 }
 
-const tones: Record<string, string> = { paid: "badge text-success", partial: "badge text-warning", pending: "badge text-warning", reversed: "badge text-warning", overdue: "badge text-warning" };
+const tones: Record<string, string> = { paid: "badge text-success", partial: "badge text-warning", pending: "badge text-warning", reversed: "badge text-warning", overdue: "badge text-danger" };
 /** Status pill classes shared by the office fee tables, receipts and ledger; unknown statuses stay neutral. */
 export function statusTone(status: string) {
   return `${tones[status] ?? "badge bg-[var(--surface-2)]"} capitalize`;

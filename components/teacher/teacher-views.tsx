@@ -943,7 +943,7 @@ function ResultReportView() {
           <div className="empty-state">
             <h2 className="sr-only">No Results Yet</h2>
             <p>Results will appear after marks are entered for an exam or test.</p>
-            <Link href="/modules/exams" className="btn btn-primary">Open Exam / Marks</Link>
+            <Link href="/modules/exams" className="btn btn-primary">Open Marks entry</Link>
           </div>
         ) : (
           <>

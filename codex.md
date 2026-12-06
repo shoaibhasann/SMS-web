@@ -6,7 +6,7 @@ Updated 15 November 2026. Read [AGENTS.md](AGENTS.md) before editing. The [Claud
 
 | Role | Page and scope |
 | --- | --- |
-| Teacher | **Exam / Marks** at `/modules/exams` opens the scores for an assessment. The teacher can edit assessments they own and view other marks where access permits. In **Result publication** at `/modules/published-results`, a complete, currently assigned assessment can be sent as a frozen request. |
+| Teacher | **Marks entry** at `/modules/exams` opens the scores for an assessment. The teacher can edit assessments they own and view other marks where access permits. In **Result publication** at `/modules/published-results`, a complete, currently assigned assessment can be sent as a frozen request. |
 | School Admin or Principal | **Result publication** at `/modules/published-results` shows requests for the selected authorized school. Another eligible reviewer opens the snapshot and enters a reason to publish or reject. The requester and staff recorded as entering the snapshot marks cannot review it. |
 | Student or Guardian | **Published results** at `/modules/results` shows only the signed-in pupil or selected linked child. A mixed-role Guardian can use `/modules/results?view=guardian`. Family cards show the latest published revision with its original labels, score and remarks. Pending and rejected requests, peer marks and private review reasons remain private. |
 

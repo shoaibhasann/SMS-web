@@ -55,6 +55,8 @@ export function WorkspaceDialog({ open, title, titleId, description, description
   return (
     <dialog ref={dialog} role={role} aria-modal="true" aria-labelledby={headingId} aria-describedby={detailId}
       onCancel={(event) => { event.preventDefault(); if (!locked) onClose(); }}
+      // A close the browser forces (CloseWatcher) skips cancel; keep React state in step so the dialog can reopen.
+      onClose={() => { if (open) onClose(); }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();

@@ -155,7 +155,7 @@ function TeacherPublications({ client, userId }: { client: Client; userId: strin
         <button type="button" className={button} disabled={busy || !currentCandidates} onClick={() => { setAttempt((value) => value + 1); refreshPreview(); }}><RefreshCw size={15} aria-hidden="true" />Refresh assessments</button></div>
       {notice?.error && <Message notice={notice} />}
       {!currentCandidates ? <LoadingState variant="list" className="text-sm muted">Loading your assessments…</LoadingState> : currentCandidates.error ? <ErrorMessage text={currentCandidates.error} />
-        : !currentCandidates.data?.length ? <p className="text-sm muted">No current assigned assessments are available. Enter marks through Exam / Marks first.</p>
+        : !currentCandidates.data?.length ? <p className="text-sm muted">No current assigned assessments are available. Enter marks through Marks entry first.</p>
           : !selectedId ? <p className="text-sm muted">Choose an assessment to preview its complete roster.</p>
             : !currentPreview ? <LoadingState variant="list" className="text-sm muted">Loading the complete source preview…</LoadingState>
               : currentPreview.error ? <ErrorMessage text={currentPreview.error} /> : source ? <>

@@ -433,7 +433,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
             setPaymentAttempt(null);
             setPaymentReview(false);
             setPaymentError(saveError.code === "23505" && saveError.message.includes("fee_payments_transfer_reference_key")
-              ? "This UPI or bank reference already has a receipt in this school. Check Invoices & Receipts before recording it again."
+              ? "This UPI or bank reference already has a receipt in this school. Check Receipts before recording it again."
               : saveError.message);
           }
           return;
@@ -558,7 +558,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
 
   const labels = {
     fees: { title: "Fees", subtitle: "Manage student fee balances and record payments received by the school." },
-    invoices: { title: "Invoices & Receipts", subtitle: "Find, review and print school invoices and payment receipts." },
+    invoices: { title: "Receipts", subtitle: "Find, review and print school invoices and payment receipts." },
     reports: { title: "Finance Reports", subtitle: "Close the cashier day, review the fee ledger and check collections." },
   }[mode];
 

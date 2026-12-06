@@ -1057,7 +1057,7 @@ function FamilyFeeBalances({ rows, total, error, loading, href }: {
                   <dt className="text-xs muted">{label}</dt><dd className="break-words font-semibold tabular-nums">{value === null ? "Needs review" : formatFeeMoney(value)}</dd>
                 </div>)}
               </dl>
-              <p className={`badge capitalize ${fee.status === "paid" ? "text-success" : ["pending", "overdue", "review_required"].includes(fee.status) ? "text-warning" : ""}`}>{fee.status.replaceAll("_", " ")}</p>
+              <p className={`badge capitalize ${fee.status === "paid" ? "text-success" : fee.status === "overdue" ? "text-danger" : ["pending", "review_required"].includes(fee.status) ? "text-warning" : ""}`}>{fee.status.replaceAll("_", " ")}</p>
             </li>)}
           </ul>
         </>}
@@ -1332,12 +1332,7 @@ function AdminDashboard({ schoolId, userId, role, schoolRoles }: { schoolId: str
 
       const [
         studentsResult,
-        teachersResult,
-        parentsResult,
-        classesResult,
-        sectionsResult,
         attendanceResult,
-        todayLogsResult,
         upcomingResult,
         completedAssessmentsResult,
         recentLogsResult,
@@ -1345,15 +1340,10 @@ function AdminDashboard({ schoolId, userId, role, schoolRoles }: { schoolId: str
         financeResult,
       ] = await Promise.all([
         supabase.from("students").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
-        supabase.from("teachers").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
-        supabase.from("parents").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
-        supabase.from("classes").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
-        supabase.from("sections").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
         loadSchoolAttendanceCounts(supabase, activeSchoolId, today).then(
           (data) => ({ data, error: null }),
           (error: unknown) => ({ data: null, error }),
         ),
-        supabase.from("class_logs").select("id,teacher_id,class_id,section_id").eq("school_id", schoolId).eq("log_date", today),
         principal ? loadPrincipalUpcoming(supabase, activeSchoolId, today, weekEnd)
           : supabase.from("teacher_assessments").select("id,name,assessment_date,maximum_marks,class_id,section_id,subject_id", { count: "exact" }).eq("school_id", schoolId).gte("assessment_date", today).lte("assessment_date", weekEnd).order("assessment_date", { ascending: true }).limit(10),
         principal ? Promise.resolve<AssessmentRead>({ data: [], error: null })
@@ -1369,12 +1359,7 @@ function AdminDashboard({ schoolId, userId, role, schoolRoles }: { schoolId: str
 
       const queryErrors = [
         ["students", studentsResult.error],
-        ["teachers", teachersResult.error],
-        ["parents", parentsResult.error],
-        ["classes", classesResult.error],
-        ["sections", sectionsResult.error],
         ["attendance today", attendanceResult.error],
-        ["today's class logs", todayLogsResult.error],
         ["upcoming assessments", upcomingResult.error],
         ["completed assessments", completedAssessmentsResult.error],
         ["recent academic logs", recentLogsResult.error],
@@ -1507,10 +1492,13 @@ function AdminDashboard({ schoolId, userId, role, schoolRoles }: { schoolId: str
   const recentHomework = recentSchoolActivities.filter((activity) => activity.activity_type === "homework").slice(0, 4);
   const schoolName = publishedResults[0]?.metadata.school_name;
   const examsHref = getNavigationModules(role, schoolRoles).some((item) => item.key === "exams") ? "/modules/exams" : undefined;
+  const statusCounts = overview.attendanceStatuses ? Object.values(overview.attendanceStatuses) : [];
+  // Show attendance only when every status count is a valid, non-negative number.
+  const attendanceValid = statusCounts.length > 0 && statusCounts.every((count) => Number.isInteger(count) && count >= 0);
   const todayFigures = [
     ["Student records", overview.students],
-    ["Marked present", overview.attendanceStatuses?.present],
-    ["Marked absent", overview.attendanceStatuses?.absent],
+    ["Marked present", attendanceValid ? overview.attendanceStatuses?.present : null],
+    ["Marked absent", attendanceValid ? overview.attendanceStatuses?.absent : null],
     ["Collected today", overview.todayCollection === null ? null : formatFeeMoney(overview.todayCollection)],
     ["Collected this month", overview.monthCollection === null ? null : formatFeeMoney(overview.monthCollection)],
   ] as const;

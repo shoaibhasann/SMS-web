@@ -311,7 +311,7 @@ function OfficeWeek({ client, schoolId, yearId, classId, sectionId, setup, onLoc
       <p className="text-sm muted">{timetableDays[removal.day_of_week - 1] ?? "Unconfigured day"} · Period {removal.period_no} · {removal.subject_name ?? "Unconfigured subject"}. It will disappear from the shared timetable. Attendance and learning records are preserved.</p>
       <div className="flex flex-wrap gap-3"><button type="button" className="btn btn-danger" disabled={saving} onClick={() => void mutate("remove", null, removal)}><Trash2 size={16} aria-hidden="true" />{saving ? "Removing period…" : "Confirm remove period"}</button><button type="button" className={button} disabled={saving} onClick={clear}>Keep period</button></div>
     </section>}
-    {draft ? <WorkspaceTabPanel group={weekTabGroup} tab="schedule" activeTab={weekTab}>{schedule}</WorkspaceTabPanel> : schedule}
+    <div {...(draft ? { role: "tabpanel", id: `${weekTabGroup}-panel-schedule`, "aria-labelledby": `${weekTabGroup}-tab-schedule`, hidden: weekTab !== "schedule", tabIndex: 0 } : {})}>{schedule}</div>
   </div>;
 }
 

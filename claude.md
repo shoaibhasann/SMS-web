@@ -4,7 +4,7 @@ Use [AGENTS.md](AGENTS.md) for repository instructions and [codex.md](codex.md) 
 
 ## Assessment workflow
 
-- Teachers enter scores in **Exam / Marks** and submit completed, fully marked assessments in **Result publication**. The marks editor opens in a dialog with Save feedback beside its actions. A confirmed submission moves attention to **My publication requests**, where pending and unchanged published assessments stay in history.
+- Teachers enter scores in **Marks entry** and submit completed, fully marked assessments in **Result publication**. The marks editor opens in a dialog with Save feedback beside its actions. A confirmed submission moves attention to **My publication requests**, where pending and unchanged published assessments stay in history.
 - An independent School Admin or Principal opens the saved snapshot in **Result publication** and reviews it with a reason. The reviewer must be separate from the requester and the staff who entered the captured marks.
 - Students and linked Guardians use **Published results**. They see their pupil’s latest published revision, and the family layout keeps the score and print action together. The child selector is available when a Guardian has multiple choices or needs to recover from an unavailable link.
 

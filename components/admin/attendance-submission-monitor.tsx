@@ -116,7 +116,7 @@ export function AttendanceSubmissionMonitor({ schoolId, userId, settings = false
 
   const loading = !sessionChanged && response?.key !== key;
   if (renderSummary) {
-    const current = loading || sessionChanged || error ? null : record;
+    const current = sessionChanged ? null : record;
     const incomplete = current?.calendar_day?.is_working === false ? 0
       : current?.session_state === "active" ? current.sections.filter((section) => section.status !== "complete").length : null;
     return renderSummary({ incomplete, rosterIssues: current?.roster_issue_count ?? 0, loading });
