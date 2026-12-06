@@ -23,11 +23,11 @@ type Access = Awaited<ReturnType<typeof loadSchoolManagementAccess>>;
 type Client = ReturnType<typeof createClient>;
 type Editor = { details: SchoolDetails; reason: string; revision: number };
 
-export function SchoolSettingsWorkspace({ userId }: { userId: string }) {
-  return <OwnSchoolSettings key={userId} userId={userId} />;
+export function SchoolSettingsWorkspace({ userId, profileOnly = false }: { userId: string; profileOnly?: boolean }) {
+  return <OwnSchoolSettings key={userId} userId={userId} profileOnly={profileOnly} />;
 }
 
-function OwnSchoolSettings({ userId }: { userId: string }) {
+function OwnSchoolSettings({ userId, profileOnly }: { userId: string; profileOnly: boolean }) {
   const [client] = useState(createClient);
   const [access, setAccess] = useState<Access>();
   const [schoolId, setSchoolId] = useState("");
@@ -62,9 +62,9 @@ function OwnSchoolSettings({ userId }: { userId: string }) {
     <header className="flex items-start gap-3">
       <div className="rounded-2xl bg-[var(--surface-2)] p-3 text-[var(--primary)]"><Building2 size={24} aria-hidden="true" /></div>
       <div><p className="text-xs font-semibold uppercase tracking-wider muted">School workspace</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">School settings</h1>
-        <p className="mt-2 text-sm leading-6 muted">Keep your school details current and follow the connected setup steps.</p>
-        <a href="#attendance-calendar" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline">Calendar &amp; daily attendance rules</a></div>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{profileOnly ? "School profile" : "School settings"}</h1>
+        <p className="mt-2 text-sm leading-6 muted">{profileOnly ? "View and manage your school’s contact and affiliation details." : "Keep your school details current and follow the connected setup steps."}</p>
+        {!profileOnly && <a href="#attendance-calendar" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline">Calendar &amp; daily attendance rules</a>}</div>
     </header>
     {sessionChanged ? <section className="card space-y-3 p-5"><p role="alert">Your sign-in changed. Reopen school settings after signing in.</p><Link href="/login" className={button}>Return to sign in</Link></section>
       : error ? <section className="card space-y-3 p-5"><p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>
@@ -77,12 +77,14 @@ function OwnSchoolSettings({ userId }: { userId: string }) {
               </select>
               {(locked || policyLocked || calendarLocked || lateAlertsLocked) && <span className="block text-xs font-normal muted">Finish or cancel the current edit before switching schools.</span>}
             </label>
-            {selected && <SchoolDataImport school={selected} />}
-            {selected && access.schoolAdminIds?.includes(selected.id) && <SchoolDataExport school={selected} />}
-            {selected && <SchoolAttendanceCalendar client={client} schoolId={selected.id} userId={userId} onLock={setCalendarLocked} />}
-            {selected && <SchoolLateAlertSettings key={`late-alerts:${selected.id}:${userId}`} schoolId={selected.id} userId={userId} onLock={setLateAlertsLocked} />}
+            {selected && !profileOnly && <>
+              <SchoolDataImport school={selected} />
+              {access.schoolAdminIds?.includes(selected.id) && <SchoolDataExport school={selected} />}
+              <SchoolAttendanceCalendar client={client} schoolId={selected.id} userId={userId} onLock={setCalendarLocked} />
+              <SchoolLateAlertSettings key={`late-alerts:${selected.id}:${userId}`} schoolId={selected.id} userId={userId} onLock={setLateAlertsLocked} />
+            </>}
             {selected && <SchoolEditor key={selected.id} client={client} schoolId={selected.id} userId={userId} onLock={setLocked} />}
-            {selected && <SchoolStaffMfaPolicy key={`mfa-${selected.id}`} client={client} schoolId={selected.id} userId={userId} onLock={setPolicyLocked} />}
+            {selected && !profileOnly && <SchoolStaffMfaPolicy key={`mfa-${selected.id}`} client={client} schoolId={selected.id} userId={userId} onLock={setPolicyLocked} />}
           </>}
   </div>;
 }

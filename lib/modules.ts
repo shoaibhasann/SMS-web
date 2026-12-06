@@ -51,7 +51,7 @@ export const roleLabels: Record<UiRole, string> = {
 };
 
 // Principal has no workspace yet for these keys; listing them would open a dead-end page.
-const principalUnbuilt = ["exams", "results", "events", "library", "transport", "inventory", "hr-payroll", "leave", "profile", "documents"];
+const principalUnbuilt = ["exams", "results", "profile"];
 
 // Each role lists only modules that route to a real workspace for that role.
 const roleModuleKeys: Record<UiRole, readonly string[]> = {
@@ -70,10 +70,15 @@ const roleModuleKeys: Record<UiRole, readonly string[]> = {
     "notices",
     "profile",
     "teacher-assignments",
+    "leave",
   ],
   finance: ["fees", "advance-credit", "invoices", "finance-reports", "notices"],
   reception: ["notices"],
   student: [
+    "library",
+    "transport",
+    "events",
+    "documents",
     "attendance",
     "student-leave",
     "class-logs",
@@ -93,6 +98,10 @@ const roleModuleKeys: Record<UiRole, readonly string[]> = {
     "notifications",
   ],
   parent: [
+    "library",
+    "transport",
+    "events",
+    "documents",
     "attendance",
     "student-leave",
     "class-logs",

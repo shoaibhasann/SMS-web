@@ -104,6 +104,7 @@ export async function loadSchoolManagementAccess(
   client: SupabaseClient,
   task: string,
   schoolRoles: readonly string[],
+  { allowGlobalAdmin = true }: { allowGlobalAdmin?: boolean } = {},
 ) {
   const { data: { user }, error } = await client.auth.getUser();
   if (error || !user) throw new Error(`Sign in again to manage ${task}.`);
@@ -111,7 +112,7 @@ export async function loadSchoolManagementAccess(
   const roles = await readPages<{ role: string; school_id: string | null }>((from, to) => client
     .from("user_roles").select("role,school_id", { count: "exact" })
     .eq("user_id", user.id).order("id").range(from, to), "School permissions could not be loaded");
-  const globalAdmin = roles.some((row) => row.role === "super_admin" && row.school_id === null);
+  const globalAdmin = allowGlobalAdmin && roles.some((row) => row.role === "super_admin" && row.school_id === null);
   const schoolIds = [...new Set(roles.flatMap((row) =>
     schoolRoles.includes(row.role) && row.school_id ? [row.school_id] : [],
   ))];

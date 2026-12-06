@@ -28,6 +28,28 @@ function fixture() {
 afterEach(() => vi.useRealTimers());
 
 describe('private academic binary proxy', () => {
+  it('serves only the checked school PDF and withholds it when sharing is withdrawn during download', async () => {
+    const body = { kind: 'school-document', id: id(3) };
+    const schoolPdf = { ...grant, kind: body.kind, bucket: 'school-assets', path: `${id(2)}/documents/${id(3)}.pdf` };
+    const f = fixture();
+    f.state.before = f.state.after = schoolPdf;
+    const response = await f.run(request(body));
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+    expect(f.fetcher.mock.calls[0][0]).toContain('/rpc/authorize_private_school_document');
+    expect(JSON.parse(String(f.fetcher.mock.calls[0][1]?.body))).toEqual({ p_id: id(3) });
+    expect(f.fetcher.mock.calls[1][0]).toContain('/storage/v1/object/school-assets/' + schoolPdf.path);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+
+    const withdrawn = fixture();
+    withdrawn.state.before = schoolPdf;
+    withdrawn.state.denyAfter = 403;
+    expect((await withdrawn.run(request(body))).status).toBe(404);
+
+    const wrongPath = fixture();
+    wrongPath.state.before = { ...schoolPdf, path: `${id(2)}/documents/${id(4)}.pdf` };
+    expect((await wrongPath.run(request(body))).status).toBe(503);
+    expect(wrongPath.fetcher).toHaveBeenCalledTimes(1);
+  });
   it('checks caller grants twice and fetches only the exact fixed project object with a server key', async () => {
     const f = fixture(), response = await f.run();
     expect(response.status).toBe(200); expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);

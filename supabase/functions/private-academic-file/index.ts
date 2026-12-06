@@ -1,5 +1,5 @@
 type Environment = { url: string; publishableKey: string; secretKey: string };
-type Kind = 'submission' | 'activity' | 'material';
+type Kind = 'submission' | 'activity' | 'material' | 'school-document';
 type Grant = {
   user_id: string; school_id: string; kind: Kind; id: string; bucket: string; path: string;
   file_name: string; content_type: string; byte_size: number; version: string;
@@ -42,13 +42,17 @@ async function boundedBytes(response: Response | Request, maximum: number, timeo
 }
 function checkedGrant(value: unknown, kind: Kind, id: string): Grant {
   const row = record(value);
+  const schoolPdf = kind === 'school-document';
+  const validBucket = schoolPdf
+    ? row.bucket === 'school-assets' && row.path === `${row.school_id}/documents/${id}.pdf` && row.content_type === 'application/pdf'
+    : ['homework-submissions', 'study-materials'].includes(String(row.bucket));
   if (!uuid(row.user_id) || !uuid(row.school_id) || row.kind !== kind || row.id !== id
-    || !['homework-submissions', 'study-materials'].includes(String(row.bucket)) || typeof row.path !== 'string'
+    || !validBucket || typeof row.path !== 'string'
     || row.path.length > 600 || row.path.split('/')[0] !== row.school_id || row.path.split('/').some(part => !part || part === '.' || part === '..' || !/^[a-zA-Z0-9._-]+$/.test(part))
     || typeof row.file_name !== 'string' || !row.file_name.trim() || row.file_name.length > 240
     || !['application/pdf', 'image/jpeg', 'image/png', 'text/plain', 'application/octet-stream'].includes(String(row.content_type))
     || typeof row.byte_size !== 'number' || !Number.isSafeInteger(row.byte_size) || row.byte_size < 1
-    || row.byte_size > (row.bucket === 'homework-submissions' ? 10 : 20) * 1024 * 1024
+    || row.byte_size > (schoolPdf ? 5 : row.bucket === 'homework-submissions' ? 10 : 20) * 1024 * 1024
     || typeof row.version !== 'string' || !/^[a-f0-9]{64}$/.test(row.version)) throw new Error('Grant unavailable');
   return { user_id: row.user_id, school_id: row.school_id, kind, id, bucket: row.bucket as string, path: row.path, file_name: row.file_name,
     content_type: row.content_type as string, byte_size: row.byte_size, version: row.version };
@@ -65,16 +69,18 @@ export async function privateAcademicFile(request: Request, environment: Environ
   let input: { kind: Kind; id: string };
   try {
     const body = record(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request, 256, 1000))));
-    if (Object.keys(body).length !== 2 || !['submission', 'activity', 'material'].includes(String(body.kind)) || !uuid(body.id)) return failure(400);
+    if (Object.keys(body).length !== 2 || !['submission', 'activity', 'material', 'school-document'].includes(String(body.kind)) || !uuid(body.id)) return failure(400);
     input = { kind: body.kind as Kind, id: body.id };
   } catch { return failure(400); }
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(environment.url) || !environment.publishableKey || !environment.secretKey || environment.publishableKey === environment.secretKey) return failure(503);
   const origin = environment.url.replace(/\/$/, ''), signal = AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]);
+  const schoolPdf = input.kind === 'school-document';
   const grant = async (): Promise<{ status: number } | { value: Grant }> => {
-    const response = await fetcher(`${origin}/rest/v1/rpc/authorize_private_academic_file`, {
+    const rpc = schoolPdf ? 'authorize_private_school_document' : 'authorize_private_academic_file';
+    const response = await fetcher(`${origin}/rest/v1/rpc/${rpc}`, {
       method: 'POST', cache: 'no-store', redirect: 'error', signal,
       headers: { apikey: environment.publishableKey, Authorization: authorization, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-      body: JSON.stringify({ p_kind: input.kind, p_id: input.id }),
+      body: JSON.stringify(schoolPdf ? { p_id: input.id } : { p_kind: input.kind, p_id: input.id }),
     });
     if (!response.ok) { await response.body?.cancel(); return { status: [400, 401, 403, 404].includes(response.status) ? response.status === 401 ? 401 : 404 : 503 } as const; }
     return { value: checkedGrant(JSON.parse(new TextDecoder().decode(await boundedBytes(response, 4096))), input.kind, input.id) } as const;
@@ -92,6 +98,7 @@ export async function privateAcademicFile(request: Request, environment: Environ
     if (!response.ok || response.status !== 200) { await response.body?.cancel(); return failure(response.status === 404 ? 404 : 503); }
     const bytes = await boundedBytes(response, allowed.byte_size);
     if (bytes.byteLength !== allowed.byte_size || signal.aborted) return failure(503);
+    if (schoolPdf && String.fromCharCode(...bytes.slice(0, 5)) !== '%PDF-') return failure(503);
     if (allowed.bucket === 'homework-submissions') {
       const ext = allowed.path.split('.').at(-1), expected = ext === 'pdf' ? 'application/pdf' : ext === 'png' ? 'image/png' : ['jpg', 'jpeg'].includes(ext ?? '') ? 'image/jpeg' : null;
       const valid = ext === 'pdf' ? String.fromCharCode(...bytes.slice(0, 5)) === '%PDF-' : ext === 'png' ? [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => bytes[i] === n) : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;

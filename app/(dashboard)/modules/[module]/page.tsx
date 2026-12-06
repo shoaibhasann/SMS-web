@@ -22,6 +22,11 @@ import { NoticeInbox } from "@/components/notices/notice-inbox";
 import { AdminFinanceWorkspace } from "@/components/admin/admin-finance-workspace";
 import { AdminAcademicSetupWorkspace } from "@/components/admin/admin-academic-setup-workspace";
 import { SchoolSettingsWorkspace } from "@/components/admin/school-settings-workspace";
+import { SchoolEventsWorkspace } from "@/components/admin/school-events-workspace";
+import { SchoolDocumentsWorkspace } from "@/components/admin/school-documents-workspace";
+import { SchoolPublications } from "@/components/family/school-publications";
+import { InventoryWorkspace } from "@/components/operations/inventory-workspace";
+import { StaffOperationsWorkspace } from "@/components/operations/staff-operations-workspace";
 import { AdminAttendanceWorkspace } from "@/components/admin/admin-attendance-workspace";
 import { OfficialAttendanceReports } from "@/components/admin/official-attendance-reports";
 import { AuditHistoryWorkspace } from "@/components/admin/audit-history-workspace";
@@ -34,8 +39,6 @@ import { FamilyNotificationInbox } from "@/components/family/family-notification
 import { TeacherDirectoryWorkspace } from "@/components/admin/teacher-directory-workspace";
 import { StudentRosterWorkspace } from "@/components/admin/student-roster-workspace";
 import { ParentDirectoryWorkspace } from "@/components/admin/parent-directory-workspace";
-import { AdminDemoWorkspace } from "@/components/admin/admin-demo-workspace";
-import type { AdminDemoModule } from "@/lib/admin/admin-demo-service";
 import { TeacherAttendanceRegister } from "@/components/academic/teacher-attendance-register";
 import { FamilyAttendanceRegister } from "@/components/academic/family-attendance-register";
 import { FamilyReceipts } from "@/components/finance/family-receipts";
@@ -45,6 +48,7 @@ import { TeacherAssignmentsWorkspace } from "@/components/academic/teacher-assig
 import { StudentLeaveWorkspace } from "@/components/family/student-leave-workspace";
 import { TimetableWorkspace } from "@/components/academic/timetable-workspace";
 import { ResultPublicationWorkspace } from "@/components/academic/result-publication-workspace";
+import { SchoolOperationsWorkspace } from "@/components/operations/school-operations-workspace";
 
 const supabase = createClient();
 
@@ -67,8 +71,8 @@ function ModuleContent() {
   const exactInvoice = exactFee || exactPayment;
   const exactExam = moduleName === "exams" && searchParams.has("assessment");
   const studentExamView = moduleName === "exams" && (exactExam || searchParams.get("view") === "student");
-  const guardianView = (exactHomework || ["attendance", "notifications", "notices", "profile", "advance-credit", "invoices", "student-leave", "timetable", "exams", "results", "result-report", "published-results",
-    "class-logs", "classwork", "homework", "assignments", "projects", "study-material", "missed-activities"].includes(moduleName))
+  const guardianView = (exactHomework || ["attendance", "notifications", "notices", "profile", "advance-credit", "invoices", "student-leave", "timetable", "exams", "results", "result-report", "published-results", "documents", "events",
+    "class-logs", "classwork", "homework", "assignments", "projects", "study-material", "missed-activities", "library", "transport"].includes(moduleName))
     && searchParams.get("view") === "guardian";
   const scopedRole = guardianView ? "parent" : exactHomework || exactInvoice || studentExamView ? "student" : null;
   const initialChildId = searchParams.get("child") ?? undefined;
@@ -199,6 +203,10 @@ function ModuleContent() {
     );
   }
   const verifiedUserId = access.userId;
+
+  if ((moduleName === "library" || moduleName === "transport") && (access.role === "admin" || access.role === "principal" || access.role === "student" || access.role === "parent")) {
+    return <AppShell key={access.userId} userId={access.userId} role={access.role}><SchoolOperationsWorkspace kind={moduleName} role={access.role} userId={access.userId} initialChildId={initialChildId} /></AppShell>;
+  }
 
   if ((moduleName === "published-results" || ((access.role === "parent" || access.role === "student")
     && (moduleName === "results" || moduleName === "result-report")))
@@ -407,15 +415,36 @@ function ModuleContent() {
     return <AppShell key={access.userId} userId={access.userId} role={access.role}><OfficialAttendanceReports key={`${access.userId}:${access.role}`} userId={access.userId} role={access.role} /></AppShell>;
   }
 
-  if (moduleName === "settings" && (access.role === "admin" || access.role === "principal")) {
-    return <AppShell key={access.userId} userId={access.userId} role={access.role}><SchoolSettingsWorkspace key={access.userId} userId={access.userId} /></AppShell>;
+  if (moduleName === "events" && (access.role === "admin" || access.role === "principal")) {
+    return <AppShell key={access.userId} userId={access.userId} role={access.role}><SchoolEventsWorkspace key={access.userId} userId={access.userId} /></AppShell>;
   }
 
-  if (access.role === "admin" && [
-    "events",
-    "library", "transport", "inventory", "hr-payroll", "leave", "profile", "documents",
-  ].includes(moduleName)) {
-    return <AppShell key={access.userId} userId={access.userId} role="admin"><AdminDemoWorkspace module={moduleName as AdminDemoModule} /></AppShell>;
+  if (moduleName === "documents" && (access.role === "admin" || access.role === "principal")) {
+    return <AppShell key={access.userId} userId={access.userId} role={access.role}><SchoolDocumentsWorkspace key={access.userId} userId={access.userId} /></AppShell>;
+  }
+
+  if ((moduleName === "events" || moduleName === "documents") && (access.role === "student" || access.role === "parent")) {
+    return <AppShell key={access.userId} userId={access.userId} role={access.role}>
+      <SchoolPublications key={`${access.userId}:${access.role}:${moduleName}`} userId={access.userId} role={access.role} mode={moduleName} />
+    </AppShell>;
+  }
+
+  if ((moduleName === "settings" && (access.role === "admin" || access.role === "principal")) || (moduleName === "profile" && access.role === "admin")) {
+    return <AppShell key={access.userId} userId={access.userId} role={access.role}>
+      <SchoolSettingsWorkspace key={`${access.userId}:${moduleName}`} userId={access.userId} profileOnly={moduleName === "profile"} />
+    </AppShell>;
+  }
+
+  if (moduleName === "inventory" && (access.role === "admin" || access.role === "principal")) {
+    return <AppShell key={access.userId} userId={access.userId} role={access.role}><InventoryWorkspace key={access.userId} userId={access.userId} /></AppShell>;
+  }
+
+  if ((moduleName === "hr-payroll" || moduleName === "leave") &&
+    (access.role === "admin" || access.role === "principal" || (access.role === "teacher" && moduleName === "leave"))) {
+    return <AppShell key={access.userId} userId={access.userId} role={access.role}>
+      <StaffOperationsWorkspace key={`${access.userId}:${access.role}:${moduleName}`} userId={access.userId} module={moduleName}
+        role={access.role === "admin" ? "school_admin" : access.role} />
+    </AppShell>;
   }
 
   if (["class-logs", "classwork", "homework", "assignments", "projects", "study-material", "missed-activities"].includes(moduleName)) {
