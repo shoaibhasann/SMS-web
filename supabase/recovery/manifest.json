@@ -1423,6 +1423,62 @@
       "version": "20261112150000",
       "name": "teacher_attendance_register_prefilter",
       "provenance": "Follow-up fix added 12 Nov 2026 after the hosted rollout; applied to hosted 12 November 2026 as ledger version 20261112162435; exact hosted ledger SQL verified."
+    },
+    {
+      "path": "supabase/migrations/20261118212318_govern_school_events.sql",
+      "sha256": "a0a29a9a096752327341ce2e315750d7bab69f1c1261511c6c98e351593a5ac4",
+      "kind": "pending",
+      "version": "20261118212318",
+      "name": "govern_school_events",
+      "provenance": "Local forward source for the governed School Admin and Principal Events & Calendar workspace."
+    },
+    {
+      "path": "supabase/migrations/20261119115253_govern_library_and_transport.sql",
+      "sha256": "ae63abda9afeee96c3008833661c7b493db94d3d2bf5c11fb4fa219890be3293",
+      "kind": "pending",
+      "version": "20261119115253",
+      "name": "govern_library_and_transport",
+      "provenance": "Local forward source for Office Library and Transport and scoped family reads."
+    },
+    {
+      "path": "supabase/migrations/20261119115400_publish_school_documents_and_events.sql",
+      "sha256": "5c61f71fadde58f849a5982b7eed253e1898e1239152a262f200046c5f3b7077",
+      "kind": "pending",
+      "version": "20261119115400",
+      "name": "publish_school_documents_and_events",
+      "provenance": "Local forward source for governed school PDFs and explicitly shared school events."
+    },
+    {
+      "path": "supabase/migrations/20261119115500_govern_school_inventory.sql",
+      "sha256": "19375ca98618db90f560a27d4ae786ec3562f09fe53041d5d7263a3aa563758e",
+      "kind": "pending",
+      "version": "20261119115500",
+      "name": "govern_school_inventory",
+      "provenance": "Local forward source for school stock catalogue and atomic movement recording."
+    },
+    {
+      "path": "supabase/migrations/20261119115600_govern_staff_operations.sql",
+      "sha256": "7783a986a74ce994352d91c1c729d89fde7813df829141430ac32c676dfb3632",
+      "kind": "pending",
+      "version": "20261119115600",
+      "name": "govern_staff_operations",
+      "provenance": "Local forward source for school HR/payroll registers and governed staff leave decisions."
+    },
+    {
+      "path": "supabase/migrations/20261206090000_close_office_role_gaps.sql",
+      "sha256": "88240571e317e6373e79456e9ae9906ea8f0815d850f8cb3a6262270572e5e68",
+      "kind": "pending",
+      "version": "20261206090000",
+      "name": "close_office_role_gaps",
+      "provenance": "Local forward source closing office-role access gaps (pupil login guard, Reception fee access, office attendance/academic reads, duplicate fee structures and transfer references)."
+    },
+    {
+      "path": "supabase/migrations/20261206091000_require_live_staff_session.sql",
+      "sha256": "b6808efb3ae6ab6fd1c646b8fcedd1120f45c2604ed4c38cbd2b24395896beff",
+      "kind": "pending",
+      "version": "20261206091000",
+      "name": "require_live_staff_session",
+      "provenance": "Local forward source requiring a live native Auth session for staff AAL1 requests when MFA is optional (SEC-02)."
     }
   ],
   "excluded": [
@@ -1461,5 +1517,5 @@
     "sha256": "a83536d73026177787fe6c08018914d658c5aef1cb3b4db8bfa985dd4d6a1ca9",
     "scope": "Synthetic local managed-service contract; not real Supabase Auth/Storage."
   },
-  "order_sha256": "310918f14d47965c747245f2003dccc9936dbe14dd237d0f17f66c0645299ab2"
+  "order_sha256": "6257d833fec8b483e739f90eb5255ef2680c6f11619a3027ef340b5f7ba7ad30"
 }

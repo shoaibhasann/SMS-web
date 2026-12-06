@@ -66,7 +66,7 @@ afterEach(async()=>{ await db.exec("rollback"); });
 afterAll(async()=>{ await db?.close(); });
 
 describe("source-ID academic file grants and proxy-only private byte access",()=>{
-  it.each([id.studentUserA,id.guardianA,id.teacherA,id.adminA,principal,office])("authorizes existing row visibility for live identity %s without returning a URL or secret",async(user)=>{
+  it.each([id.studentUserA,id.guardianA,id.teacherA,id.adminA,principal])("authorizes existing row visibility for live identity %s without returning a URL or secret",async(user)=>{
     const before=await canonical();
     const value=await grant(user);
     expect(Object.keys(value).sort()).toEqual(["user_id","school_id","kind","id","bucket","path","file_name","content_type","byte_size","version"].sort());
@@ -89,7 +89,7 @@ describe("source-ID academic file grants and proxy-only private byte access",()=
     })).toEqual([]);
   });
 
-  it.each([id.studentUserB,id.adminB,unassignedTeacher])("denies other-school or same-school unassigned identity %s for all source kinds",async(user)=>{
+  it.each([id.studentUserB,id.adminB,unassignedTeacher,office])("denies other-school or same-school unassigned identity %s for all source kinds",async(user)=>{
     await denied(grant(user)); await denied(grant(user,"activity",activity)); await denied(grant(user,"material",material));
   });
 
@@ -114,9 +114,13 @@ describe("source-ID academic file grants and proxy-only private byte access",()=
     const sharedPath=`${id.schoolA}/shared/${randomUUID()}.txt`,sharedMaterial=randomUUID();
     await actor(id.adminA,"insert into storage.objects(bucket_id,name,owner_id,metadata) values('study-materials',$1,$2,'{\"size\":20,\"mimetype\":\"text/plain\"}')",[sharedPath,id.adminA],{ operation:"object.upload" });
     await db.query("insert into public.study_materials(id,school_id,title,file_url,published_at) values($1,$2,'Office-published shared notes',$3,now())",[sharedMaterial,id.schoolA,sharedPath]);
-    for(const user of [id.studentUserA,id.guardianA,id.adminA,principal,office])
+    for(const user of [id.studentUserA,id.guardianA,id.adminA,principal])
       expect(await grant(user,"material",sharedMaterial)).toMatchObject({ path:sharedPath,school_id:id.schoolA });
     await denied(grant(unassignedTeacher,"material",sharedMaterial));
+  });
+
+  it("gives a same-school accountant no academic file grant (finance has no academic role)",async()=>{
+    await denied(grant(office)); await denied(grant(office,"activity",activity)); await denied(grant(office,"material",material));
   });
 
   it.each([id.studentUserA,id.guardianA,id.teacherA,id.adminA,principal,office])("denies revoked session %s with all stored source facts unchanged",async(user)=>{

@@ -38,22 +38,24 @@ const demandLimitHints: Record<string, string> = {
 
 function readPaymentAttempt(key: string): PaymentAttempt | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    // localStorage keeps an unconfirmed request across a closed tab, so a re-entry resumes it instead of creating a second receipt.
+    const saved = JSON.parse(localStorage.getItem(key) ?? sessionStorage.getItem(key) ?? "null");
     if (saved && ["requestId", "feeId", "amount", "method", "reference"].every((field) => typeof saved[field] === "string")) {
       return saved as PaymentAttempt;
     }
   } catch {
-    // This browser may block session storage.
+    // This browser may block storage.
   }
   return null;
 }
 
 function savePaymentAttempt(key: string, attempt: PaymentAttempt | null) {
   try {
-    if (attempt) sessionStorage.setItem(key, JSON.stringify(attempt));
-    else sessionStorage.removeItem(key);
+    if (attempt) localStorage.setItem(key, JSON.stringify(attempt));
+    else localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
   } catch {
-    // The current page keeps the same request ID when session storage is unavailable.
+    // The current page keeps the same request ID when storage is unavailable.
   }
 }
 
@@ -103,6 +105,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
   const resolvedUser = useRef("");
   const [canReviewChanges, setCanReviewChanges] = useState(false);
   const [feeChangeBusy, setFeeChangeBusy] = useState(false);
+  const [structureSaving, setStructureSaving] = useState(false);
   const [financeSummary, setFinanceSummary] = useState<OfficeFinanceSummary>();
   const [paymentStorageKey, setPaymentStorageKey] = useState("");
   const [currentYearId, setCurrentYearId] = useState("");
@@ -410,7 +413,9 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
           if (mounted.current) {
             setPaymentAttempt(null);
             setPaymentReview(false);
-            setPaymentError(saveError.message);
+            setPaymentError(saveError.code === "23505" && saveError.message.includes("fee_payments_transfer_reference_key")
+              ? "This UPI or bank reference already has a receipt in this school. Check Invoices & Receipts before recording it again."
+              : saveError.message);
           }
           return;
         }
@@ -506,9 +511,10 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
 
   async function createFeeStructure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!schoolId || !currentYearId || !structureName.trim() || !Number(structureAmount) || feeChangeBusy) return;
+    if (!schoolId || !currentYearId || !structureName.trim() || !Number(structureAmount) || feeChangeBusy || structureSaving) return;
     setError("");
     setLocalMessage("");
+    setStructureSaving(true);
     try {
       const { error: saveError } = await supabase.from("fee_structures").insert({
         school_id: schoolId,
@@ -523,7 +529,11 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
       await load();
     } catch (saveError) {
       logError("Admin fee structure save failed", saveError);
-      setError("Fee structure could not be saved. Check your school access and try again.");
+      setError(saveError && typeof saveError === "object" && "code" in saveError && saveError.code === "23505"
+        ? "A fee structure with this name and frequency already exists for this session. Edit the existing one instead."
+        : "Fee structure could not be saved. Check your school access and try again.");
+    } finally {
+      setStructureSaving(false);
     }
   }
 
@@ -599,7 +609,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
             <label className="space-y-1.5 text-sm font-medium">Fee Category<select value={structureName} onChange={(event) => setStructureName(event.target.value)} className="field">{["Admission Fee", "Tuition Fee", "Annual Fee", "Transport", "Other"].map((item) => <option key={item}>{item}</option>)}</select></label>
             <label className="space-y-1.5 text-sm font-medium">Frequency<select value={structureFrequency} onChange={(event) => setStructureFrequency(event.target.value)} className="field"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half_yearly">Half-yearly</option><option value="yearly">Yearly</option><option value="custom">Custom</option></select></label>
             <label className="space-y-1.5 text-sm font-medium">Amount<input required type="number" min="0.01" step="0.01" value={structureAmount} onChange={(event) => setStructureAmount(event.target.value)} className="field" /></label>
-            <button disabled={!currentYearId || feeChangeBusy} className="self-end rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Add Fee Structure</button>
+            <button disabled={!currentYearId || feeChangeBusy || structureSaving} className="self-end rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{structureSaving ? "Saving…" : "Add Fee Structure"}</button>
           </form>
           {!loading && !currentYearId && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A current academic year is required to add fee structures.</p>}
           <div className="mt-4 flex flex-wrap gap-2">{structureRows.filter((structure) => Number(structure.amount) > 0).map((structure) => <span key={structure.id} className="rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium">{structure.name} · {frequencyLabels[structure.frequency] ?? structure.frequency} · {money(Number(structure.amount))}</span>)}</div>

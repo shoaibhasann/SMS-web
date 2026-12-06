@@ -59,7 +59,7 @@ function printWindow() {
 function readBlob(blob: Blob): Promise<string> { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsText(blob); }); }
 
 beforeEach(() => {
-  sessionStorage.clear(); roles = [{ role: "accountant", school_id: "school-a" }];
+  sessionStorage.clear(); localStorage.clear(); roles = [{ role: "accountant", school_id: "school-a" }];
   api.positions.mockReset().mockResolvedValue([april, may, twin]); api.receipts.mockReset().mockResolvedValue([receipt]);
   api.page.mockReset().mockResolvedValue({ rows: [receipt], count: 1 }); api.summary.mockReset().mockResolvedValue(summary);
 });

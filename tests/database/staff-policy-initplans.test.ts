@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRecoveryDatabase } from "../../scripts/database-recovery/replay.mjs";
 import { recoveryIds as id, seedRecoveryData } from "../../scripts/database-recovery/synthetic-seed.mjs";
 
-// The 23 staff policy expressions exactly as production had them before 20261112140000 (pg_policies text).
+// The 23 staff policy expressions exactly as production had them before 20261112140000 (pg_policies text),
+// with the office role sets that 20261206090000 intentionally narrowed (attendance, student_fees, fee_payments).
 const OLD = [
   { table: "students", policy: "admin_students_all", using: "is_school_admin_for_school(school_id)", check: "is_school_admin_for_school(school_id)" },
   { table: "students", policy: "students_finance_read", using: "app_private.has_school_roles(school_id, ARRAY['accountant'::app_role])", check: null },
@@ -18,12 +19,12 @@ const OLD = [
   { table: "enrollments", policy: "enrollments_teacher_assigned_read", using: "((status <> ALL (ARRAY['staged'::text, 'cancelled'::text])) AND app_private.is_teacher() AND (EXISTS ( SELECT 1 FROM teacher_subject_assignments a WHERE ((a.teacher_id = app_private.current_teacher_id()) AND (a.academic_year_id = enrollments.academic_year_id) AND (a.class_id = enrollments.class_id) AND ((a.section_id IS NULL) OR (a.section_id = enrollments.section_id))))))", check: null },
   { table: "attendance", policy: "admin_attendance_all", using: "is_school_admin_for_school(school_id)", check: "is_school_admin_for_school(school_id)" },
   { table: "attendance", policy: "attendance_class_teacher_manage", using: "app_private.teacher_owns_attendance_register_on(school_id, academic_year_id, section_id, student_id, attendance_date)", check: "app_private.teacher_owns_attendance_register_on(school_id, academic_year_id, section_id, student_id, attendance_date)" },
-  { table: "attendance", policy: "attendance_staff_all", using: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role, 'reception_staff'::app_role])", check: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role, 'reception_staff'::app_role])" },
+  { table: "attendance", policy: "attendance_staff_all", using: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role])", check: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role])" },
   { table: "student_fees", policy: "admin_student_fees_all", using: "is_school_admin_for_school(school_id)", check: "is_school_admin_for_school(school_id)" },
-  { table: "student_fees", policy: "student_fees_admin_all", using: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role, 'reception_staff'::app_role])", check: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role, 'reception_staff'::app_role])" },
+  { table: "student_fees", policy: "student_fees_admin_all", using: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role])", check: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role])" },
   { table: "student_fees", policy: "student_fees_finance_all", using: "app_private.has_school_roles(school_id, ARRAY['accountant'::app_role])", check: "app_private.has_school_roles(school_id, ARRAY['accountant'::app_role])" },
   { table: "fee_payments", policy: "admin_fee_payments_all", using: "is_school_admin_for_school(school_id)", check: "is_school_admin_for_school(school_id)" },
-  { table: "fee_payments", policy: "fee_payments_admin_all", using: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role, 'reception_staff'::app_role])", check: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role, 'reception_staff'::app_role])" },
+  { table: "fee_payments", policy: "fee_payments_admin_all", using: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role])", check: "app_private.has_school_roles(school_id, ARRAY['school_admin'::app_role, 'principal'::app_role, 'accountant'::app_role])" },
   { table: "fee_payments", policy: "fee_payments_finance_all", using: "app_private.has_school_roles(school_id, ARRAY['accountant'::app_role])", check: "app_private.has_school_roles(school_id, ARRAY['accountant'::app_role])" },
   { table: "class_logs", policy: "academic_logs_family", using: "((status = 'published'::text) AND app_private.academic_family_scope(school_id, academic_year_id, class_id, section_id))", check: null },
   { table: "class_logs", policy: "academic_logs_manager", using: "app_private.academic_manager(school_id)", check: "app_private.academic_manager(school_id)" },

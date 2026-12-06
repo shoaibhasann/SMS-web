@@ -65,7 +65,13 @@ afterEach(async () => { await db.exec("rollback"); });
 afterAll(async () => { await db?.close(); });
 
 describe("native session revocation across legacy academic, leave, result and private-file contracts", () => {
-  it.each(users)("retains exact authorized academic and private object reads for a live identity %s", async (user) => {
+  it("gives a live same-school accountant no academic rows or private academic files", async () => {
+    expect(await actor(accountant, "select id from public.class_logs where id=$1", [log])).toEqual([]);
+    expect(await actor(accountant, "select id from public.activity_submissions where id=$1", [submission])).toEqual([]);
+    await expect(value(accountant, "select public.authorize_private_academic_file('submission',$1) as value", [submission])).rejects.toBeTruthy();
+  });
+
+  it.each(users.filter((user) => user !== accountant))("retains exact authorized academic and private object reads for a live identity %s", async (user) => {
     expect(await actor(user, "select id from public.class_logs where id=$1", [log])).toEqual([{ id: log }]);
     expect(await actor(user, "select id from public.class_activities where id=$1", [activity])).toEqual([{ id: activity }]);
     expect(await actor(user, "select id from public.activity_submissions where id=$1", [submission])).toEqual([{ id: submission }]);

@@ -43,7 +43,7 @@ function database() {
 }
 function readBlob(blob: Blob): Promise<string> { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsText(blob); }); }
 beforeEach(() => {
-  sessionStorage.clear(); structures = [];
+  sessionStorage.clear(); localStorage.clear(); structures = [];
   api.positions.mockReset().mockResolvedValue([position]); api.receipts.mockReset().mockResolvedValue([original, active]); api.page.mockReset().mockResolvedValue({ rows: [active, original], count: 2 }); api.summary.mockReset().mockResolvedValue(summary);
 });
 afterEach(() => vi.unstubAllGlobals());

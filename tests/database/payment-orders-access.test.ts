@@ -98,7 +98,7 @@ describe('payment_orders row access', () => {
       [id.schoolA, id.pupilA, id.feeUnlinkedA])).rejects.toMatchObject({ code: '42501' });
   });
 
-  it.each(Object.entries(office))('lets a same-school %s manage school A orders only', async (_role, user) => {
+  it.each(Object.entries(office).filter(([role]) => role !== 'reception_staff'))('lets a same-school %s manage school A orders only', async (_role, user) => {
     expect(await visible(user)).toEqual([order.A, order.unlinkedA].sort());
     expect(await as(user, "update public.payment_orders set status='paid' where id=$1 returning status", [order.A])).toEqual([{ status: 'paid' }]);
     expect(await as(user, "update public.payment_orders set status='paid' where id=$1 returning status", [order.B])).toEqual([]);
@@ -106,6 +106,14 @@ describe('payment_orders row access', () => {
     expect(await insert(user, id.schoolA, id.pupilA)).toHaveLength(1);
     await expect(insert(user, id.schoolB, id.pupilB)).rejects.toMatchObject({ code: '42501' });
     await expect(insert(user, id.schoolA, id.pupilB)).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('gives Reception no read or write path to payment orders', async () => {
+    const user = office.reception_staff;
+    expect(await visible(user)).toEqual([]);
+    expect(await as(user, "update public.payment_orders set status='paid' where id=$1 returning status", [order.A])).toEqual([]);
+    expect(await as(user, 'delete from public.payment_orders where id=$1 returning id', [order.A])).toEqual([]);
+    await expect(insert(user, id.schoolA, id.pupilA)).rejects.toMatchObject({ code: '42501' });
   });
 
   it('keeps anonymous callers out', async () => {

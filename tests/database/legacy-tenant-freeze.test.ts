@@ -93,9 +93,11 @@ describe("legacy tenant tables and buckets are read-only office history", () => 
 
   it("removes every legacy read from a disabled admin with a live session", async () => {
     await db.query("update public.profiles set is_active=false where id=$1", [id.adminA]);
-    for (const table of ["employees", "admissions", "documents"]) expect(await ids(id.adminA, table)).toEqual([]);
-    expect(await files(id.adminA)).toEqual([]);
-    expect(await actor(id.adminA, "select public.current_user_school_ids() as school")).toEqual([]);
+    // Since 20261206091000 a disabled staff account no longer has a live school session, so the
+    // request gate rejects every school-data request before any table policy runs.
+    for (const table of ["employees", "admissions", "documents"]) await deny(ids(id.adminA, table));
+    await deny(files(id.adminA));
+    await deny(actor(id.adminA, "select public.current_user_school_ids() as school"));
     await deny(actor(id.adminA, "update public.employees set salary=1 where id=$1", [employeeA]));
   });
 
