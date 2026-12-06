@@ -15,6 +15,8 @@ export default defineConfig({
     maxWorkers: 4,
     environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
+    // Playwright browser tests run with `npm run test:e2e`, not Vitest.
+    exclude: ["**/node_modules/**", "e2e/**"],
     clearMocks: true,
     restoreMocks: true,
   },

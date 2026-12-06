@@ -64,7 +64,7 @@ export function NoticeInbox({ announcement }: {
     <div className="space-y-6">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Notices &amp; Circulars</h1>
+          <h1 className="page-title">Notices</h1>
           <p className="page-description">{announcement ? "Read the announcement from your notifications." : "Read the latest notices from your school."}</p>
         </div>
         <div className="flex flex-wrap gap-2">

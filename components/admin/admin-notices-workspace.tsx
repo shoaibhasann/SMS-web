@@ -394,7 +394,7 @@ export function AdminNoticesWorkspace() {
     <div className="space-y-6">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Notices &amp; Circulars</h1>
+          <h1 className="page-title">Notices</h1>
           <p className="page-description">Publish or schedule announcements for the school, a class, or a section.</p>
         </div>
         <div className="flex flex-wrap gap-2">

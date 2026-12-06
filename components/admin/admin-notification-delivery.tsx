@@ -70,7 +70,7 @@ export function AdminNotificationDelivery({ userId, schoolId }: { userId: string
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-ghost" disabled={!summary} onClick={() => { setSummary(undefined); setRevision((value) => value + 1); }}><RefreshCw size={16} aria-hidden="true" /> Refresh</button>
-        <Link href="/modules/notices" className={button}>Notices &amp; Circulars</Link>
+        <Link href="/modules/notices" className={button}>Notices</Link>
       </div>
     </header>
 
