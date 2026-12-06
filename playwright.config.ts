@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { roleProjects } from "./e2e/roles";
 
 // Local secrets for E2E runs live in the gitignored .env.e2e.local (see e2e/README.md).
 try { process.loadEnvFile(".env.e2e.local"); } catch { /* use the shell environment */ }
@@ -22,12 +23,12 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
-    {
-      name: "admin",
-      testMatch: /admin\/.*\.spec\.ts/,
+    ...roleProjects.map(({ name, role }) => ({
+      name,
+      testMatch: `**/${name}/*.spec.ts`,
       dependencies: ["setup"],
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, storageState: "e2e/.auth/admin.json" },
-    },
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, storageState: `e2e/.auth/${role}.json` },
+    })),
   ],
   webServer: process.env.E2E_BASE_URL ? undefined : {
     command: "npm run dev",
