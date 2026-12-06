@@ -1,0 +1,9 @@
+# Keep local secrets, notes and tooling out of CLI uploads.
+.env*
+!.env.example
+*.local.md
+.agents/
+.codex-aria/
+e2e/.auth/
+test-results/
+playwright-report/
