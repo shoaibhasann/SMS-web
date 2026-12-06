@@ -6,12 +6,12 @@ afterEach(() => vi.restoreAllMocks());
 describe("fee documents", () => {
   it("formats receipt times in IST whatever the browser timezone", () => {
     expect(formatIstDateTime("2026-11-01T20:00:00Z")).toMatch(/^2 Nov 2026, 1:30\s?am IST$/i);
-    expect(formatIstDateTime(null)).toBe("—");
+    expect(formatIstDateTime(null)).toBe("Not recorded");
   });
 
   it("formats school days without a timezone shift and tones fee statuses", () => {
     expect(formatSchoolDay("2026-04-10")).toBe("10 Apr 2026");
-    expect(formatSchoolDay(null)).toBe("—");
+    expect(formatSchoolDay(null)).toBe("Not recorded");
     expect(statusTone("paid")).toContain("text-success");
     expect(statusTone("overdue")).toContain("text-danger");
     expect(statusTone("unknown")).not.toMatch(/text-(success|warning|danger)/);

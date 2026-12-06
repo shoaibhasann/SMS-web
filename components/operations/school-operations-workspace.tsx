@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { BookOpen, BusFront, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { loadSchoolManagementAccess, readPages } from "@/lib/attendance/repository";
 import { loadFamilyStudents, rememberFamilyChild, restoreFamilyChild, type FamilyStudent } from "@/lib/attendance/family";
 import { schoolDate, studentName } from "@/lib/attendance/types";
 import type { FamilyLibraryPage, FamilyTransport, LibraryBook, LibraryIssue, LibraryPage, TransportAssignment, TransportPage, TransportRoute, TransportVehicle } from "@/lib/school-operations";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type Client = ReturnType<typeof createClient>;
 type Kind = "library" | "transport";
@@ -23,6 +25,11 @@ const pageSize = 25;
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 const title = { library: "Library", transport: "Transport" };
+const libraryTabs = [{ id: "catalogue", label: "Book catalogue" }, { id: "loans", label: "Issues and returns" }] as const;
+const transportTabs = [{ id: "routes", label: "Routes" }, { id: "assignments", label: "Pupil assignments" }, { id: "vehicles", label: "Vehicles" }] as const;
+type OfficeTab = (typeof libraryTabs | typeof transportTabs)[number]["id"];
+const tableClass = "w-full min-w-[34rem] text-left text-sm [&_td]:px-4 [&_th]:px-4";
+const tableBody = "divide-y divide-[var(--border)]";
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Records could not be loaded. Refresh to try again.";
 function date(value: string | null) {
   return value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) : "Not recorded";
@@ -63,10 +70,9 @@ export function SchoolOperationsWorkspace({ kind, role, userId, initialChildId }
     return () => { active = false; subscription.unsubscribe(); };
   }, [attempt, client, family, kind, role, userId]);
 
-  const Icon = kind === "library" ? BookOpen : BusFront;
   return <div className="min-w-0 space-y-5 break-words">
-    <header className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><Icon size={26} className="mt-1 shrink-0 text-[var(--primary)]" aria-hidden="true" /><div><h1 className="text-2xl font-bold sm:text-3xl">{title[kind]}</h1><p className="mt-2 text-sm muted">{family ? kind === "library" ? "Your school library loans and return history." : "Your current school transport assignment." : kind === "library" ? "Manage the school catalogue, book issues and returns." : "Manage vehicles, routes and pupil assignments."}</p></div></div>
-      {!changed && <button type="button" className="btn btn-secondary" disabled={locked || !current} onClick={() => setAttempt(value => value + 1)}><RefreshCw size={16} aria-hidden="true" />Refresh {title[kind].toLowerCase()}</button>}</header>
+    <header className="page-header"><div><h1 className="page-title">{title[kind]}</h1><p className="page-description">{family ? kind === "library" ? "Your school library loans and return history." : "Your current school transport assignment." : kind === "library" ? "Manage the school catalogue, book issues and returns." : "Manage vehicles, routes and pupil assignments."}</p></div>
+      {!changed && <button type="button" className="btn btn-ghost" disabled={locked || !current} onClick={() => setAttempt(value => value + 1)}><RefreshCw size={16} aria-hidden="true" />Refresh {title[kind].toLowerCase()}</button>}</header>
     {changed ? <p role="alert" className="card p-5">Your sign-in changed. Reopen this page to verify access.</p>
       : current?.error ? <p role="alert" className="card p-5 text-danger">{current.error}</p>
         : !current ? <LoadingState variant="form">Checking school access…</LoadingState>
@@ -74,7 +80,7 @@ export function SchoolOperationsWorkspace({ kind, role, userId, initialChildId }
             {current.students && current.students.length > 1 && <Field label="Child"><select className="field" value={selectedChild?.id ?? ""} onChange={event => { setChild(event.target.value); rememberFamilyChild(userId, event.target.value); }}>{current.students.map(row => <option key={row.id} value={row.id}>{studentName(row)} · {row.admission_no}</option>)}</select></Field>}
             {selectedChild ? <FamilyRecords key={`${kind}:${selectedChild.id}:${attempt}`} client={client} kind={kind} role={role} userId={userId} student={selectedChild} /> : <p className="card p-5 text-sm muted">No linked pupil is available for this account.</p>}
           </> : <>
-            <Field label="School"><select className="field" value={selectedSchool?.id ?? ""} disabled={locked || current.schools?.length === 1} onChange={event => setSchool(event.target.value)}><option value="">Choose a school</option>{current.schools?.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
+            {current.schools?.length !== 1 && <Field label="School"><select className="field" value={selectedSchool?.id ?? ""} disabled={locked} onChange={event => setSchool(event.target.value)}><option value="">Choose a school</option>{current.schools?.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>}
             {selectedSchool ? <OfficeRecords key={`${kind}:${selectedSchool.id}:${attempt}`} client={client} kind={kind} userId={userId} schoolId={selectedSchool.id} onLockChange={setLocked} /> : <p className="muted">Choose an authorized school to continue.</p>}
           </>}
   </div>;
@@ -132,10 +138,11 @@ function useOperation(client: Client, schoolId: string, userId: string, onSaved:
   }
   return {
     busy,
+    message,
     hasPending: Boolean(pending),
     locked: busy || Boolean(pending),
     save: (request: Request) => { if (!pending) void send(request); },
-    feedback: <div className="space-y-3" aria-live="polite">{message && <p role={message === "Change saved." ? "status" : "alert"} className="text-sm">{message}</p>}{pending && <div className="card space-y-3 p-4"><p className="text-sm">An unconfirmed change is retained for this school. Review its records or retry before making another change.</p><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void send(pending)}>Retry same change</button><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />I checked the current records.</label><button type="button" className="btn btn-secondary" disabled={busy || !confirmed} onClick={() => { sessionStorage.removeItem(storageKey); setPending(null); setMessage(""); setConfirmed(false); }}>Clear reviewed retry</button></div>}</div>,
+    feedback: <div className="space-y-3" aria-live="polite">{message && <p role={message === "Change saved." ? "status" : "alert"} className="text-sm">{message}</p>}{pending && <div className="card space-y-3 p-4"><p className="text-sm">An unconfirmed change is saved for retry. Review the school records or retry before making another change.</p><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void send(pending)}>Retry same change</button><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />I checked the current records.</label><button type="button" className="btn btn-secondary" disabled={busy || !confirmed} onClick={() => { sessionStorage.removeItem(storageKey); setPending(null); setMessage(""); setConfirmed(false); }}>Clear reviewed retry</button></div>}</div>,
   };
 }
 
@@ -144,6 +151,7 @@ function OfficeRecords({ client, kind, userId, schoolId, onLockChange }: { clien
   const [page, setPage] = useState<{ offset: number; revision: number; data?: LibraryPage | TransportPage; error?: string }>();
   const [students, setStudents] = useState<FamilyStudent[]>(), [studentError, setStudentError] = useState("");
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [tab, setTab] = useState<OfficeTab>(kind === "library" ? "catalogue" : "routes");
   const result = page?.offset === offset && page.revision === revision ? page : undefined;
   const operation = useOperation(client, schoolId, userId, () => { setEditor(null); setRevision(value => value + 1); });
   useEffect(() => { onLockChange(operation.locked || Boolean(editor)); return () => onLockChange(false); }, [editor, onLockChange, operation.locked]);
@@ -168,16 +176,94 @@ function OfficeRecords({ client, kind, userId, schoolId, onLockChange }: { clien
   const hasMore = data && ("books" in data ? data.books_has_more || data.issues_has_more : data.routes_has_more || data.vehicles_has_more || data.assignments_has_more);
   function save(name: string, args: Record<string, unknown>) { operation.save({ name, args: { p_school_id: schoolId, ...args } }); }
   return <div className="min-w-0 space-y-5 break-words">
-    {operation.feedback}
-    <div className="flex flex-wrap gap-2">{kind === "library" ? <button type="button" className="btn btn-primary" disabled={operation.locked || Boolean(editor) || !data} onClick={() => setEditor({ kind: "book" })}>Add book</button> : <><button type="button" className="btn btn-primary" disabled={operation.locked || Boolean(editor) || !data} onClick={() => setEditor({ kind: "vehicle" })}>Add vehicle</button><button type="button" className="btn btn-secondary" disabled={operation.locked || Boolean(editor) || !data} onClick={() => setEditor({ kind: "route" })}>Add route</button></>}<button type="button" className="btn btn-secondary" disabled={operation.busy || (Boolean(editor) && !operation.hasPending)} onClick={() => setRevision(value => value + 1)}>Refresh records</button></div>
-    {studentError && <p role="alert" className="text-sm text-danger">{studentError}</p>}
-    {editor && data && <OperationEditor key={`${editor.kind}:${"book" in editor ? editor.book?.id : "vehicle" in editor ? editor.vehicle?.id : "route" in editor ? editor.route?.id : "new"}`} editor={editor} data={data} students={students ?? []} locked={operation.locked} onSave={save} onClose={() => setEditor(null)} />}
-    {result?.error ? <div className="card space-y-3 p-5"><p role="alert">{result.error}</p><button type="button" className="btn btn-secondary" disabled={operation.locked} onClick={() => setRevision(value => value + 1)}>Retry records</button></div> : !data ? <LoadingState variant="table">Loading {title[kind].toLowerCase()} records…</LoadingState>
-      : "books" in data ? <><section className="card space-y-4 p-4 sm:p-5" aria-label="Book catalogue"><h2 className="text-lg font-semibold">Book catalogue</h2>{data.books.length ? <div className="grid gap-3 lg:grid-cols-2">{data.books.map(book => <article key={book.id} className="min-w-0 space-y-3 break-words rounded-xl border border-[var(--border)] p-4"><h3 className="break-words font-semibold">{book.title}</h3><p className="text-sm muted">{book.author ?? "Author not recorded"}{book.isbn ? ` · ISBN ${book.isbn}` : ""}</p><p className="text-sm">{book.available_copies} available / {book.total_copies} copies{book.category ? ` · ${book.category}` : ""}</p><div className="flex flex-wrap gap-2"><button type="button" className="btn btn-secondary" disabled={operation.locked || Boolean(editor)} aria-label={`Edit ${book.title}`} onClick={() => setEditor({ kind: "book", book })}>Edit book</button><button type="button" className="btn btn-primary" disabled={operation.locked || Boolean(editor) || book.available_copies < 1 || !students?.length} aria-label={`Issue ${book.title}`} onClick={() => setEditor({ kind: "issue", book })}>Issue book</button></div></article>)}</div> : <p className="text-sm muted">No books on this page.</p>}</section>
-        <section className="card space-y-4 p-4 sm:p-5" aria-label="Library issue register"><h2 className="text-lg font-semibold">Issue and return register</h2>{data.issues.length ? data.issues.map(issue => <Loan key={issue.id} issue={issue}><button type="button" className="btn btn-secondary" disabled={operation.locked || Boolean(editor)} aria-label={`Return ${issue.title}`} onClick={() => save("return_school_library_book", { p_issue_id: issue.id })}>Return book</button></Loan>) : <p className="text-sm muted">No issues on this page.</p>}</section></>
-        : <><section className="card space-y-4 p-4 sm:p-5" aria-label="Transport vehicles"><h2 className="text-lg font-semibold">Vehicles</h2>{data.vehicles.length ? <div className="grid gap-3 lg:grid-cols-2">{data.vehicles.map(vehicle => <article key={vehicle.id} className="min-w-0 space-y-3 break-words rounded-xl border border-[var(--border)] p-4"><h3 className="break-words font-semibold">{vehicle.vehicle_number}</h3><p className="text-sm muted">{vehicle.vehicle_type ?? "Vehicle"} · {vehicle.capacity ?? "Unrecorded"} seats · {vehicle.status}</p><p className="text-sm muted">Driver: {vehicle.driver_name ?? "Not recorded"}</p><button type="button" className="btn btn-secondary" disabled={operation.locked || Boolean(editor)} onClick={() => setEditor({ kind: "vehicle", vehicle })}>Edit {vehicle.vehicle_number}</button></article>)}</div> : <p className="text-sm muted">No vehicles on this page.</p>}</section>
-          <section className="card space-y-4 p-4 sm:p-5" aria-label="Transport routes"><h2 className="text-lg font-semibold">Routes</h2>{data.routes.length ? data.routes.map(route => <article key={route.id} className="min-w-0 space-y-3 break-words rounded-xl border border-[var(--border)] p-4"><h3 className="break-words font-semibold">{route.name}</h3><p className="text-sm muted">Vehicle: {route.vehicle_number ?? "Not assigned"}</p><p className="break-words text-sm">{route.stops.length ? route.stops.join(" → ") : "No stops recorded"}</p><div className="flex flex-wrap gap-2"><button type="button" className="btn btn-secondary" disabled={operation.locked || Boolean(editor)} aria-label={`Edit ${route.name}`} onClick={() => setEditor({ kind: "route", route })}>Edit route</button><button type="button" className="btn btn-primary" disabled={operation.locked || Boolean(editor) || !route.vehicle_id || !students?.length} aria-label={`Assign pupil to ${route.name}`} onClick={() => setEditor({ kind: "assignment", route })}>Assign pupil</button></div></article>) : <p className="text-sm muted">No routes on this page.</p>}</section>
-          <section className="card space-y-4 p-4 sm:p-5" aria-label="Transport assignments"><h2 className="text-lg font-semibold">Pupil assignments</h2>{data.assignments.length ? data.assignments.map(assignment => <Assignment key={`${assignment.source}:${assignment.id}`} assignment={assignment}><button type="button" className="btn btn-secondary" disabled={operation.locked || Boolean(editor)} aria-label={`End assignment for ${assignment.student_name}`} onClick={() => save("end_school_transport_assignment", { p_assignment_id: assignment.id, p_source: assignment.source })}>End assignment</button></Assignment>) : <p className="text-sm muted">No assignments on this page.</p>}</section></>}
+    {(!editor || operation.hasPending || !data) && operation.feedback}
+    <div className="flex flex-wrap justify-end gap-2">
+      {kind === "library" ? <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={operation.locked || Boolean(editor) || !data} onClick={() => setEditor({ kind: "book" })}>Add book</button>
+        : <><button type="button" className={`btn ${tab === "vehicles" ? "btn-primary" : "btn-secondary"}`} aria-haspopup="dialog" disabled={operation.locked || Boolean(editor) || !data} onClick={() => setEditor({ kind: "vehicle" })}>Add vehicle</button>
+          <button type="button" className={`btn ${tab === "vehicles" ? "btn-secondary" : "btn-primary"}`} aria-haspopup="dialog" disabled={operation.locked || Boolean(editor) || !data} onClick={() => setEditor({ kind: "route" })}>Add route</button></>}
+      <button type="button" className="btn btn-ghost" disabled={operation.busy || (Boolean(editor) && !operation.hasPending)} onClick={() => setRevision(value => value + 1)}>Refresh records</button>
+    </div>
+    {studentError && <p role="alert" className="notice notice-error">{studentError}</p>}
+    <WorkspaceTabs id={kind} label={title[kind]} tabs={kind === "library" ? libraryTabs : transportTabs} value={tab} onChange={setTab} />
+    {result?.error ? <div className="card space-y-3 p-5"><p role="alert">{result.error}</p><button type="button" className="btn btn-secondary" disabled={operation.locked} onClick={() => setRevision(value => value + 1)}>Retry records</button></div>
+      : !data ? <LoadingState variant="table">Loading {title[kind].toLowerCase()} records…</LoadingState>
+      : "books" in data ? <>
+        <WorkspaceTabPanel group={kind} tab="catalogue" activeTab={tab}>
+          <section className="card min-w-0 overflow-hidden" aria-label="Book catalogue">
+            <header className="panel-header"><h2 className="section-title">Book catalogue</h2></header>
+            {data.books.length ? <div className="table-scroll" tabIndex={0}><table className={tableClass}>
+              <thead><tr><th scope="col">Book</th><th scope="col" className="numeric">Available</th><th scope="col" className="numeric">Total copies</th><th scope="col">Actions</th></tr></thead>
+              <tbody className={tableBody}>{data.books.map(book => <tr key={book.id}>
+                <td><p className="font-semibold">{book.title}</p><p className="text-xs muted">{[book.author ?? "Author not recorded", book.isbn ? `ISBN ${book.isbn}` : "", book.category].filter(Boolean).join(" · ")}</p></td>
+                <td className="numeric">{book.available_copies}</td><td className="numeric">{book.total_copies}</td>
+                <td><div className="flex flex-wrap gap-1"><button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" disabled={operation.locked || Boolean(editor)} aria-label={`Edit ${book.title}`} onClick={() => setEditor({ kind: "book", book })}>Edit book</button>
+                  <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" disabled={operation.locked || Boolean(editor) || book.available_copies < 1 || !students?.length} aria-label={`Issue ${book.title}`} onClick={() => setEditor({ kind: "issue", book })}>Issue book</button></div></td>
+              </tr>)}</tbody>
+            </table></div> : <p className="empty-state m-4">No books on this page.</p>}
+          </section>
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel group={kind} tab="loans" activeTab={tab}>
+          <section className="card min-w-0 overflow-hidden" aria-label="Library issue register">
+            <header className="panel-header"><h2 className="section-title">Issue and return register</h2></header>
+            {data.issues.length ? <div className="table-scroll" tabIndex={0}><table className={tableClass}>
+              <thead><tr><th scope="col">Book</th><th scope="col">Dates</th><th scope="col">Status</th><th scope="col" className="numeric">Fine</th><th scope="col">Actions</th></tr></thead>
+              <tbody className={tableBody}>{data.issues.map(issue => <tr key={issue.id}>
+                <td><p className="font-semibold">{issue.title}</p><p className="text-xs muted">{issue.student_name}</p></td>
+                <td><p>Issued {date(issue.issued_at)}</p><p className="text-xs muted">Due {date(issue.due_date)}{issue.returned_at && ` · Returned ${date(issue.returned_at)}`}</p></td>
+                <td><span className={`badge capitalize ${issue.returned_at ? "text-success" : "text-warning"}`}>{issue.status}</span></td>
+                <td className="numeric">{Number(issue.fine) > 0 ? money.format(Number(issue.fine)) : "None"}</td>
+                <td>{!issue.returned_at && <button type="button" className="btn btn-ghost btn-sm" disabled={operation.locked || Boolean(editor)} aria-label={`Return ${issue.title}`} onClick={() => save("return_school_library_book", { p_issue_id: issue.id })}>Return book</button>}</td>
+              </tr>)}</tbody>
+            </table></div> : <p className="empty-state m-4">No issues on this page.</p>}
+          </section>
+        </WorkspaceTabPanel>
+      </> : <>
+        <WorkspaceTabPanel group={kind} tab="routes" activeTab={tab}>
+          <section className="card min-w-0 overflow-hidden" aria-label="Transport routes">
+            <header className="panel-header"><h2 className="section-title">Routes</h2></header>
+            {data.routes.length ? <div className="table-scroll" tabIndex={0}><table className={tableClass}>
+              <thead><tr><th scope="col">Route</th><th scope="col">Stops</th><th scope="col">Actions</th></tr></thead>
+              <tbody className={tableBody}>{data.routes.map(route => <tr key={route.id}>
+                <td><p className="font-semibold">{route.name}</p><p className="text-xs muted">Vehicle: {route.vehicle_number ?? "Not assigned"}</p></td>
+                <td className="max-w-xs break-words">{route.stops.length ? route.stops.join(" → ") : "No stops recorded"}</td>
+                <td><div className="flex flex-wrap gap-1"><button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" disabled={operation.locked || Boolean(editor)} aria-label={`Edit ${route.name}`} onClick={() => setEditor({ kind: "route", route })}>Edit route</button>
+                  <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" disabled={operation.locked || Boolean(editor) || !route.vehicle_id || !students?.length} aria-label={`Assign pupil to ${route.name}`} onClick={() => setEditor({ kind: "assignment", route })}>Assign pupil</button></div></td>
+              </tr>)}</tbody>
+            </table></div> : <p className="empty-state m-4">No routes on this page.</p>}
+          </section>
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel group={kind} tab="assignments" activeTab={tab}>
+          <section className="card min-w-0 overflow-hidden" aria-label="Transport assignments">
+            <header className="panel-header"><h2 className="section-title">Pupil assignments</h2></header>
+            {data.assignments.length ? <div className="table-scroll" tabIndex={0}><table className={tableClass}>
+              <thead><tr><th scope="col">Pupil</th><th scope="col">Stops</th><th scope="col">Dates</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody className={tableBody}>{data.assignments.map(assignment => <tr key={`${assignment.source}:${assignment.id}`}>
+                <td><p className="font-semibold">{assignment.student_name}</p><p className="text-xs muted">{assignment.route_name ?? "Route not recorded"} · {assignment.vehicle_number ?? "Vehicle not recorded"}</p></td>
+                <td><p>Pickup: {assignment.pickup_stop ?? "Not recorded"}</p><p className="text-xs muted">Drop: {assignment.drop_stop ?? "Not recorded"}</p></td>
+                <td><p>From {date(assignment.start_date)}</p>{assignment.end_date && <p className="text-xs muted">Ended {date(assignment.end_date)}</p>}</td>
+                <td><span className={`badge capitalize ${assignment.status === "active" ? "text-success" : ""}`}>{assignment.status}</span></td>
+                <td>{assignment.status !== "ended" && <button type="button" className="btn btn-ghost btn-sm text-danger" disabled={operation.locked || Boolean(editor)} aria-label={`End assignment for ${assignment.student_name}`} onClick={() => save("end_school_transport_assignment", { p_assignment_id: assignment.id, p_source: assignment.source })}>End assignment</button>}</td>
+              </tr>)}</tbody>
+            </table></div> : <p className="empty-state m-4">No assignments on this page.</p>}
+          </section>
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel group={kind} tab="vehicles" activeTab={tab}>
+          <section className="card min-w-0 overflow-hidden" aria-label="Transport vehicles">
+            <header className="panel-header"><h2 className="section-title">Vehicles</h2></header>
+            {data.vehicles.length ? <div className="table-scroll" tabIndex={0}><table className={tableClass}>
+              <thead><tr><th scope="col">Vehicle</th><th scope="col">Driver</th><th scope="col" className="numeric">Seats</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody className={tableBody}>{data.vehicles.map(vehicle => <tr key={vehicle.id}>
+                <td><p className="font-semibold">{vehicle.vehicle_number}</p><p className="text-xs muted">{vehicle.vehicle_type ?? "Vehicle"}</p></td>
+                <td>{vehicle.driver_name ?? "Not recorded"}</td><td className="numeric">{vehicle.capacity ?? "Unrecorded"}</td>
+                <td><span className={`badge capitalize ${vehicle.status === "active" ? "text-success" : "text-warning"}`}>{vehicle.status}</span></td>
+                <td><button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" disabled={operation.locked || Boolean(editor)} onClick={() => setEditor({ kind: "vehicle", vehicle })}>Edit {vehicle.vehicle_number}</button></td>
+              </tr>)}</tbody>
+            </table></div> : <p className="empty-state m-4">No vehicles on this page.</p>}
+          </section>
+        </WorkspaceTabPanel>
+      </>}
+    {editor && data && <OperationEditor editor={editor} data={data} students={students ?? []} open={!operation.hasPending} locked={operation.locked}
+      error={operation.message === "Change saved." || operation.hasPending ? "" : operation.message} onSave={save} onClose={() => setEditor(null)} />}
     {(offset > 0 || hasMore) && <nav className="flex flex-wrap items-center justify-between gap-3" aria-label={`${title[kind]} pages`}><p className="text-sm muted">Page {offset / pageSize + 1}</p><div className="flex gap-2"><button type="button" className="btn btn-secondary" disabled={offset === 0 || operation.locked || Boolean(editor) || !data} onClick={() => setOffset(value => value - pageSize)}>Previous</button><button type="button" className="btn btn-secondary" disabled={!hasMore || operation.locked || Boolean(editor) || !data} onClick={() => setOffset(value => value + pageSize)}>Next</button></div></nav>}
   </div>;
 }
@@ -190,7 +276,7 @@ function Assignment({ assignment, children }: { assignment: TransportAssignment;
   return <article className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] p-4"><h3 className="break-words font-semibold">{assignment.student_name}</h3><p className="break-words text-sm">{assignment.route_name ?? "Route not recorded"} · {assignment.vehicle_number ?? "Vehicle not recorded"}</p><p className="break-words text-sm muted">Pickup: {assignment.pickup_stop ?? "Not recorded"} · Drop: {assignment.drop_stop ?? "Not recorded"}</p><p className="text-sm muted">From {date(assignment.start_date)}{assignment.end_date ? ` · Ended ${date(assignment.end_date)}` : ""} · {assignment.status}</p>{assignment.status !== "ended" && children}</article>;
 }
 
-function OperationEditor({ editor, data, students, locked, onSave, onClose }: { editor: Editor; data: LibraryPage | TransportPage; students: FamilyStudent[]; locked: boolean; onSave: (name: string, args: Record<string, unknown>) => void; onClose: () => void }) {
+function OperationEditor({ editor, data, students, open, locked, error, onSave, onClose }: { editor: Editor; data: LibraryPage | TransportPage; students: FamilyStudent[]; open: boolean; locked: boolean; error: string; onSave: (name: string, args: Record<string, unknown>) => void; onClose: () => void }) {
   const [id] = useState(() => crypto.randomUUID());
   const [studentFilter, setStudentFilter] = useState("");
   const filteredStudents = students.filter(row => `${studentName(row)} ${row.admission_no}`.toLowerCase().includes(studentFilter.trim().toLowerCase()));
@@ -206,14 +292,14 @@ function OperationEditor({ editor, data, students, locked, onSave, onClose }: { 
     else onSave("assign_school_transport", { p_assignment_id: id, p_student_id: text("student"), p_route_id: editor.route.id, p_pickup_stop: optional("pickup"), p_drop_stop: optional("drop") });
   }
   const heading = editor.kind === "book" ? editor.book ? "Edit book" : "Add book" : editor.kind === "issue" ? `Issue ${editor.book.title}` : editor.kind === "vehicle" ? editor.vehicle ? "Edit vehicle" : "Add vehicle" : editor.kind === "route" ? editor.route ? "Edit route" : "Add route" : `Assign pupil to ${editor.route.name}`;
-  return <section className="card space-y-4 p-4 sm:p-5" aria-label={heading}><h2 className="text-lg font-semibold">{heading}</h2><form onSubmit={submit}><fieldset disabled={locked} className="space-y-4"><div className="grid gap-4 sm:grid-cols-2">
+  return <WorkspaceDialog open={open} locked={locked} title={heading} onClose={onClose}><form onSubmit={submit}><fieldset disabled={locked} className="space-y-4"><div className="grid gap-4 sm:grid-cols-2">
     {editor.kind === "book" && <><Field label="Book title"><input className="field" name="title" required maxLength={180} defaultValue={editor.book?.title} /></Field><Field label="Author"><input className="field" name="author" maxLength={120} defaultValue={editor.book?.author ?? ""} /></Field><Field label="ISBN"><input className="field" name="isbn" maxLength={32} defaultValue={editor.book?.isbn ?? ""} /></Field><Field label="Category"><input className="field" name="category" maxLength={100} defaultValue={editor.book?.category ?? ""} /></Field><Field label="Total copies"><input className="field" name="copies" type="number" min={0} max={100000} step={1} required defaultValue={editor.book?.total_copies ?? 1} /></Field></>}
     {(editor.kind === "issue" || editor.kind === "assignment") && <><Field label="Find pupil"><input type="search" className="field" value={studentFilter} onChange={event => setStudentFilter(event.target.value)} placeholder="Name or admission number" /></Field><Field label="Pupil"><select className="field" name="student" required defaultValue=""><option value="">Choose pupil</option>{filteredStudents.map(student => <option key={student.id} value={student.id}>{student.admission_no} · {studentName(student)}</option>)}</select></Field></>}
     {editor.kind === "issue" && <Field label="Due date"><input className="field" name="due" type="date" min={schoolDate()} required /></Field>}
     {editor.kind === "vehicle" && <><Field label="Vehicle number"><input className="field" name="number" required maxLength={32} defaultValue={editor.vehicle?.vehicle_number} /></Field><Field label="Vehicle type"><input className="field" name="type" maxLength={60} defaultValue={editor.vehicle?.vehicle_type ?? ""} /></Field><Field label="Seat capacity"><input className="field" name="capacity" required type="number" min={1} max={200} step={1} defaultValue={editor.vehicle?.capacity ?? ""} /></Field><Field label="Driver name"><input className="field" name="driver" maxLength={120} defaultValue={editor.vehicle?.driver_name ?? ""} /></Field><Field label="Vehicle status"><select className="field" name="status" defaultValue={editor.vehicle?.status ?? "active"}><option value="active">Active</option><option value="maintenance">Maintenance</option><option value="inactive">Inactive</option></select></Field></>}
     {editor.kind === "route" && "vehicles" in data && <><Field label="Route name"><input className="field" name="name" required maxLength={120} defaultValue={editor.route?.name} /></Field><Field label="Route vehicle"><select className="field" name="vehicle" defaultValue={editor.route?.vehicle_id ?? ""}><option value="">Choose vehicle</option>{editor.route?.vehicle_id && !data.vehicles.some(vehicle => vehicle.id === editor.route?.vehicle_id) && <option value={editor.route.vehicle_id}>{editor.route.vehicle_number ?? "Current vehicle"}</option>}{data.vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.vehicle_number} · {vehicle.status} · {vehicle.capacity ?? "Unknown"} seats</option>)}</select></Field><Field label="Stops (one per line)"><textarea className="field" name="stops" rows={5} maxLength={10000} defaultValue={editor.route?.stops.join("\n")} /></Field></>}
-    {editor.kind === "assignment" && <><Field label="Pickup stop">{editor.route.stops.length ? <select className="field" name="pickup" required defaultValue=""><option value="">Choose pickup stop</option>{editor.route.stops.map(stop => <option key={stop} value={stop}>{stop}</option>)}</select> : <input className="field" name="pickup" required maxLength={120} />}</Field><Field label="Drop stop">{editor.route.stops.length ? <select className="field" name="drop" required defaultValue=""><option value="">Choose drop stop</option>{editor.route.stops.map(stop => <option key={stop} value={stop}>{stop}</option>)}</select> : <input className="field" name="drop" required maxLength={120} />}</Field><p className="text-sm muted sm:col-span-2">Assignments begin today (IST). Available vehicle capacity is checked when saving.</p></>}
-    </div><div className="flex flex-wrap gap-2"><button type="submit" className="btn btn-primary">{editor.kind === "issue" ? "Confirm book issue" : editor.kind === "assignment" ? "Confirm assignment" : "Save record"}</button><button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button></div></fieldset></form></section>;
+    {editor.kind === "assignment" && <><Field label="Pickup stop">{editor.route.stops.length ? <select className="field" name="pickup" required defaultValue=""><option value="">Choose pickup stop</option>{editor.route.stops.map(stop => <option key={stop} value={stop}>{stop}</option>)}</select> : <input className="field" name="pickup" required maxLength={120} />}</Field><Field label="Drop stop">{editor.route.stops.length ? <select className="field" name="drop" required defaultValue=""><option value="">Choose drop stop</option>{editor.route.stops.map(stop => <option key={stop} value={stop}>{stop}</option>)}</select> : <input className="field" name="drop" required maxLength={120} />}</Field><p className="text-xs muted sm:col-span-2">Assignments begin today (IST). Available vehicle capacity is checked when saving.</p></>}
+    </div>{error && <p role="alert" className="notice notice-error">{error}</p>}<div className="flex flex-wrap gap-2"><button type="submit" className="btn btn-primary">{editor.kind === "issue" ? "Confirm book issue" : editor.kind === "assignment" ? "Confirm assignment" : "Save record"}</button><button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button></div></fieldset></form></WorkspaceDialog>;
 }
 
 function FamilyRecords({ client, kind, role, userId, student }: { client: Client; kind: Kind; role: "student" | "parent"; userId: string; student: FamilyStudent }) {

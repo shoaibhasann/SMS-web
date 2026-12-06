@@ -101,7 +101,10 @@ beforeEach(() => {
 
 describe("timetable operational UI", () => {
   it("creates a mapped period, reloads it and keeps exact labels stable after changing values", async () => {
-    const saved = store(); render(<TimetableWorkspace role="admin" userId="admin" />); const user = await newPeriod();
+    schoolLoader.mockResolvedValueOnce({ userId: "admin", schools: [{ id: "school-a", name: "QA School" }, { id: "school-b", name: "School B" }], schoolAdminIds: ["school-a", "school-b"] });
+    const saved = store(); render(<TimetableWorkspace role="admin" userId="admin" />);
+    await userEvent.setup().selectOptions(await screen.findByRole("combobox", { name: "School" }), "school-a");
+    const user = await newPeriod();
     for (const name of ["School", "Academic year", "Class", "View section", "Subject and teacher", "Period section", "Weekday", "Period number", "Room (optional)", "Start time", "End time"]) expect(screen.getByLabelText(name, { exact: true })).toHaveAccessibleName(name);
     expect(screen.getByLabelText("Period section")).toHaveValue("section-a");
     await user.type(screen.getByLabelText("Room (optional)"), "Science lab");
@@ -139,7 +142,9 @@ describe("timetable operational UI", () => {
     await user.click(await screen.findByRole("button", { name: "Edit Monday period 1 A" }));
     await user.clear(screen.getByLabelText("Room (optional)")); await user.type(screen.getByLabelText("Room (optional)"), "My draft room");
     saved.rows[0].version = uuid(999); saved.rows[0].room = "Other admin room";
+    await user.click(screen.getByRole("tab", { name: "Weekly schedule" }));
     await user.click(screen.getByRole("button", { name: "Refresh timetable" })); await screen.findByText("Class 6 / A · Other admin room");
+    await user.click(screen.getByRole("tab", { name: "Period editor" }));
     await user.click(screen.getByRole("button", { name: "Save period" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This period changed"); expect(screen.getByLabelText("Room (optional)")).toHaveValue("My draft room");
     expect(mocks.rpc.mock.calls.filter(([name]) => name === "save_timetable_period")[0][1].p_expected_version).toBe(uuid(2));

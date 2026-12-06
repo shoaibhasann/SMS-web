@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BrandLogo } from "./brand-logo";
+import { BrandLogo, BrandWordmark } from "./brand-logo";
 import styles from "./skeleton.module.css";
 
 type SkeletonVariant = "list" | "table" | "form" | "cards" | "dashboard";
@@ -53,17 +53,14 @@ export function WorkspaceSkeleton({ label = "Loading your workspace…", variant
   return (
     <div className={styles.workspace}>
       <aside aria-hidden="true" data-skeleton="sidebar"
-        className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col border-r border-[var(--border)] bg-[var(--surface)] lg:flex">
-        <div className="flex h-[72px] shrink-0 flex-col justify-center gap-1.5 border-b border-[var(--border)] px-6">
-          <span className="flex items-center gap-2 text-[28px] font-extrabold leading-none tracking-[-0.055em]"><BrandLogo size={28} />SMS</span>
-          <span className="text-[11px] leading-4 muted">School Management System</span>
-        </div>
-        <div className="min-h-0 flex-1 space-y-5 overflow-hidden px-3 pb-5 pt-5">
+        className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-[var(--border)] bg-[var(--surface)] lg:flex">
+        <div className="flex h-14 shrink-0 items-center border-b border-[var(--border)] px-5"><BrandWordmark /></div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-hidden px-3 pb-4 pt-3">
           {sidebarRows.map((rows, group) => (
             <div key={group}>
-              {group > 0 && <Skeleton className="mb-2 ml-3 h-2 w-14" />}
+              {group > 0 && <Skeleton className="mb-1 ml-2.5 h-2 w-14" />}
               {rows.map((width, row) => (
-                <div key={row} className="flex min-h-11 items-center gap-3 px-3">
+                <div key={row} className="flex min-h-9 items-center gap-2.5 px-2.5">
                   <Skeleton className="size-[18px]" />
                   <Skeleton className={`h-2.5 ${width}`} />
                 </div>
@@ -73,19 +70,19 @@ export function WorkspaceSkeleton({ label = "Loading your workspace…", variant
         </div>
       </aside>
 
-      <div className="min-w-0 lg:pl-[240px]">
-        <div aria-hidden="true" className="border-b border-[var(--border)] bg-[var(--surface)]">
-          <div className="mx-auto flex min-h-16 max-w-[1600px] items-center gap-3 px-4 sm:px-6 lg:min-h-[72px] lg:gap-5 lg:px-8">
+      <div className="min-w-0 lg:pl-[248px]">
+        <div aria-hidden="true" className="h-14 border-b border-[var(--border)] bg-[var(--surface)]">
+          <div className="mx-auto flex h-full max-w-[1280px] items-center gap-2 px-4 sm:px-6 lg:px-8">
             <div className="lg:hidden"><Skeleton className="size-11" /></div>
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="hidden sm:block"><Skeleton className="h-2 w-16" /></div>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div className="hidden md:block"><Skeleton className="h-2 w-16" /></div>
               <Skeleton className="h-3 w-24 max-w-full" />
             </div>
-            <div className="hidden sm:block"><Skeleton className="h-11 w-32 lg:w-[232px]" /></div>
+            <div className="hidden sm:block"><Skeleton className="h-11 w-32 lg:h-9 lg:w-[208px]" /></div>
             <Skeleton className={styles.account} />
           </div>
         </div>
-        <main className="mx-auto min-w-0 max-w-[1600px] px-4 pb-8 pt-6 sm:px-6 lg:px-8 lg:pt-7">
+        <main className="mx-auto min-w-0 max-w-[1280px] px-4 pb-8 pt-6 sm:px-6 lg:px-8">
           <LoadingState label={label} variant={variant} />
         </main>
       </div>

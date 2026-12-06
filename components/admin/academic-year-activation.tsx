@@ -15,7 +15,7 @@ type Readiness = {
 };
 
 const formatDate = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
-const secondary = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-60";
+const secondary = "btn btn-secondary";
 
 export function AcademicYearActivation({ client, schoolId, current, years, saving, setSaving, onActivated }: {
   client: SupabaseClient;
@@ -92,9 +92,9 @@ export function AcademicYearActivation({ client, schoolId, current, years, savin
 
   if (!laterYears.length) return null;
   return (
-    <section aria-labelledby="session-activation-title" className="space-y-4 rounded-2xl border border-[var(--border)] p-4 sm:p-5">
+    <section aria-labelledby="session-activation-title" className="card space-y-4 p-4 sm:p-5">
       <div>
-        <h3 id="session-activation-title" className="font-bold">Activate next academic year</h3>
+        <h3 id="session-activation-title" className="section-title">Activate next academic year</h3>
         <p className="mt-1 text-sm muted">Stage student promotions in Students first. Activation switches the school’s active register from {current.name} to the selected session. Previous attendance and fee records stay in their original sessions.</p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
@@ -117,7 +117,7 @@ export function AcademicYearActivation({ client, schoolId, current, years, savin
         }}>Refresh readiness</button>}
       </div>
       {target && !check && <LoadingState variant="list" className="text-sm muted">Checking session readiness…</LoadingState>}
-      {check?.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{check.error}</p>}
+      {check?.error && <p role="alert" className="notice notice-error">{check.error}</p>}
       {readiness && target && (
         <>
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -127,8 +127,8 @@ export function AcademicYearActivation({ client, schoolId, current, years, savin
               ["Invalid placements", readiness.invalid_placements],
               ["Pending corrections", readiness.pending_corrections],
             ] as const).map(([label, count]) => (
-              <div key={label} className="rounded-xl border border-[var(--border)] p-3">
-                <dt className="muted">{label}</dt><dd className="mt-1 font-bold tabular-nums">{count}</dd>
+              <div key={label} className="rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-3">
+                <dt className="muted">{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{count}</dd>
               </div>
             ))}
           </dl>
@@ -143,7 +143,7 @@ export function AcademicYearActivation({ client, schoolId, current, years, savin
                   <textarea className="field min-h-20" required minLength={5} maxLength={300} disabled={saving} aria-describedby={reasonHint}
                     value={reason} onChange={(event) => setReason(event.target.value)} />
                 </label>
-                <p id={reasonHint} className="text-xs muted">At least 5 characters.</p>
+                <p id={reasonHint} className="text-[13px] muted">At least 5 characters.</p>
               </div>
               <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
                 <input type="checkbox" className="size-5 shrink-0" checked={confirmed} disabled={saving}
@@ -151,14 +151,14 @@ export function AcademicYearActivation({ client, schoolId, current, years, savin
                 Switch the school’s active session to {target.name}
               </label>
               <button type="submit" disabled={saving || !confirmed || reason.trim().length < 5}
-                className="min-h-11 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                className="btn btn-danger">
                 {saving ? "Activating…" : "Confirm session activation"}
               </button>
             </form>
           )}
         </>
       )}
-      {activationError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{activationError}</p>}
+      {activationError && <p role="alert" className="notice notice-error">{activationError}</p>}
     </section>
   );
 }

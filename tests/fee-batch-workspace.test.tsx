@@ -50,6 +50,7 @@ function database(handler: (name: string, args: Record<string, unknown>) => Resu
 }
 
 async function prepareMonthly(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("tab", { name: "Prepare batch" }));
   const structureSelect = await screen.findByRole("combobox", { name: "Monthly fee structure" });
   await waitFor(() => expect(structureSelect).toBeEnabled());
   await user.selectOptions(structureSelect, "structure-a");
@@ -73,6 +74,11 @@ describe("reviewed bulk fee posting", () => {
     const db = database((name) => name === "preview_office_fee_batch" ? ok(preview()) : pending.promise);
     const onPosted = vi.fn();
     render(<FeeBatchWorkspace client={db.client} schoolId={schoolId} userId={userId} academicYearId={yearId} structures={[structure]} onPosted={onPosted} />);
+    expect(screen.getByRole("tabpanel", { name: "Posted batches" })).toBeVisible();
+    const newBatch = screen.getByRole("button", { name: "New batch" });
+    await waitFor(() => expect(newBatch).toBeEnabled());
+    await user.click(newBatch);
+    expect(screen.getByRole("tabpanel", { name: "Prepare batch" })).toBeVisible();
     await prepareMonthly(user);
     expect(db.rpc.mock.calls.filter(([name]) => name === "post_office_fee_batch")).toHaveLength(0);
     await reviewPosting(user);
@@ -118,6 +124,7 @@ describe("reviewed bulk fee posting", () => {
     const db = database((name) => name === "preview_office_fee_batch" ? ok(preview({ preview_token: `token-${++previews}` }))
       : { data: null, error: { code, message: "Reviewed records changed." } });
     render(<FeeBatchWorkspace client={db.client} schoolId={schoolId} userId={userId} academicYearId={yearId} structures={[structure]} onPosted={vi.fn()} />);
+    await user.click(screen.getByRole("tab", { name: "Prepare batch" }));
     const month = await screen.findByLabelText("Batch billing month");
     fireEvent.change(month, { target: { value: "2026-11" } });
     fireEvent.change(screen.getByLabelText("Batch due date"), { target: { value: "2026-11-25" } });
@@ -145,7 +152,10 @@ describe("reviewed bulk fee posting", () => {
       summary: { ready_count: 1, existing_count: 0, error_count: 2, ready_amount: "100.00", existing_amount: "0.00", total_amount: "100.00" },
     })));
     render(<FeeBatchWorkspace client={db.client} schoolId={schoolId} userId={userId} academicYearId={yearId} structures={[structure]} onPosted={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "Opening balances" }));
+    await user.click(screen.getByRole("tab", { name: "Prepare batch" }));
+    const opening = await screen.findByRole("button", { name: "Opening balances" });
+    await waitFor(() => expect(opening).toBeEnabled());
+    await user.click(opening);
     await user.type(screen.getByLabelText("Source reference"), "Approved signed register");
     await user.type(screen.getByLabelText("Review reason"), "Unpaid balances reconciled with office source.");
     fireEvent.change(screen.getByLabelText("Opening balance CSV"), { target: { value: "admission_no,amount\nQA-001,100.00\nQA-001,50.00\nQA-003,oops\n" } });
@@ -176,6 +186,7 @@ describe("reviewed bulk fee posting", () => {
     const user = userEvent.setup(), pending = deferred<Result>();
     const db = database(() => pending.promise);
     render(<FeeBatchWorkspace client={db.client} schoolId={schoolId} userId={userId} academicYearId={yearId} structures={[structure]} onPosted={vi.fn()} />);
+    await user.click(screen.getByRole("tab", { name: "Prepare batch" }));
     const structureSelect = await screen.findByRole("combobox", { name: "Monthly fee structure" });
     await waitFor(() => expect(structureSelect).toBeEnabled());
     await user.selectOptions(structureSelect, "structure-a");
@@ -214,6 +225,7 @@ describe("reviewed bulk fee posting", () => {
     const user = userEvent.setup();
     const db = database(() => ok(preview()));
     render(<FeeBatchWorkspace client={db.client} schoolId={schoolId} userId={userId} academicYearId={yearId} structures={[structure]} onPosted={vi.fn()} />);
+    await user.click(screen.getByRole("tab", { name: "Prepare batch" }));
     const structureSelect = await screen.findByRole("combobox", { name: "Monthly fee structure" });
     await waitFor(() => expect(structureSelect).toBeEnabled());
     await user.selectOptions(structureSelect, "structure-a");

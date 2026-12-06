@@ -39,12 +39,12 @@ type LoadState = {
 
 // Selected-status colours; each choice also carries its word, so colour never says it alone.
 const statusTone: Record<AttendanceStatus, string> = {
-  present: "border-emerald-700 bg-emerald-700 text-white",
-  absent: "border-red-700 bg-red-700 text-white",
-  late: "border-amber-400 bg-amber-400 text-slate-950",
-  half_day: "border-violet-700 bg-violet-700 text-white",
-  leave: "border-sky-700 bg-sky-700 text-white",
-  holiday: "border-slate-600 bg-slate-600 text-white",
+  present: "border-[var(--success)] bg-[var(--success-soft)] text-[var(--success-text)]",
+  absent: "border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)]",
+  late: "border-[var(--attention)] bg-[var(--attention-soft)] text-[var(--attention-text)]",
+  half_day: "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]",
+  leave: "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]",
+  holiday: "border-[var(--muted)] bg-[var(--surface-2)] text-[var(--text)]",
 };
 
 // 22023 on a Holiday write is the DB guard refusing pupil Holiday marks on a configured working day.
@@ -288,26 +288,26 @@ function ScopedAttendanceEditor({
   const marked = students.filter((student) => draft[student.id] || snapshot?.entries[student.id]).length;
 
   return (
-    <section className="space-y-3" aria-label="Attendance editor" aria-busy={!ready && !loadError || saving}>
+    <section className="min-w-0 space-y-4" aria-label="Attendance editor" aria-busy={!ready && !loadError || saving}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <label className="text-sm font-semibold">Attendance date
           <input aria-label="Attendance date" type="date" min={dateLimits?.start} max={maxDate} value={date} disabled={saving || dirty} onChange={(event) => selectDate(event.target.value)} className="field mt-2 w-auto" />
         </label>
         <div className="flex flex-wrap gap-2">
           {canEdit && !historical && <>
-            <button type="button" onClick={markUnmarkedPresent} disabled={!ready || saving || !hasVisibleUnmarked} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50">Mark unmarked present</button>
-            {canChooseHoliday && <button type="button" onClick={markHoliday} disabled={!ready || saving || !students.length || filtering} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50">Mark holiday</button>}
+            <button type="button" onClick={markUnmarkedPresent} disabled={!ready || saving || !hasVisibleUnmarked} className="btn btn-secondary">Mark unmarked present</button>
+            {canChooseHoliday && <button type="button" onClick={markHoliday} disabled={!ready || saving || !students.length || filtering} className="btn btn-secondary">Mark holiday</button>}
           </>}
-          <button type="button" onClick={reload} disabled={saving} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50">{dirty ? "Discard changes and reload" : "Reload register"}</button>
+          <button type="button" onClick={reload} disabled={saving} className={`btn ${dirty ? "btn-danger" : "btn-ghost"}`}>{dirty ? "Discard changes and reload" : "Reload register"}</button>
         </div>
       </div>
-      {canEdit && !historical && canChooseHoliday && filtering && <p className="text-xs muted">Clear the search to mark the whole register as a holiday.</p>}
+      {canEdit && !historical && canChooseHoliday && filtering && <p className="text-[13px] muted">Clear the search to mark the whole register as a holiday.</p>}
       {loadError ? <div className="space-y-2">
         <p role="alert" className="notice notice-error">{loadError} Saving is disabled until the register loads successfully.</p>
         <button type="button" onClick={reload} disabled={saving} className="btn btn-secondary">Retry loading register</button>
       </div> : !ready ? <LoadingState variant="table" className="text-sm muted">Loading attendance register…</LoadingState> : (
         <>
-          {snapshot.day && <p role="status" className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-sm leading-6">
+          {snapshot.day && <p role="status" className="notice border-[var(--border)] bg-[var(--surface-2)]">
             {!snapshot.day.configured ? "School calendar is not configured for this date. Existing daily attendance rules remain in effect."
               : closedDay ? `${snapshot.day.label ?? "School closed"}. No daily register is required; existing history stays available. Gate scans are held for review.`
                 : `${snapshot.day.label ?? "School working day"}. The saved school calendar applies to this register and gate attendance.${canMarkHoliday && !historical && !readOnly
@@ -315,7 +315,7 @@ function ScopedAttendanceEditor({
             {historical && snapshot.day.can_request_correction === false && !reviewOnlyHistory && !readOnly
               ? " Teacher correction requests are unavailable under the current school policy or assignment. Contact the school office." : ""}
           </p>}
-          <p className="text-xs muted">{students.length} students · {marked} marked · {students.length - marked} unmarked. {readOnly ? "This academic year is read-only." : historical
+          <p className="text-[13px] muted">{students.length} students · {marked} marked · {students.length - marked} unmarked. {readOnly ? "This academic year is read-only." : historical
             ? requestHistorical ? "For past dates, request one pupil’s correction at a time." : "Past attendance changes through the correction review."
             : "Only changed records are saved."}</p>
           {studentSearch && students.length > 0 && (
@@ -325,7 +325,8 @@ function ScopedAttendanceEditor({
                 placeholder="Name, admission number or roll number" />
             </label>
           )}
-          <div className="rounded-xl border border-[var(--border)] sm:max-h-96 sm:overflow-auto">
+          <div role="region" aria-label="Students in attendance register" tabIndex={0}
+            className="rounded-[var(--radius)] border border-[var(--border)] focus-visible:-outline-offset-2 sm:max-h-96 sm:overflow-auto">
             {visibleStudents.length ? visibleStudents.map((student) => {
               const name = studentName(student);
               const current = draft[student.id] ?? snapshot?.entries[student.id]?.status;
@@ -334,14 +335,15 @@ function ScopedAttendanceEditor({
               return (
                 <div key={student.id} className="flex flex-col gap-3 border-b border-[var(--border)] p-3 last:border-0 md:flex-row md:items-center">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{name}</p>
-                    <p className="text-xs muted">{student.admission_no} · Roll {student.roll_no || "—"}{current ? "" : " · Unmarked"}</p>
+                    <p className="break-words text-sm font-semibold">{name}</p>
+                    <p className="text-[13px] muted">{student.admission_no} · Roll {student.roll_no || "Not recorded"}</p>
+                    {!current && <span className="badge text-warning mt-1">Unmarked</span>}
                   </div>
                   {/* Pills are relative so their sr-only radios stay inside the scrolling list instead of stretching the page. */}
                   {/* Phones: equal pills in a grid whose cells are never narrower than "Present"/"Holiday" (44px at 11px + padding), so a label wraps between words or moves to the next row instead of splitting mid-word. */}
                   <div role="radiogroup" aria-label={`Attendance for ${name}`} className="grid grid-cols-[repeat(auto-fit,minmax(3.125rem,1fr))] gap-1 md:flex md:flex-wrap md:gap-1.5">
                     {attendanceStatuses.filter((status) => status !== "holiday" || canChooseHoliday || current === "holiday").map((status) => (
-                      <label key={status} className={`relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-0.5 text-center text-[11px] font-semibold break-normal md:flex-none md:px-3 md:text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-600 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${current === status
+                      <label key={status} className={`relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border px-0.5 text-center text-[11px] font-semibold break-normal md:flex-none md:px-3 md:text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--primary)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${current === status
                         ? statusTone[status] : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}>
                         <input type="radio" name={`attendance-${student.id}`} value={status} checked={current === status}
                           disabled={rowDisabled || (status === "holiday" && !canChooseHoliday)} onChange={() => mark(student.id, status)} className="sr-only" />
@@ -351,7 +353,7 @@ function ScopedAttendanceEditor({
                   </div>
                 </div>
               );
-            }) : <p className="p-5 text-sm muted">{students.length ? "No students match your search." : "No students found for this class and section on the selected date."}</p>}
+            }) : <p className="empty-state m-3">{students.length ? "No students match your search." : "No students found for this class and section on the selected date."}</p>}
           </div>
         </>
       )}
@@ -360,10 +362,10 @@ function ScopedAttendanceEditor({
         <textarea className="field" rows={2} value={correctionReason} maxLength={500} required disabled={saving} onChange={(event) => setCorrectionReason(event.target.value)} />
       </label>}
       {/* Below lg the app shell's fixed mobile nav (z-30) owns the bottom ~5rem, so pin above it. */}
-      {(dirty || canEdit || message) && <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-3 border-t border-[var(--border)] bg-[var(--surface)] py-3 lg:bottom-0">
+      {(dirty || canEdit || message) && <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border)] bg-[var(--surface)] py-3 lg:bottom-0">
         {message && <p role={message.error ? "alert" : "status"} className={`notice w-full ${message.error ? "notice-error" : message.pending ? "notice-warning" : "notice-success"}`}>{message.text}</p>}
-        {dirty && <p className="text-xs muted">{dirtyIds.length} unsaved change{dirtyIds.length === 1 ? "" : "s"}. {historical ? "Request or discard before changing the date or class." : "Save or discard before changing the date or class."}</p>}
-        {canEdit && <button type="button" disabled={!ready || saving || !dirty || !students.length || (historical && (correctionConflict || !correctionReason.trim()))} onClick={save} className="min-h-11 w-full rounded-xl gradient px-4 py-2.5 text-sm font-bold disabled:opacity-50 sm:w-auto">
+        {dirty && <p className="mr-auto text-[13px] muted">{dirtyIds.length} unsaved change{dirtyIds.length === 1 ? "" : "s"}. {historical ? "Request or discard before changing the date or class." : "Save or discard before changing the date or class."}</p>}
+        {canEdit && <button type="button" disabled={!ready || saving || !dirty || !students.length || (historical && (correctionConflict || !correctionReason.trim()))} onClick={save} className="btn btn-primary w-full sm:w-auto">
           {historical ? saving ? "Submitting correction…" : "Request correction" : saving ? "Saving attendance…" : "Save Attendance"}
         </button>}
       </div>}

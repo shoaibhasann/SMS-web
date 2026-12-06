@@ -80,6 +80,7 @@ const noticeRow = (title: string) => within(screen.getByText(title).closest("li"
 
 async function renderTeacher() {
   render(<RoleDashboard role="teacher" schoolId="school" userId="teacher-user" />);
+  fireEvent.click(await screen.findByRole("tab", { name: "Notices" }));
   await screen.findByText("Trip on Friday");
 }
 
@@ -106,7 +107,7 @@ describe("teacher notice edit and withdraw", () => {
     expect(mutations()).toEqual([expect.objectContaining({ table: "notices",
       mutation: { kind: "update", payload: { title: "Trip on Saturday", content: "Bring a packed lunch" } },
       filters: { id: "n1", created_by: "teacher-user", version: "v1" } })]);
-    expect(noticeReads()).toHaveLength(2);
+    await waitFor(() => expect(noticeReads()).toHaveLength(2));
     expect(screen.getByPlaceholderText("Notice title")).toHaveValue("");
   });
 
@@ -119,7 +120,7 @@ describe("teacher notice edit and withdraw", () => {
     expect(mutations()).toEqual([expect.objectContaining({ table: "notices",
       mutation: { kind: "update", payload: { published_at: null } },
       filters: { id: "n1", created_by: "teacher-user", version: "v1" } })]);
-    expect(noticeReads()).toHaveLength(2);
+    await waitFor(() => expect(noticeReads()).toHaveLength(2));
   });
 
   it("does nothing when the withdraw confirmation is cancelled", async () => {
@@ -159,7 +160,7 @@ describe("teacher notice edit and withdraw", () => {
     await renderTeacher();
     fireEvent.change(screen.getByPlaceholderText("Notice title"), { target: { value: "Trip" } });
     fireEvent.change(screen.getByPlaceholderText("Notice content"), { target: { value: "Details" } });
-    expect(screen.getByRole("button", { name: /Publish Notice/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Publish notice/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Edit Trip on Friday" })).toBeDisabled();
     expect(screen.getByText(/Notice actions are paused/)).toBeInTheDocument();
   });

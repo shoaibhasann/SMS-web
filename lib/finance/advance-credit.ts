@@ -107,7 +107,7 @@ function positive(value: string): Money { try { return positiveMoney(value); } c
 function printable(value: string, minimum: number, maximum: number, label: string): string {
   const normalized = value.trim(), length = Array.from(normalized).length;
   const control = Array.from(value).some((letter) => { const code = letter.codePointAt(0)!; return code < 32 || (code >= 127 && code <= 159); });
-  if (length < minimum || length > maximum || control) throw new AdvanceCreditError(`Enter ${label} with ${minimum}–${maximum} printable characters on one line.`, "22023");
+  if (length < minimum || length > maximum || control) throw new AdvanceCreditError(`Enter ${label} with ${minimum} to ${maximum} printable characters on one line.`, "22023");
   return normalized;
 }
 export const normalizeCreditReason = (value: string) => printable(value, 5, 500, "a reason");

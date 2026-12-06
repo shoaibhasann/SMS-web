@@ -138,9 +138,10 @@ describe("single receipt and invoice documents", () => {
     const row = (await screen.findByText("RCPT-0001")).closest("tr")!;
     expect(within(row).getByText("Transport fee · 2026-10")).toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "View RCPT-0001" }));
-    const detail = screen.getByRole("heading", { name: "Receipt RCPT-0001" }).closest("section")!;
+    const detail = screen.getByRole("dialog", { name: "Receipt RCPT-0001" });
     expect(within(detail).getByText("Fee").nextElementSibling).toHaveTextContent("Transport fee");
     expect(within(detail).getByText("Billing period").nextElementSibling).toHaveTextContent("2026-10");
+    await user.click(within(detail).getByRole("button", { name: "Close" }));
     await user.click(within(row).getByRole("button", { name: "Print RCPT-0001" }));
     const text = print.doc.body.textContent ?? "";
     for (const value of ["Transport fee", "2026-10", "2 Nov 2026", "IST"]) expect(text).toContain(value);
@@ -181,13 +182,16 @@ describe("office finance layout and accessibility", () => {
     const user = userEvent.setup(); database(); render(<AdminFinanceWorkspace mode="fees" />);
     const row = (await screen.findByText("10 May 2026")).closest("tr")!;
     expect(within(row).getByText("pending")).toHaveClass("badge", "text-warning");
-    await user.click(screen.getByRole("button", { name: "Record payment" }));
+    const trigger = screen.getByRole("button", { name: "Record payment" });
+    expect(trigger.closest("header")).toContainElement(screen.getByRole("heading", { name: "Fees" }));
+    await user.click(trigger);
     const dialog = within(screen.getByRole("dialog", { name: "Record payment" }));
     expect(dialog.getByRole("searchbox", { name: "Find student or fee" })).toHaveFocus();
     await user.selectOptions(dialog.getByRole("combobox", { name: "Student fee record" }), "fee-may");
     expect(dialog.getByRole("spinbutton", { name: "Amount" })).toHaveAccessibleDescription("Balance due ₹1,000.00 · INR, up to 2 decimals");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Record payment" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it("names the filters, marks the pressed document type and shows one focused detail at a time", async () => {
@@ -199,7 +203,9 @@ describe("office finance layout and accessibility", () => {
     expect(screen.getByRole("combobox", { name: "Filter by student" })).toBeInTheDocument();
     expect(screen.queryByText("Payment month")).not.toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "View invoice" }));
-    expect(screen.getByRole("heading", { name: "Invoice detail" })).toHaveFocus();
+    const invoiceDetail = screen.getByRole("dialog", { name: "Invoice detail" });
+    expect(within(invoiceDetail).getByRole("heading", { name: "Invoice detail" })).toHaveFocus();
+    await user.click(within(invoiceDetail).getByRole("button", { name: "Close" }));
     await user.click(group.getByRole("button", { name: "Receipts" }));
     expect(group.getByRole("button", { name: "Receipts" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Payment month")).toBeInTheDocument();
@@ -214,6 +220,7 @@ describe("multi-school finance users", () => {
     roles = [{ role: "accountant", school_id: "school-b" }, { role: "accountant", school_id: "school-a" }];
     const db = database(); render(<AdminFinanceWorkspace mode="reports" />);
     expect(await screen.findByText("Day close for school-a")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Day close" })).toHaveAttribute("aria-selected", "true");
     expect(api.summary).toHaveBeenCalledWith(db.client, "school-a");
     const picker = screen.getByRole("combobox", { name: "Finance school" });
     expect(picker).toHaveValue("school-a");

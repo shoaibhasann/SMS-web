@@ -38,13 +38,41 @@ describe("attendance submission monitor", () => {
     const user = userEvent.setup();
     render(<AttendanceSubmissionMonitor schoolId="school" userId="admin" />);
     expect(await screen.findByText("Partial")).toBeInTheDocument();
+    expect(screen.getByText("Partial")).toHaveClass("badge", "text-warning");
     expect(screen.getByText("1 of 2 marked · 1 unmarked")).toBeInTheDocument();
+    const progress = screen.getByRole("progressbar", { name: "Class 6 · A attendance progress" });
+    expect(progress).toHaveAttribute("value", "1");
+    expect(progress).toHaveAttribute("max", "2");
     expect(screen.getByText(/Cutoff not configured/)).toHaveTextContent("5 Nov 2026 · IST");
     expect(screen.queryByRole("button", { name: "Configure attendance cutoff" })).not.toBeInTheDocument();
     expect(rpc).toHaveBeenCalledExactlyOnceWith("get_attendance_submission_monitor", { p_school_id: "school" });
     await user.click(screen.getByRole("button", { name: "Refresh attendance progress" }));
     expect(await screen.findByText("Pending")).toBeInTheDocument();
+    expect(screen.getByText("Partial")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("1 section has pending attendance after cutoff.");
+  });
+
+  it("distinguishes complete and unmarked sections using the existing progress read", async () => {
+    read.mockResolvedValue(monitor({ sections: [
+      { ...section, marked_count: 2, unmarked_count: 0, status: "complete" },
+      { ...section, section_id: "section-b", section_name: "B", marked_count: 0, unmarked_count: 2, status: "unmarked" },
+    ] }));
+    render(<AttendanceSubmissionMonitor schoolId="school" userId="admin" />);
+    expect(await screen.findByText("Complete")).toHaveClass("badge", "text-success");
+    expect(screen.getByText("Unmarked")).toHaveClass("badge", "text-warning");
+    expect(screen.getByRole("progressbar", { name: "Class 6 · B attendance progress" })).toHaveAttribute("value", "0");
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("get_attendance_submission_monitor", { p_school_id: "school" });
+  });
+
+  it("exposes incomplete section counts without a second progress read", async () => {
+    read.mockResolvedValue(monitor({ sections: [section,
+      { ...section, section_id: "complete", marked_count: 2, unmarked_count: 0, status: "complete" },
+    ] }));
+    const renderSummary = vi.fn(() => null);
+    render(<AttendanceSubmissionMonitor schoolId="school" userId="admin" renderSummary={renderSummary} />);
+    expect(renderSummary).toHaveBeenCalledWith({ incomplete: null, rosterIssues: 0, loading: true });
+    await waitFor(() => expect(renderSummary).toHaveBeenLastCalledWith({ incomplete: 1, rosterIssues: 0, loading: false }));
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("get_attendance_submission_monitor", { p_school_id: "school" });
   });
 
   it("keeps empty/invalid placements out of an all-clear state", async () => {
@@ -61,7 +89,11 @@ describe("attendance submission monitor", () => {
     const busy = vi.fn();
     const user = userEvent.setup();
     render(<AttendanceSubmissionMonitor schoolId="school" userId="admin" settings onBusyChange={busy} />);
-    await user.click(await screen.findByRole("button", { name: "Configure attendance cutoff" }));
+    const configure = await screen.findByRole("button", { name: "Configure attendance cutoff" });
+    expect(configure).toHaveTextContent("Configure cutoff");
+    expect(configure).toHaveClass("btn", "btn-ghost");
+    await user.click(configure);
+    expect(screen.getByLabelText("Daily cutoff (IST)")).toHaveFocus();
     fireEvent.change(screen.getByLabelText("Daily cutoff (IST)"), { target: { value: "10:00" } });
     expect(screen.getByLabelText("Change reason")).toHaveAccessibleDescription("At least 5 characters.");
     await user.type(screen.getByLabelText("Change reason"), "School approved the morning deadline.");
@@ -70,6 +102,7 @@ describe("attendance submission monitor", () => {
       p_school_id: "school", p_cutoff_time: "10:00", p_expected_revision: 4, p_reason: "School approved the morning deadline.",
     });
     expect(await screen.findByText(/Daily cutoff 10:00/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Configure attendance cutoff" })).toHaveFocus();
     expect(busy.mock.calls.map(([value]) => value)).toEqual([true, false]);
     expect(screen.queryByRole("form", { name: "Attendance cutoff settings" })).not.toBeInTheDocument();
   });
@@ -170,6 +203,14 @@ describe("attendance submission monitor", () => {
 });
 
 describe("configured school closures", () => {
+  it("reports no incomplete registers on a holiday and still counts roster issues", async () => {
+    read.mockResolvedValue(monitor({ session_state: "outside_dates", sections: [], roster_issue_count: 2,
+      calendar_day: { day: "2026-11-05", configured: true, is_working: false, label: "School holiday" } }));
+    const renderSummary = vi.fn(() => null);
+    render(<AttendanceSubmissionMonitor schoolId="school" userId="admin" renderSummary={renderSummary} />);
+    await waitFor(() => expect(renderSummary).toHaveBeenLastCalledWith({ incomplete: 0, rosterIssues: 2, loading: false }));
+  });
+
   it("explains a closed school day without a pending or complete-register claim", async () => {
     const value = monitor({ sections: [], calendar_day: { day: "2026-11-05", configured: true, is_working: false, label: "School holiday" } });
     read.mockResolvedValue(value);

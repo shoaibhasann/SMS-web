@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
 import { createRecoveryClient, verifiedRecoverySession } from "@/lib/auth/recovery";
 import { UpdatePasswordForm } from "./update-password-form";
 import { listAuthenticators, readStaffMfaStatus } from "@/lib/auth/staff-mfa";
@@ -18,21 +17,15 @@ export default async function UpdatePasswordPage() {
 
   return (
     <main className="grid min-h-dvh place-items-center bg-[var(--bg)] p-4 sm:p-6">
-      <div className="card w-full max-w-md p-5 sm:p-9">
-        <div className="grid size-12 place-items-center rounded-2xl gradient"><ShieldCheck size={22} aria-hidden="true" /></div>
-        <h1 className="mt-5 text-2xl font-black">{recovery ? "Set a new password" : "Open a password reset link"}</h1>
+      <div className="card w-full max-w-lg p-5 sm:p-9">
+        <header className="page-header">
+          <div><h1 className="page-title">{recovery ? "Set a new password" : "Open a password reset link"}</h1>
+            <p className="page-description break-words">{recovery ? <>Recovering {recovery.accountLabel}. Password recovery keeps your existing child links and authenticator.</> : "Request a fresh reset link and open it in this browser to continue."}</p></div>
+        </header>
         {recovery ? (
-          <>
-            <p className="mt-2 break-words text-sm muted">Recovering {recovery.accountLabel}. Password recovery keeps your existing child links and authenticator.</p>
-            <UpdatePasswordForm key={`${recovery.sessionId}:${recovery.needsMfa}:${recovery.factors.map(factor => factor.id).join(",")}`} sessionId={recovery.sessionId} mfaRequired={recovery.needsMfa} factors={recovery.factors} />
-          </>
+          <UpdatePasswordForm key={`${recovery.sessionId}:${recovery.needsMfa}:${recovery.factors.map(factor => factor.id).join(",")}`} sessionId={recovery.sessionId} mfaRequired={recovery.needsMfa} factors={recovery.factors} />
         ) : (
-          <div className="mt-3 space-y-4">
-            <p className="text-sm muted">Request a fresh reset link and open it in this browser to continue.</p>
-            <Link href="/forgot-password" className="account-primary inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold">
-              Request a reset link
-            </Link>
-          </div>
+          <Link href="/forgot-password" className="btn btn-primary mt-6 min-h-11">Request a reset link</Link>
         )}
       </div>
     </main>

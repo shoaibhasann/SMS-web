@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Clipboard, GraduationCap, Link2, UserRoundPlus } from "lucide-react";
+import { BadgeCheck, Clipboard, Link2, UserRoundPlus } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { StaffCsvImport } from "@/components/admin/staff-csv-import";
 import { loadSchoolManagementAccess } from "@/lib/attendance/repository";
 import { invitationStatus, type SchoolInvitation } from "@/lib/invitations/model";
 import { createClient } from "@/lib/supabase/client";
 import { createTeacherRecord, issueTeacherInvitation, listNonTeachingStaff, listTeacherInvitations, listTeachers, revokeTeacherInvitation, type NonTeachingStaffRecord, type TeacherRecord } from "@/lib/teachers/directory";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type Client = ReturnType<typeof createClient>;
 type Access = Awaited<ReturnType<typeof loadSchoolManagementAccess>>;
@@ -16,8 +19,13 @@ type Result<T> = { data: T } | { error: string };
 type Feedback = { text: string; error?: boolean };
 
 const label = "block space-y-2 text-sm font-semibold";
-const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-60";
+const button = "btn btn-secondary";
 const primary = "btn btn-primary";
+const tabs = [
+  { id: "teachers", label: "Teachers" },
+  { id: "staff", label: "Non-teaching staff" },
+  { id: "import", label: "CSV import" },
+] as const;
 const dateLabel = new Intl.DateTimeFormat("en-IN", {
   day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata",
 });
@@ -33,6 +41,7 @@ export function TeacherDirectoryWorkspace({ userId }: { userId: string }) {
   const [sessionChanged, setSessionChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
@@ -59,13 +68,12 @@ export function TeacherDirectoryWorkspace({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-5">
-      <header className="gradient flex flex-wrap items-center gap-4 rounded-[28px] p-5 text-white sm:p-7">
-        <span className="grid size-12 place-items-center rounded-2xl bg-white/15"><GraduationCap aria-hidden="true" /></span>
+      <header className="page-header">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-white/80">People</p>
-          <h1 className="text-2xl font-black sm:text-3xl">Teachers &amp; Staff</h1>
-          <p className="mt-1 text-sm text-white/85">Manage the school’s teachers and non-teaching staff. Teachers can link a verified school login by invitation.</p>
+          <h1 className="page-title">Teachers &amp; Staff</h1>
+          <p className="page-description">Manage staff records and invite teachers to link their school accounts.</p>
         </div>
+        <div ref={setHeaderActions} />
       </header>
       {sessionChanged ? <p role="alert" className="card p-4 text-sm text-danger">Your account changed. Reload the page to check school access.</p>
         : !access ? <LoadingState variant="form" className="text-sm muted">Checking school access…</LoadingState>
@@ -74,24 +82,24 @@ export function TeacherDirectoryWorkspace({ userId }: { userId: string }) {
           <button className={button} type="button" onClick={() => { setAccess(undefined); setAttempt((value) => value + 1); }}>Try again</button>
         </div>
         : <>
-          <label className={`card p-4 ${label}`}>
+          {schools.length !== 1 && <label className={`card p-4 ${label}`}>
             <span>School</span>
-            <select className="field" value={schoolId} disabled={busy || schools.length === 1}
+            <select className="field" value={schoolId} disabled={busy}
               onChange={(event) => setSchool(event.target.value)}>
               <option value="">Select school</option>
               {schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
-          </label>
+          </label>}
           {schoolId
-            ? <SchoolDirectory key={schoolId} client={client} schoolId={schoolId} busy={busy} setBusy={setBusy} />
+            ? <SchoolDirectory key={schoolId} client={client} schoolId={schoolId} busy={busy} setBusy={setBusy} headerActions={headerActions} />
             : <p className="text-sm muted">Select a school to open its teacher directory.</p>}
         </>}
     </div>
   );
 }
 
-function SchoolDirectory({ client, schoolId, busy, setBusy }: {
-  client: Client; schoolId: string; busy: boolean; setBusy: (busy: boolean) => void;
+function SchoolDirectory({ client, schoolId, busy, setBusy, headerActions }: {
+  client: Client; schoolId: string; busy: boolean; setBusy: (busy: boolean) => void; headerActions: HTMLDivElement | null;
 }) {
   const [directory, setDirectory] = useState<{
     version: number;
@@ -99,6 +107,8 @@ function SchoolDirectory({ client, schoolId, busy, setBusy }: {
     staff: Result<NonTeachingStaffRecord[]>;
   }>();
   const [version, setVersion] = useState(0);
+  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("teachers");
+  const [addOpen, setAddOpen] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [fullName, setFullName] = useState("");
   const [employeeId, setEmployeeId] = useState("");
@@ -133,6 +143,8 @@ function SchoolDirectory({ client, schoolId, busy, setBusy }: {
       setEmployeeId("");
       setFilter("");
       setFeedback({ text: "Teacher added. Create their invitation when ready." });
+      setAddOpen(false);
+      setTab("teachers");
       setVersion((value) => value + 1);
     } catch (error) {
       setFeedback({ text: message(error, "The teacher could not be added."), error: true });
@@ -161,87 +173,100 @@ function SchoolDirectory({ client, schoolId, busy, setBusy }: {
 
   return (
     <>
-      <form className="card space-y-4 p-4 sm:p-5" onSubmit={(event) => void addTeacher(event)}>
-        <h2 className="text-lg font-bold">Add a teacher</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={label}><span>Full name</span><input className="field" required maxLength={160}
-            autoComplete="off" value={fullName} disabled={busy} onChange={(event) => setFullName(event.target.value)} /></label>
-          <label className={label}><span>Employee ID</span><input className="field" required maxLength={64}
-            autoComplete="off" value={employeeId} disabled={busy} onChange={(event) => setEmployeeId(event.target.value)} /></label>
+      {headerActions && createPortal(
+        <button type="button" className={primary} aria-haspopup="dialog" disabled={busy} onClick={(event) => {
+          event.currentTarget.focus();
+          setFeedback(undefined);
+          setAddOpen(true);
+        }}><UserRoundPlus size={17} aria-hidden="true" /> Add a teacher</button>, headerActions,
+      )}
+      <WorkspaceTabs id="staff-directory" label="Staff directory" tabs={tabs} value={tab} onChange={setTab} disabled={busy} />
+      {!addOpen && feedback && <p role={feedback.error ? "alert" : "status"} className={`notice ${feedback.error ? "notice-error" : "notice-success"}`}>{feedback.text}</p>}
+      <WorkspaceDialog open={addOpen} title="Add a teacher" locked={busy} onClose={() => setAddOpen(false)}>
+        <form className="space-y-4" onSubmit={(event) => void addTeacher(event)}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={label}><span>Full name</span><input className="field" required maxLength={160}
+              autoComplete="off" data-dialog-autofocus value={fullName} disabled={busy} onChange={(event) => setFullName(event.target.value)} /></label>
+            <label className={label}><span>Employee ID</span><input className="field" required maxLength={64}
+              autoComplete="off" value={employeeId} disabled={busy} onChange={(event) => setEmployeeId(event.target.value)} /></label>
+          </div>
+          <button className={primary} type="submit" disabled={busy || !fullName.trim() || !employeeId.trim()}>
+            <UserRoundPlus size={17} aria-hidden="true" /> Add teacher
+          </button>
+          {addOpen && feedback && <p role={feedback.error ? "alert" : "status"} className={`text-sm ${feedback.error ? "text-danger" : "text-success"}`}>{feedback.text}</p>}
+        </form>
+      </WorkspaceDialog>
+      <WorkspaceTabPanel group="staff-directory" tab="teachers" activeTab={tab}>
+        <div className="grid gap-5 xl:grid-cols-2">
+          <section className="card space-y-4 p-4 sm:p-5" aria-labelledby="teacher-list-heading">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold" id="teacher-list-heading">Teacher directory</h2>
+              <button className={button} type="button" disabled={busy} onClick={() => setVersion((value) => value + 1)}>
+                Refresh directory
+              </button>
+            </div>
+            <label className={label}><span>Search teachers</span><input className="field" type="search" value={filter}
+              onChange={(event) => setFilter(event.target.value)} /></label>
+            {!result ? <LoadingState variant="list" className="text-sm muted">Loading teachers…</LoadingState>
+              : "error" in result ? <p role="alert" className="text-sm text-danger">{result.error}</p>
+              : visibleTeachers.length === 0 ? <p className="empty-state">{search ? "No matching teachers." : "No teachers have been added to this school."}</p>
+              : <ul className="divide-y divide-[var(--border)]">
+                {visibleTeachers.map((teacher) => (
+                  <li key={teacher.id}>
+                    <button type="button" aria-pressed={teacher.id === selectedId} disabled={busy}
+                      onClick={() => setSelectedId(teacher.id)}
+                      className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left aria-pressed:bg-[var(--primary-soft)] hover:bg-[var(--surface-2)]">
+                      <span className="min-w-0 break-words">
+                        <strong className="block text-sm">{teacher.full_name || teacher.employee_id}</strong>
+                        <span className="text-xs muted">{teacher.employee_id}</span>
+                      </span>
+                      <span className={`badge shrink-0 ${teacher.profile_id ? "text-success" : "text-warning"}`}>
+                        {teacher.profile_id ? "Linked" : "Awaiting link"}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>}
+          </section>
+          {selected
+            ? <TeacherInvitationPanel key={selected.id} teacher={selected} client={client} busy={busy} setBusy={setBusy} refreshVersion={version} />
+            : <p className="empty-state self-start">Select a teacher to manage their invitation.</p>}
         </div>
-        <button className={primary} type="submit" disabled={busy || !fullName.trim() || !employeeId.trim()}>
-          <UserRoundPlus size={17} aria-hidden="true" /> Add teacher
-        </button>
-        {feedback && <p role={feedback.error ? "alert" : "status"} className={`text-sm ${feedback.error ? "text-danger" : "text-success"}`}>{feedback.text}</p>}
-      </form>
-      <StaffCsvImport client={client} schoolId={schoolId} existingEmployeeIds={existingEmployeeIds}
-        disabled={busy} refreshVersion={version} onBusyChange={setBusy} onImported={() => {
-          setFilter("");
-          setStaffFilter("");
-          setVersion((value) => value + 1);
-        }} />
-      <div className="grid gap-5 xl:grid-cols-2">
-        <section className="card space-y-4 p-4 sm:p-5" aria-labelledby="teacher-list-heading">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold" id="teacher-list-heading">Teacher directory</h2>
-            <button className={button} type="button" disabled={busy} onClick={() => setVersion((value) => value + 1)}>
-              Refresh directory
-            </button>
-          </div>
-          <label className={label}><span>Search teachers</span><input className="field" type="search" value={filter}
-            onChange={(event) => setFilter(event.target.value)} /></label>
-          {!result ? <LoadingState variant="list" className="text-sm muted">Loading teachers…</LoadingState>
-            : "error" in result ? <p role="alert" className="text-sm text-danger">{result.error}</p>
-            : visibleTeachers.length === 0 ? <p className="text-sm muted">{search ? "No matching teachers." : "No teachers have been added to this school."}</p>
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group="staff-directory" tab="staff" activeTab={tab}>
+        <section className="card space-y-4 p-4 sm:p-5" aria-labelledby="staff-list-heading">
+          <h2 className="text-lg font-bold" id="staff-list-heading">Non-teaching staff directory</h2>
+          <label className={label}><span>Search staff</span><input className="field" type="search" value={staffFilter}
+            onChange={(event) => setStaffFilter(event.target.value)} /></label>
+          {!staffResult ? <LoadingState variant="list" className="text-sm muted">Loading staff…</LoadingState>
+            : "error" in staffResult ? <div className="space-y-3">
+              <p role="alert" className="text-sm text-danger">{staffResult.error}</p>
+              <button className={button} type="button" disabled={busy} onClick={() => setVersion((value) => value + 1)}>Try again</button>
+            </div>
+            : !visibleStaff.length ? <p className="empty-state">{staffSearch ? "No matching staff." : "No non-teaching staff have been added to this school."}</p>
             : <ul className="divide-y divide-[var(--border)]">
-              {visibleTeachers.map((teacher) => (
-                <li key={teacher.id}>
-                  <button type="button" aria-pressed={teacher.id === selectedId} disabled={busy}
-                    onClick={() => setSelectedId(teacher.id)}
-                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left aria-pressed:bg-blue-500/10 hover:bg-[var(--surface-2)]">
-                    <span className="min-w-0 break-words">
-                      <strong className="block text-sm">{teacher.full_name || teacher.employee_id}</strong>
-                      <span className="text-xs muted">{teacher.employee_id}</span>
-                    </span>
-                    <span className={`badge shrink-0 ${teacher.profile_id ? "text-success" : "text-warning"}`}>
-                      {teacher.profile_id ? "Linked" : "Awaiting link"}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>}
+                {visibleStaff.map((person) => (
+                  <li key={person.id} className="flex flex-wrap items-center justify-between gap-2 break-words py-3 text-sm">
+                    <div className="min-w-0">
+                      <strong className="block">{person.full_name || person.employee_id}</strong>
+                      <span className="text-xs muted">{person.employee_id}</span>
+                    </div>
+                    {(person.designation || person.department) && <span className="muted">
+                      {[person.designation, person.department].filter(Boolean).join(" · ")}
+                    </span>}
+                  </li>
+                ))}
+              </ul>}
         </section>
-        {selected
-          ? <TeacherInvitationPanel key={selected.id} teacher={selected} client={client} busy={busy} setBusy={setBusy} refreshVersion={version} />
-          : <section className="card grid min-h-40 place-content-center p-5 text-center">
-              <Link2 className="mx-auto mb-2 muted" aria-hidden="true" />
-              <p className="text-sm muted">Select a teacher to manage their invitation.</p>
-            </section>}
-      </div>
-      <section className="card space-y-4 p-4 sm:p-5" aria-labelledby="staff-list-heading">
-        <h2 className="text-lg font-bold" id="staff-list-heading">Non-teaching staff directory</h2>
-        <label className={label}><span>Search staff</span><input className="field" type="search" value={staffFilter}
-          onChange={(event) => setStaffFilter(event.target.value)} /></label>
-        {!staffResult ? <LoadingState variant="list" className="text-sm muted">Loading staff…</LoadingState>
-          : "error" in staffResult ? <div className="space-y-3">
-            <p role="alert" className="text-sm text-danger">{staffResult.error}</p>
-            <button className={button} type="button" disabled={busy} onClick={() => setVersion((value) => value + 1)}>Try again</button>
-          </div>
-          : !visibleStaff.length ? <p className="text-sm muted">{staffSearch ? "No matching staff." : "No non-teaching staff have been added to this school."}</p>
-          : <ul className="divide-y divide-[var(--border)]">
-              {visibleStaff.map((person) => (
-                <li key={person.id} className="flex flex-wrap items-center justify-between gap-2 break-words py-3 text-sm">
-                  <div className="min-w-0">
-                    <strong className="block">{person.full_name || person.employee_id}</strong>
-                    <span className="muted">{person.employee_id}</span>
-                  </div>
-                  {(person.designation || person.department) && <span className="muted">
-                    {[person.designation, person.department].filter(Boolean).join(" · ")}
-                  </span>}
-                </li>
-              ))}
-            </ul>}
-      </section>
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group="staff-directory" tab="import" activeTab={tab}>
+        <StaffCsvImport client={client} schoolId={schoolId} existingEmployeeIds={existingEmployeeIds}
+          disabled={busy} refreshVersion={version} onBusyChange={setBusy} onImported={() => {
+            setFilter("");
+            setStaffFilter("");
+            setVersion((value) => value + 1);
+          }} />
+      </WorkspaceTabPanel>
     </>
   );
 }
@@ -314,10 +339,10 @@ function TeacherInvitationPanel({ teacher, client, busy, setBusy, refreshVersion
         <p className="mt-1 text-sm muted">{teacher.full_name || teacher.employee_id} · {teacher.employee_id}</p>
       </header>
       {teacher.profile_id
-        ? <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
-            <BadgeCheck size={18} className="text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
+        ? <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--success-soft)] bg-[var(--success-soft)] p-3 text-sm">
+            <BadgeCheck size={18} className="text-success" aria-hidden="true" />
             <span className="font-semibold">Account linked</span>
-            <Link className="font-semibold text-blue-700 underline dark:text-blue-300" href="/modules/teacher-assignments">Manage teaching assignments</Link>
+            <Link className="font-semibold text-[var(--primary)] underline" href="/modules/teacher-assignments">Manage teaching assignments</Link>
           </div>
         : <form className="space-y-3" onSubmit={issue}>
             <label className={label}><span>Teacher email</span><input className="field" type="email" required maxLength={254}
@@ -329,7 +354,7 @@ function TeacherInvitationPanel({ teacher, client, busy, setBusy, refreshVersion
           </form>}
       {feedback && <p role={feedback.error ? "alert" : "status"} className={`text-sm ${feedback.error ? "text-danger" : "text-success"}`}>{feedback.text}</p>}
       {share && !teacher.profile_id && (
-        <div className="space-y-3 rounded-xl border border-blue-500/30 bg-blue-500/5 p-3">
+        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--primary-soft)] p-3">
           <label className={label}><span>Invitation link</span>
             <input className="field" readOnly value={share.url} onFocus={(event) => event.currentTarget.select()} />
           </label>

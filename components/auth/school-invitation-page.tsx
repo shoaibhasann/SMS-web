@@ -12,10 +12,9 @@ import { MAX_PASSWORD_BYTES, MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { acceptGuardianRecovery, GuardianRecoveryError, loadGuardianRecoveryClaim, type GuardianRecoveryClaim } from "@/lib/guardian-invitations/recovery";
 import { GuardianPhoneOtpForm } from "./phone-otp-form";
-import { SlidingIndicator } from "@/components/ui/sliding-indicator";
 
 const primaryButton = "login-submit";
-const textButton = "inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300 disabled:opacity-50";
+const textButton = "btn btn-ghost";
 const unavailable = "This invitation is expired, revoked, already used, or no longer available. Ask your school for a new link if you still need access.";
 
 type Account = { id: string; email?: string };
@@ -24,6 +23,7 @@ type InvitationKind = "guardian" | "teacher" | "recovery";
 const invitationDetails = {
   guardian: {
     title: "Guardian invitation",
+    description: "Link your account to your child’s school records.",
     route: "/guardian-invite",
     rpc: "accept_guardian_invitation",
     access: "view the child’s attendance history",
@@ -32,6 +32,7 @@ const invitationDetails = {
   },
   teacher: {
     title: "Teacher invitation",
+    description: "Link your account to your teaching workspace.",
     route: "/teacher-invite",
     rpc: "accept_teacher_invitation",
     access: "open your teaching workspace",
@@ -40,6 +41,7 @@ const invitationDetails = {
   },
   recovery: {
     title: "Guardian account recovery", route: "/guardian-recover", rpc: "accept_guardian_account_recovery",
+    description: "Restore access to your child’s school records.",
     access: "restore your existing child links and school history", account: "Create the replacement account", dashboard: "attendance",
   },
 } as const;
@@ -54,18 +56,19 @@ function getInviteHash() {
 }
 
 export function SchoolInvitationPage({ kind }: { kind: InvitationKind }) {
-  const { title } = invitationDetails[kind];
+  const { title, description } = invitationDetails[kind];
   // Keep the bearer token out of HTTP URLs, auth callbacks and persistent storage.
   const hash = useSyncExternalStore(subscribeToHash, getInviteHash, () => null);
   const token = hash?.match(/^#token=([a-f0-9]{64})$/)?.[1];
 
   return (
     <main className="grid min-h-screen place-items-center bg-[var(--bg)] p-4 sm:p-6">
-      <section className="card w-full max-w-lg overflow-hidden" aria-labelledby="school-invite-heading">
-        <header className="gradient p-5 text-white sm:p-7">
+      <section className="card w-full min-w-0 max-w-lg" aria-labelledby="school-invite-heading">
+        <header className="space-y-4 p-5 pb-0 sm:p-7 sm:pb-0">
+          <p className="flex items-center gap-2.5 text-lg font-semibold"><BrandLogo size={32} />SMS</p>
           <div>
-            <p className="flex items-center gap-3 text-[30px] font-black leading-none tracking-[-0.045em]"><BrandLogo size={36} />SMS</p>
-            <h1 id="school-invite-heading" className="mt-3 text-2xl font-black">{title}</h1>
+            <h1 id="school-invite-heading" className="page-title">{title}</h1>
+            <p className="page-description">{description}</p>
           </div>
         </header>
         <div className="space-y-5 p-5 sm:p-7">
@@ -76,7 +79,7 @@ export function SchoolInvitationPage({ kind }: { kind: InvitationKind }) {
                 <p className="text-sm muted">{kind === "recovery"
                   ? "Open the private recovery link your school shared with you. If you just confirmed your email, reopen that link to finish restoring your access."
                   : "Open the original invitation from your school. If you just confirmed your email, reopen that link to finish linking your account."}</p>
-                <Link href="/login" className={textButton}>Back to sign in</Link>
+                <Link href="/login" className="btn btn-secondary">Back to sign in</Link>
               </>
             )}
         </div>
@@ -245,8 +248,8 @@ function SchoolInviteForm({ token, kind }: { token: string; kind: InvitationKind
   if (destinationPath) {
     return (
       <div className="space-y-3">
-        <p role="status" className="text-sm muted">Invitation accepted. Opening {details.dashboard}…</p>
-        <Link href={destinationPath} className={textButton}>Open {details.dashboard}</Link>
+        <p role="status" className="notice notice-success">Invitation accepted. Opening {details.dashboard}…</p>
+        <Link href={destinationPath} className="btn btn-primary">Open {details.dashboard}</Link>
       </div>
     );
   }
@@ -254,10 +257,10 @@ function SchoolInviteForm({ token, kind }: { token: string; kind: InvitationKind
   return (
     <>
       {error && <p role="alert" className="login-error">{error}</p>}
-      {message && <p role="status" className="rounded-xl border border-[var(--border)] p-3 text-sm">{message}</p>}
+      {message && <p role="status" className="notice notice-success">{message}</p>}
       {account ? (
         <div className="space-y-4">
-          <p className="break-words text-sm muted">Signed in as <strong>{account.email ?? "your account"}</strong>.</p>
+          <p className="break-words rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-3 text-sm muted">Signed in as <strong>{account.email ?? "your account"}</strong>.</p>
           <p className="text-sm muted">{kind === "recovery" ? "Accept the school's independently approved recovery to restore your existing access. The former login will lose school access." : `Accept the invitation to link your school account and ${details.access}.`}</p>
           {kind === "recovery" && <>
             {claim && <p className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-sm leading-6">{claim.school_name} · {claim.linked_children} linked {claim.linked_children === 1 ? "child" : "children"}{claim.requires_mfa ? " · A verified authenticator is required before recovery." : "."}</p>}
@@ -270,8 +273,11 @@ function SchoolInviteForm({ token, kind }: { token: string; kind: InvitationKind
         </div>
       ) : (
         <>
-        {kind === "recovery" && <div className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1" role="group" aria-label="Replacement sign-in method"><SlidingIndicator className="rounded-lg bg-[var(--surface)] shadow-sm" />{([["email", "Email and password"], ["phone", "Mobile OTP"]] as const).map(([value, label]) => <button key={value} type="button" disabled={pending} aria-pressed={method === value} onClick={() => setMethod(value)}
-          className={`min-h-11 rounded-lg px-2 py-2 text-xs font-semibold transition ${method === value ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "muted"}`}>{label}</button>)}</div>}
+        {kind === "recovery" && <div className="flex flex-wrap gap-x-4 border-b border-[var(--border)]" role="group" aria-label="Replacement sign-in method">
+          {([["email", "Email and password"], ["phone", "Mobile OTP"]] as const).map(([value, label]) => <button key={value} type="button" disabled={pending}
+            aria-pressed={method === value} onClick={() => setMethod(value)}
+            className="min-h-11 border-b-2 border-transparent px-1.5 text-sm font-semibold text-[var(--muted)] hover:text-[var(--text)] focus-visible:-outline-offset-2 aria-pressed:border-[var(--primary)] aria-pressed:text-[var(--primary)] disabled:opacity-60">{label}</button>)}
+        </div>}
         {kind === "recovery" && method === "phone" ? <GuardianPhoneOtpForm purpose="recovery" disabled={pending} onVerified={user => { setAccount(user); setError(""); }} /> : <form className="space-y-4" onSubmit={authenticate}>
           <p className="text-sm muted">Use the email address your school invited. New accounts need email confirmation before accepting.</p>
           <label className="block space-y-1 text-sm font-semibold">

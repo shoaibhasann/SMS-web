@@ -2,13 +2,13 @@ export type FeeDocument = { title: string; schoolName: string; rows: [string, st
 
 export const istDateTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 export function formatIstDateTime(value: string | null | undefined) {
-  return value ? `${istDateTime.format(new Date(value))} IST` : "—";
+  return value ? `${istDateTime.format(new Date(value))} IST` : "Not recorded";
 }
 
 const schoolDay = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 /** Formats a YYYY-MM-DD school date for display without shifting it across time zones. */
 export function formatSchoolDay(value: string | null) {
-  return value ? schoolDay.format(new Date(`${value}T00:00:00Z`)) : "—";
+  return value ? schoolDay.format(new Date(`${value}T00:00:00Z`)) : "Not recorded";
 }
 
 const tones: Record<string, string> = { paid: "badge text-success", partial: "badge text-warning", pending: "badge text-warning", reversed: "badge text-warning", overdue: "badge text-danger" };

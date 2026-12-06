@@ -80,6 +80,11 @@ afterEach(() => { vi.useRealTimers(); });
 describe("academic date defaults use the IST school day", () => {
   it("Daily Academic Log defaults its Date to today in IST, not the UTC day", async () => {
     render(<AcademicWorkspace module="class-logs" />);
+    const openEditor = await screen.findByRole("button", { name: "Open log editor" });
+    expect(screen.getByRole("tab", { name: "Saved work" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("textbox", { name: "Topic / Chapter *" })).not.toBeInTheDocument();
+    fireEvent.click(openEditor);
+    expect(screen.getByRole("tabpanel", { name: "Log editor" })).toHaveFocus();
     await screen.findByRole("textbox", { name: "Topic / Chapter *" });
     expect(screen.getByLabelText("Date")).toHaveValue("2026-11-12");
   });
@@ -89,19 +94,21 @@ describe("academic date defaults use the IST school day", () => {
     vi.setSystemTime(new Date("2026-11-11T18:00:00Z"));
     mocks.saveLog.mockResolvedValue(undefined);
     render(<AcademicWorkspace module="class-logs" />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Log editor" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "Topic / Chapter *" }), { target: { value: "The Last Lesson" } });
     fireEvent.change(screen.getByRole("textbox", { name: "What Was Taught *" }), { target: { value: "Reading" } });
     expect(screen.getByLabelText("Date")).toHaveValue("2026-11-11");
     // The page stays open past midnight IST (00:30 IST on the 12th) before the teacher saves.
     vi.setSystemTime(new Date("2026-11-11T19:00:00Z"));
     fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
-    await screen.findByText("Draft saved — visible only to you.");
+    await screen.findByText("Draft saved. Visible only to you.");
     expect(mocks.saveLog).toHaveBeenCalledWith(expect.objectContaining({ log_date: "2026-11-11" }));
     await waitFor(() => expect(screen.getByLabelText("Date")).toHaveValue("2026-11-12"));
   });
 
   it("Homework editor defaults its Date to today in IST", async () => {
     const { container } = render(<TeacherAcademicActivityWorkspace module="homework" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Editor" }));
     await screen.findAllByRole("combobox", { name: "Class" });
     expect(container.querySelector('input[type="date"][required]')).toHaveValue("2026-11-12");
   });

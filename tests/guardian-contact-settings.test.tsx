@@ -120,7 +120,8 @@ describe("guardian contact settings", () => {
   it("does not treat a callback query marker as verification", async () => {
     current = { ...guardian, new_email: newEmail };
     render(<GuardianContactSettings userId="guardian" callbackStatus="email-returned" />);
-    expect(await screen.findByText("Confirmation pending for next@example.test.")).toBeInTheDocument();
+    expect(await screen.findByText("Confirmation pending for next@example.test.")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Sign-in email" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Verified email · guardian@example.test")).toBeInTheDocument();
     expect(screen.queryByText("Verified email · next@example.test")).not.toBeInTheDocument();
   });
@@ -129,6 +130,7 @@ describe("guardian contact settings", () => {
     phoneProvider = true;
     const user = userEvent.setup();
     render(<GuardianContactSettings userId="guardian" callbackStatus={null} />);
+    await user.click(await screen.findByRole("tab", { name: "Registered mobile" }));
     await user.type(await screen.findByRole("textbox", { name: "New mobile number" }), newPhone);
     await user.type(screen.getByLabelText("Current password"), "fixture-password");
     await user.click(screen.getByRole("button", { name: "Complete security check" }));
@@ -161,6 +163,7 @@ describe("guardian contact settings", () => {
     signInWithPassword.mockResolvedValue({ data: { user: { ...guardian, id: "other" }, session: {} }, error: null });
     const user = userEvent.setup();
     render(<GuardianContactSettings userId="guardian" callbackStatus={null} />);
+    await user.click(await screen.findByRole("tab", { name: "Registered mobile" }));
     await user.type(await screen.findByRole("textbox", { name: "New mobile number" }), newPhone);
     await user.type(screen.getByLabelText("Current password"), "fixture-password");
     await user.click(screen.getByRole("button", { name: "Complete security check" }));
@@ -176,6 +179,7 @@ describe("guardian contact settings", () => {
     authorizeChange.mockResolvedValue({ data: null, error: { code: "42501" } });
     const user = userEvent.setup();
     render(<GuardianContactSettings userId="guardian" callbackStatus={null} />);
+    await user.click(await screen.findByRole("tab", { name: "Registered mobile" }));
     await user.type(await screen.findByRole("textbox", { name: "New mobile number" }), newPhone);
     await user.type(screen.getByLabelText("Current password"), "fixture-password");
     await user.click(screen.getByRole("button", { name: "Complete security check" }));
@@ -264,6 +268,7 @@ describe("guardian contact settings", () => {
       verified = true;
     });
     const user = userEvent.setup(); render(<GuardianContactSettings userId="guardian" callbackStatus={null} />);
+    await user.click(await screen.findByRole("tab", { name: "Registered mobile" }));
     await user.type(await screen.findByRole("textbox", { name: "New mobile number" }), newPhone);
     await user.type(screen.getByLabelText("Current password"), "fixture-password");
     await user.click(screen.getByRole("button", { name: "Complete security check" }));
@@ -287,6 +292,7 @@ describe("guardian contact settings", () => {
     phoneProvider = true; mfaStatus.mockResolvedValue({ user_id: "guardian", allowed: false, required: true, action: "challenge", verified_totp_count: 1 });
     factors.mockResolvedValue([{ id: "phone", friendly_name: "My phone" }]);
     const user = userEvent.setup(); render(<GuardianContactSettings userId="guardian" callbackStatus={null} />);
+    await user.click(await screen.findByRole("tab", { name: "Registered mobile" }));
     await user.type(await screen.findByRole("textbox", { name: "New mobile number" }), newPhone);
     await user.type(screen.getByLabelText("Current password"), "fixture-password");
     await user.click(screen.getByRole("button", { name: "Complete security check" })); await user.click(screen.getByRole("button", { name: "Send SMS code" }));

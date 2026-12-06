@@ -26,7 +26,7 @@ describe("family reversed receipt history", () => {
     const old = (await screen.findByText("RCPT-ORIGINAL")).closest("li")!;
     expect(within(old).getByText("₹100.00")).toBeInTheDocument();
     expect(within(old).getByText(/Payment entry reversed/)).toBeInTheDocument();
-    expect(within(old).getByText(/Effective recorded amount: ₹0.00/)).toBeInTheDocument();
+    expect(within(old).getByText("Recorded amount after correction").nextElementSibling).toHaveTextContent("₹0.00");
     expect(within(old).getByText(/REV-SCHOOL-CORRECTION/)).toBeInTheDocument();
     expect(within(old).getByText(/Refunds are handled separately by the school/)).toBeInTheDocument();
     expect(screen.getByText("RCPT-NEW")).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe("family reversed receipt history", () => {
     render(<FamilyReceipts role="student" userId="student-a" />);
     const old = (await screen.findByText("RCPT-ORIGINAL")).closest("li")!;
     expect(within(old).getByText("Bank transfer")).toBeInTheDocument();
-    expect(within(old).getByText(/Effective recorded amount: Needs review/)).toBeInTheDocument();
+    expect(within(old).getByText("Recorded amount after correction").nextElementSibling).toHaveTextContent("Needs review");
     expect(within(old).getByText("Receipt amount").parentElement).toHaveClass("col-span-2", "sm:col-span-1");
   });
 
@@ -62,7 +62,7 @@ describe("family reversed receipt history", () => {
     const user = userEvent.setup();
     receipts.mockRejectedValueOnce(new Error("Linked access removed")).mockResolvedValue({ rows: [active], count: 1 });
     render(<FamilyReceipts role="student" userId="student-a" />);
-    expect(await screen.findByText("Receipts could not be loaded.")).toHaveClass("text-danger");
+    expect(await screen.findByText("Receipts could not be loaded.")).toHaveClass("notice", "notice-error");
     expect(screen.queryByText("No receipts on this page.")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry receipts" }));
     await screen.findByText("RCPT-NEW");

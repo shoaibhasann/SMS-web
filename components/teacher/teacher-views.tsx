@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronDown, ChevronUp, ClipboardList, KeyRound, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronUp, Plus, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import {
   getCurrentTeacherAssignments,
@@ -19,6 +19,8 @@ import {
 } from "@/lib/assessments";
 import { schoolDate } from "@/lib/attendance/types";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type ViewError = { message?: string; details?: unknown; hint?: unknown; code?: unknown };
 
@@ -64,7 +66,7 @@ function assessmentDate(date: string) {
 }
 
 function AssessmentStatus({ status }: { status: AssessmentRecord["status"] }) {
-  return <span className={`badge ${status === "completed" ? "text-success" : "text-warning"}`}>{status === "completed" ? "Completed" : "Scheduled"}</span>;
+  return <span className={status === "completed" ? "badge text-success" : "badge"}>{status === "completed" ? "Completed" : "Scheduled"}</span>;
 }
 
 function assessmentScopeLabel(assessment: AssessmentRecord, assignments: TeachingAssignment[]) {
@@ -80,9 +82,6 @@ function assessmentScopeLabel(assessment: AssessmentRecord, assignments: Teachin
 function ExamScheduleView() {
   const recordsVersion = useRef(0);
   const marksSaving = useRef(false);
-  const marksDialog = useRef<HTMLDialogElement>(null);
-  const marksHeading = useRef<HTMLHeadingElement>(null);
-  const marksTrigger = useRef<HTMLButtonElement>(null);
   const [marksEditorId, setMarksEditorId] = useState("");
   const [marksError, setMarksError] = useState("");
   const [marksMessage, setMarksMessage] = useState("");
@@ -103,6 +102,7 @@ function ExamScheduleView() {
   const [subjects, setSubjects] = useState<SchoolOption[]>([]);
   const [selectedAssessmentId, setSelectedAssessmentId] = useState("");
   const [roster, setRoster] = useState<AssessmentRoster | null>(null);
+  const [assessmentFormOpen, setAssessmentFormOpen] = useState(false);
   const [editingAssessmentId, setEditingAssessmentId] = useState("");
   const [expandedAssessmentId, setExpandedAssessmentId] = useState("");
   const [pendingDeleteAssessment, setPendingDeleteAssessment] = useState<AssessmentRecord | null>(null);
@@ -132,17 +132,6 @@ function ExamScheduleView() {
   const marksScopeChanged = Boolean(currentRoster && currentRoster.scope !== rosterScope);
   const rosterLoading = Boolean(assessmentId) && !currentRoster;
   const showMarksEditor = Boolean(assessmentId && marksEditorId === assessmentId);
-
-  useEffect(() => {
-    const dialog = marksDialog.current;
-    if (showMarksEditor && dialog && !dialog.open) {
-      dialog.showModal();
-      marksHeading.current?.focus();
-    } else if (!showMarksEditor && dialog?.open) {
-      dialog.close();
-      marksTrigger.current?.focus({ preventScroll: true });
-    }
-  }, [showMarksEditor]);
 
   const setMarks = (update: (current: MarkDraft) => MarkDraft) => {
     setMarksMessage("");
@@ -315,9 +304,15 @@ function ExamScheduleView() {
     setAssessmentStatus("scheduled");
   };
 
+  const openNewAssessment = () => {
+    if (editingAssessmentId) resetAssessmentForm();
+    setAssessmentFormOpen(true);
+  };
+
   const editAssessment = (assessment: AssessmentRecord) => {
     if (assessment.teacher_id !== teacherId) return;
     setEditingAssessmentId(assessment.id);
+    setAssessmentFormOpen(true);
     setName(assessment.name);
     setSelectedClassId(assessment.class_id);
     setSelectedSectionId(assessment.section_id ?? "");
@@ -477,6 +472,7 @@ function ExamScheduleView() {
         setMessage("Assessment created.");
       }
       resetAssessmentForm();
+      setAssessmentFormOpen(false);
       await loadRecords();
     } catch (saveError) {
       logSupabaseError("Assessment save failed", saveError);
@@ -493,7 +489,7 @@ function ExamScheduleView() {
       return;
     }
     if (marksScopeChanged || currentRoster.requiresReload) {
-      setMarksError("Assessment data changed or a previous save was not confirmed. Discard and reload before saving; your draft is retained.");
+      setMarksError("Assessment data changed or a previous save was not confirmed. Discard and reload before saving; your draft is kept.");
       return;
     }
     let changes;
@@ -519,7 +515,7 @@ function ExamScheduleView() {
       if (result.saved.length) setMarksMessage(`${result.saved.length} changed mark${result.saved.length === 1 ? "" : "s"} saved.`);
       if (result.failed.length) setMarksError(`${result.failed.length} mark${result.failed.length === 1 ? " was" : "s were"} not confirmed. ${result.failed[0].message}`);
     } catch (saveError) {
-      setMarksError(errorText(saveError, "Marks could not be confirmed. Your draft is retained; discard and reload before retrying."));
+      setMarksError(errorText(saveError, "Marks could not be confirmed. Your draft is kept; discard and reload before retrying."));
       setRoster((current) => current?.scope === rosterScope ? { ...current, requiresReload: true } : current);
     } finally {
       marksSaving.current = false;
@@ -538,136 +534,42 @@ function ExamScheduleView() {
 
   return (
     <section className="space-y-5">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300">Assessment</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">Exam / Test / Marks</h1>
-        <p className="mt-2 text-sm muted">Assessments are limited to your teaching assignments. Mark entry is restricted to assessments you created.</p>
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Exam / Test / Marks</h1>
+          <p className="page-description">Review your assigned assessments and enter marks for those you created.</p>
+        </div>
+        <button type="button" aria-haspopup="dialog" className="btn btn-primary" onClick={openNewAssessment}>
+          <Plus size={16} aria-hidden="true" />New assessment
+        </button>
       </header>
       {message && <div role="status" className="notice notice-success p-4">{message}</div>}
-      {error && <div role="alert" className="notice notice-error p-4">{error}</div>}
-      {unavailableDraft && <section role="alert" className="rounded-xl border border-amber-500/40 p-4 text-sm">
-        <p className="font-semibold">The selected assessment is no longer available. Your unsaved marks are retained below; copy them before discarding.</p>
+      {!assessmentFormOpen && !pendingDeleteAssessment && error && <div role="alert" className="notice notice-error p-4">{error}</div>}
+      {unavailableDraft && <section role="alert" className="notice notice-warning p-4">
+        <p className="font-semibold">The selected assessment is no longer available. Copy your unsaved marks below before discarding the draft.</p>
         <ul className="mt-3 space-y-1">{unavailableDraft.students.map((student) => <li key={student.id}>{student.first_name} · {student.admission_no ?? student.id}: {unavailableDraft.marks[student.id]?.value || "Unmarked"} · {unavailableDraft.marks[student.id]?.remarks || "No remarks"}</li>)}</ul>
-        <button type="button" disabled={saving} onClick={() => { setRoster(null); setError(""); }} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--border)] px-3 py-2 font-semibold">Discard unavailable assessment draft</button>
+        <button type="button" disabled={saving} onClick={() => { setRoster(null); setError(""); }} className="btn btn-secondary mt-3">Discard unavailable assessment draft</button>
       </section>}
-      <form onSubmit={saveAssessment} className="card max-w-5xl space-y-5 p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">{editingAssessmentId ? "Edit Exam / Test" : "Create Exam / Test"}</h2>
-          {editingAssessmentId && <button type="button" onClick={resetAssessmentForm} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 dark:text-blue-300">Cancel</button>}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Exam / Test Name</span>
-            <input required value={name} onChange={(event) => setName(event.target.value)} maxLength={160} placeholder="Unit Test 1" className="field" />
-          </label>
-          <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Date</span>
-            <input required type="date" value={examDate} onChange={(event) => setExamDate(event.target.value)} className="field" />
-          </label>
-          <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Academic Year</span>
-            <select required value={selectedAcademicYearId} onChange={(event) => {
-              setSelectedAcademicYearId(event.target.value);
-              setSelectedClassId("");
-              setSelectedSectionId("");
-              setSelectedSubjectId("");
-              setError("");
-            }} className="field" disabled={!teacherSchoolId}>
-              <option value="">{!teacherSchoolId ? "Loading academic years..." : "Select academic year"}</option>
-              {academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}{year.is_current ? " (Current)" : ""}</option>)}
-            </select>
-          </label>
-          <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Class</span>
-            <select required value={selectedClassId} onChange={(event) => {
-              setSelectedClassId(event.target.value);
-              setSelectedSectionId("");
-              setSelectedSubjectId("");
-              setSections([]);
-              setSectionsError("");
-              setError("");
-            }} className="field" disabled={!teacherSchoolId}>
-              <option value="">{!teacherSchoolId ? "Loading classes..." : "Select class"}</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </label>
-          <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Section</span>
-            <select required value={selectedSectionId} onChange={(event) => {
-              setSelectedSectionId(event.target.value);
-              setSelectedSubjectId("");
-              setError("");
-            }} className="field" disabled={!selectedClassId || sectionsLoading}>
-              <option value="">{!selectedClassId ? "Select class first" : sectionsLoading ? "Loading sections..." : sectionsError ? "Error loading sections" : sections.length ? "Select section" : "No sections found for this class"}</option>{sections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-            {sectionsError && <span role="alert" className="mt-2 block text-xs font-medium text-danger">{sectionsError}</span>}
-          </label>
-          <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Subject</span>
-            <select required value={selectedSubjectId} onChange={(event) => {
-              setSelectedSubjectId(event.target.value);
-              setError("");
-            }} className="field" disabled={!teacherSchoolId}>
-              <option value="">{!teacherSchoolId ? "Loading subjects..." : subjects.length ? "Select subject" : "No subjects found"}</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </label>
-          <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Maximum Marks</span>
-            <input required type="number" min="0.01" step="0.01" value={maximumMarks} onChange={(event) => setMaximumMarks(event.target.value)} placeholder="100" className="field" />
-          </label>
-          <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Status</span>
-            <select value={assessmentStatus} onChange={(event) => setAssessmentStatus(event.target.value as AssessmentRecord["status"])} className="field">
-              <option value="scheduled">Scheduled</option>
-              <option value="completed">Completed</option>
-            </select>
-          </label>
-          <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Instructions</span>
-            <textarea rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Enter exam instructions, chapters, format, or other guidance..." className="field min-h-[140px]" />
-          </label>
-        </div>
-        {selectedClassId && assignmentsForSelectedClass.length === 0 && (
-          <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm font-medium text-amber-700 dark:text-amber-300">
-            This class is not assigned to you. Please select one of your assigned classes.
-          </p>
-        )}
-        {selectedClassId && assignmentsForSelectedClass.length > 0 && selectedSectionId && selectedSubjectId && (
-          <p className={`rounded-xl p-3 text-sm font-semibold ${selectedAssignment ? "border border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300" : "border border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300"}`}>
-            {selectedAssignment ? "✓ Assigned to you" : "⚠ Not assigned to you"}
-          </p>
-        )}
-        {assignments.length > 0 && (
-          <div className="border-t border-[var(--border)] pt-4">
-            <h3 className="text-sm font-bold">My Assigned Classes</h3>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {assignments.map((assignment) => (
-                <button key={assignment.id} type="button" onClick={() => {
-                  setSelectedAcademicYearId(assignment.academic_year_id);
-                  setSelectedClassId(assignment.class_id);
-                  setSelectedSectionId(assignment.section_id);
-                  setSelectedSubjectId(assignment.subject_id);
-                  setSectionsError("");
-                  setError("");
-                }} className="rounded-full border border-[var(--border)] px-3 py-2 text-left text-xs font-semibold hover:bg-[var(--surface-2)]">
-                  {assignment.class_name} • {assignment.section_name} • {assignment.subject_name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <button disabled={saving || !selectedAcademicYearId || !assignments.length || !classes.length || !selectedAssignment || sectionsLoading || Boolean(sectionsError)} className="rounded-xl gradient px-5 py-3 text-sm font-bold disabled:opacity-50">{saving ? "Saving..." : editingAssessmentId ? "Update Exam" : "Create Exam"}</button>
-      </form>
 
       <section className="card space-y-4 p-5">
-        <h2 className="text-lg font-bold">Submitted Exams / Tests</h2>
+        <h2 className="section-title">Submitted Exams / Tests</h2>
         {loading && !records.length ? <LoadingState variant="list" className="text-sm muted">Loading assessments...</LoadingState> : records.length === 0 ? (
-          <div className="rounded-xl bg-[var(--surface-2)] p-8 text-center">
-            <h3 className="font-bold">No Exams Yet</h3>
-            <p className="mt-1 text-sm muted">You haven&apos;t created any exams or tests yet.</p>
-            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="mt-4 rounded-xl gradient px-4 py-2.5 text-sm font-bold">Create Exam / Test</button>
+          <div className="empty-state">
+            <h3 className="sr-only">No Exams Yet</h3>
+            <p>Exams and tests you create will appear here.</p>
+            <button type="button" aria-haspopup="dialog" onClick={openNewAssessment} className="btn btn-secondary">Create Exam / Test</button>
           </div>
         ) : (
           <>
             <div className="divide-y divide-[var(--border)]">
               {records.map((assessment) => (
                 <article key={assessment.id} className="py-3">
-                  <button type="button" aria-expanded={expandedAssessmentId === assessment.id} onClick={() => setExpandedAssessmentId((current) => current === assessment.id ? "" : assessment.id)} className="flex w-full items-center justify-between gap-4 rounded-xl p-3 text-left hover:bg-[var(--surface-2)]">
-                    <span>
+                  <button type="button" aria-expanded={expandedAssessmentId === assessment.id} onClick={() => setExpandedAssessmentId((current) => current === assessment.id ? "" : assessment.id)} className="flex w-full items-center justify-between gap-4 rounded-[var(--radius-sm)] p-3 text-left hover:bg-[var(--surface-2)]">
+                    <span className="min-w-0 break-words">
                       <span className="block font-semibold">{assessment.name}</span>
                       <span className="mt-1 block text-xs muted">{assessmentScopeLabel(assessment, assignments)} · {assessmentDate(assessment.assessment_date)} · Maximum {assessment.maximum_marks}</span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-blue-700 dark:text-blue-300">
+                    <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[var(--primary)]">
                       {expandedAssessmentId === assessment.id ? "Close" : "Open"}
                       {expandedAssessmentId === assessment.id ? <ChevronUp size={19} className="muted" /> : <ChevronDown size={19} className="muted" />}
                     </span>
@@ -680,22 +582,21 @@ function ExamScheduleView() {
                         <div><dt className="text-xs muted">Class / Section / Subject</dt><dd className="mt-1 font-medium">{assessmentScopeLabel(assessment, assignments)}</dd></div>
                         <div><dt className="text-xs muted">Maximum Marks</dt><dd className="mt-1 font-medium">{assessment.maximum_marks}</dd></div>
                         <div><dt className="text-xs muted">Status</dt><dd className="mt-1 font-medium"><AssessmentStatus status={assessment.status} /></dd></div>
-                        <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs muted">Instructions</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{assessment.description || "—"}</dd></div>
+                        <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs muted">Instructions</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{assessment.description || "Not recorded"}</dd></div>
                       </dl>
                       <div className="mt-4 flex flex-wrap gap-2">
-                        <button type="button" aria-haspopup="dialog" onClick={(event) => {
-                          marksTrigger.current = event.currentTarget;
+                        <button type="button" aria-haspopup="dialog" onClick={() => {
                           if (assessment.id !== assessmentId) {
                             setMarksError("");
                             setMarksMessage("");
                           }
                           setSelectedAssessmentId(assessment.id);
                           setMarksEditorId(assessment.id);
-                        }} disabled={saving || (marksDirty && assessment.id !== assessmentId)} className="btn btn-primary">{assessment.teacher_id === teacherId ? "Enter Marks" : "View marks"}</button>
+                        }} disabled={saving || (marksDirty && assessment.id !== assessmentId)} className="btn btn-ghost btn-sm">{assessment.teacher_id === teacherId ? "Enter marks" : "View marks"}</button>
                         {marksDirty && assessment.id === assessmentId && <span className="self-center text-xs font-medium text-warning">Unsaved marks</span>}
                         {assessment.teacher_id === teacherId && <>
-                          <button type="button" onClick={() => editAssessment(assessment)} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-semibold">Edit</button>
-                          <button type="button" disabled={saving} onClick={() => setPendingDeleteAssessment(assessment)} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-danger/30 px-4 py-2 text-sm font-semibold text-danger disabled:opacity-50">Delete</button>
+                          <button type="button" aria-haspopup="dialog" onClick={() => editAssessment(assessment)} className="btn btn-ghost btn-sm">Edit</button>
+                          <button type="button" disabled={saving} onClick={() => setPendingDeleteAssessment(assessment)} className="btn btn-danger btn-sm">Delete</button>
                         </>}
                       </div>
                     </div>
@@ -706,37 +607,114 @@ function ExamScheduleView() {
           </>
         )}
       </section>
-      <dialog
-        ref={marksDialog}
-        aria-labelledby="exam-marks-title"
-        onCancel={(event) => {
-          event.preventDefault();
-          if (!saving) setMarksEditorId("");
-        }}
-        className="fixed inset-0 m-auto h-dvh max-h-none w-full max-w-none overflow-hidden bg-[var(--surface)] text-[var(--text)] backdrop:bg-slate-950/65 backdrop:backdrop-blur-[3px] md:h-fit md:max-h-[calc(100dvh-3rem)] md:w-[min(66rem,calc(100vw-3rem))] md:rounded-2xl md:border md:border-[var(--border)] md:shadow-2xl"
-      >
-        {showMarksEditor && selectedAssessment && (
-          <div className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto] md:h-auto md:max-h-[calc(100dvh-3rem)]">
-            <header className="flex items-start gap-3 border-b border-[var(--border)] px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
-              <div className="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)] text-[var(--primary)] sm:flex">
-                <ClipboardList size={21} aria-hidden="true" />
+      <WorkspaceDialog open={assessmentFormOpen} title={editingAssessmentId ? "Edit Exam / Test" : "Create Exam / Test"} locked={saving} wide onClose={() => setAssessmentFormOpen(false)}>
+        <form onSubmit={saveAssessment} className="space-y-4">
+          {assessmentFormOpen && error && <div role="alert" className="notice notice-error">{error}</div>}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Exam / Test Name</span>
+              <input required data-dialog-autofocus value={name} onChange={(event) => setName(event.target.value)} maxLength={160} placeholder="Unit Test 1" className="field" />
+            </label>
+            <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Date</span>
+              <input required type="date" value={examDate} onChange={(event) => setExamDate(event.target.value)} className="field" />
+            </label>
+            <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Academic Year</span>
+              <select required value={selectedAcademicYearId} onChange={(event) => {
+                setSelectedAcademicYearId(event.target.value);
+                setSelectedClassId("");
+                setSelectedSectionId("");
+                setSelectedSubjectId("");
+                setError("");
+              }} className="field" disabled={!teacherSchoolId}>
+                <option value="">{!teacherSchoolId ? "Loading academic years..." : "Select academic year"}</option>
+                {academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}{year.is_current ? " (Current)" : ""}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Class</span>
+              <select required value={selectedClassId} onChange={(event) => {
+                setSelectedClassId(event.target.value);
+                setSelectedSectionId("");
+                setSelectedSubjectId("");
+                setSections([]);
+                setSectionsError("");
+                setError("");
+              }} className="field" disabled={!teacherSchoolId}>
+                <option value="">{!teacherSchoolId ? "Loading classes..." : "Select class"}</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Section</span>
+              <select required value={selectedSectionId} onChange={(event) => {
+                setSelectedSectionId(event.target.value);
+                setSelectedSubjectId("");
+                setError("");
+              }} className="field" disabled={!selectedClassId || sectionsLoading}>
+                <option value="">{!selectedClassId ? "Select class first" : sectionsLoading ? "Loading sections..." : sectionsError ? "Error loading sections" : sections.length ? "Select section" : "No sections found for this class"}</option>{sections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              {sectionsError && <span role="alert" className="mt-2 block text-xs font-medium text-danger">{sectionsError}</span>}
+            </label>
+            <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Subject</span>
+              <select required value={selectedSubjectId} onChange={(event) => {
+                setSelectedSubjectId(event.target.value);
+                setError("");
+              }} className="field" disabled={!teacherSchoolId}>
+                <option value="">{!teacherSchoolId ? "Loading subjects..." : subjects.length ? "Select subject" : "No subjects found"}</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Maximum Marks</span>
+              <input required type="number" min="0.01" step="0.01" value={maximumMarks} onChange={(event) => setMaximumMarks(event.target.value)} placeholder="100" className="field" />
+            </label>
+            <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">Status</span>
+              <select value={assessmentStatus} onChange={(event) => setAssessmentStatus(event.target.value as AssessmentRecord["status"])} className="field">
+                <option value="scheduled">Scheduled</option>
+                <option value="completed">Completed</option>
+              </select>
+            </label>
+            <label className="block text-sm font-semibold sm:col-span-2"><span className="mb-2 block leading-5">Instructions</span>
+              <textarea rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Enter exam instructions, chapters, format, or other guidance..." className="field min-h-[140px]" />
+            </label>
+          </div>
+          {selectedClassId && assignmentsForSelectedClass.length === 0 && (
+            <p className="notice notice-warning">
+              This class is not assigned to you. Please select one of your assigned classes.
+            </p>
+          )}
+          {selectedClassId && assignmentsForSelectedClass.length > 0 && selectedSectionId && selectedSubjectId && (
+            <p className={`notice ${selectedAssignment ? "notice-success" : "notice-warning"}`}>
+              {selectedAssignment ? "Assigned to you" : "Not assigned to you"}
+            </p>
+          )}
+          {assignments.length > 0 && (
+            <div className="border-t border-[var(--border)] pt-4">
+              <h3 className="text-sm font-bold">My assigned classes</h3>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {assignments.map((assignment) => (
+                  <button key={assignment.id} type="button" onClick={() => {
+                    setSelectedAcademicYearId(assignment.academic_year_id);
+                    setSelectedClassId(assignment.class_id);
+                    setSelectedSectionId(assignment.section_id);
+                    setSelectedSubjectId(assignment.subject_id);
+                    setSectionsError("");
+                    setError("");
+                  }} className="btn btn-ghost btn-sm text-left">
+                    {assignment.class_name} • {assignment.section_name} • {assignment.subject_name}
+                  </button>
+                ))}
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold muted">Marks entry</p>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <h2 ref={marksHeading} tabIndex={-1} id="exam-marks-title" className="max-w-full text-xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{selectedAssessment.name}</h2>
-                  <AssessmentStatus status={selectedAssessment.status} />
-                </div>
-                <p className="mt-1.5 text-sm muted [overflow-wrap:anywhere]">
-                  {assessmentScopeLabel(selectedAssessment, assignments)} · <time dateTime={selectedAssessment.assessment_date}>{assessmentDate(selectedAssessment.assessment_date)}</time>
-                </p>
-              </div>
-              <button type="button" disabled={saving} aria-label="Close marks editor" onClick={() => setMarksEditorId("")} className="btn btn-secondary size-11 shrink-0 p-0">
-                <X size={19} aria-hidden="true" />
-              </button>
-            </header>
-
-            <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+            </div>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            {editingAssessmentId && <button type="button" disabled={saving} onClick={() => { resetAssessmentForm(); setAssessmentFormOpen(false); }} className="btn btn-secondary">Cancel</button>}
+            <button disabled={saving || !selectedAcademicYearId || !assignments.length || !classes.length || !selectedAssignment || sectionsLoading || Boolean(sectionsError)} className="btn btn-primary">{saving ? "Saving..." : editingAssessmentId ? "Update exam" : "Create exam"}</button>
+          </div>
+        </form>
+      </WorkspaceDialog>
+      <WorkspaceDialog open={showMarksEditor} title={selectedAssessment?.name ?? "Student marks"} titleId="exam-marks-title"
+        closeLabel="Close marks editor" locked={saving} wide focusTitle onClose={() => setMarksEditorId("")}>
+        {showMarksEditor && selectedAssessment && <>
+          <div className="mb-4 flex flex-wrap items-center gap-3 text-sm muted">
+            <span>{assessmentScopeLabel(selectedAssessment, assignments)} · <time dateTime={selectedAssessment.assessment_date}>{assessmentDate(selectedAssessment.assessment_date)}</time></span>
+            <AssessmentStatus status={selectedAssessment.status} />
+          </div>
+          <div className="mb-4 min-w-0">
               {selectedAssessment.description && <details className="mb-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm">
                 <summary className="cursor-pointer py-3 font-semibold">Exam instructions</summary>
                 <p className="whitespace-pre-wrap pb-3 muted [overflow-wrap:anywhere]">{selectedAssessment.description}</p>
@@ -753,13 +731,13 @@ function ExamScheduleView() {
                   {currentRoster?.requiresReload ? "Reload marks to try again." : "No enrolled students found for this class and section."}
                 </p> : (
                   <>
-                    <div className="hidden rounded-xl border border-[var(--border)] md:block">
+                    <div className="table-scroll hidden rounded-[var(--radius)] border border-[var(--border)] md:block">
                       <table className="w-full table-fixed text-left text-sm">
                         <thead className="border-b border-[var(--border)] bg-[var(--surface-2)] text-xs muted">
                           <tr>
                             <th scope="col" className="w-[35%] rounded-tl-xl px-4 py-3">Student</th>
-                            <th scope="col" className="w-[11%] px-3 py-3">Roll No.</th>
-                            <th scope="col" className="w-[19%] px-3 py-3">Marks <span className="font-normal">/ {selectedAssessment.maximum_marks}</span></th>
+                            <th scope="col" className="numeric w-[11%] px-3 py-3">Roll No.</th>
+                            <th scope="col" className="numeric w-[19%] px-3 py-3">Marks <span className="font-normal">/ {selectedAssessment.maximum_marks}</span></th>
                             <th scope="col" className="rounded-tr-xl px-3 py-3">Remarks</th>
                           </tr>
                         </thead>
@@ -770,8 +748,8 @@ function ExamScheduleView() {
                                 <p className="font-semibold [overflow-wrap:anywhere]">{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}</p>
                                 {student.admission_no && <p className="mt-0.5 text-xs muted [overflow-wrap:anywhere]">{student.admission_no}</p>}
                               </td>
-                              <td className="px-3 py-3 tabular-nums muted">{student.roll_no ?? "—"}</td>
-                              <td className="px-3 py-3">{marksInput(student, "field min-h-11 w-full max-w-32 tabular-nums")}</td>
+                              <td className="numeric px-3 py-3 muted">{student.roll_no ?? "Not recorded"}</td>
+                              <td className="px-3 py-3">{marksInput(student, "field ml-auto min-h-11 w-full max-w-32 tabular-nums")}</td>
                               <td className="py-3 pl-3 pr-4">{remarksInput(student)}</td>
                             </tr>
                           ))}
@@ -783,7 +761,7 @@ function ExamScheduleView() {
                         <li key={student.id} className="space-y-3 p-3">
                           <div>
                             <p className="text-sm font-semibold [overflow-wrap:anywhere]">{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}</p>
-                            <p className="mt-1 text-xs muted [overflow-wrap:anywhere]">Roll {student.roll_no ?? "—"} · Admission {student.admission_no ?? "—"}</p>
+                            <p className="mt-1 text-xs muted [overflow-wrap:anywhere]">Roll {student.roll_no ?? "Not recorded"} · Admission {student.admission_no ?? "Not recorded"}</p>
                           </div>
                           <div className="grid grid-cols-[minmax(0,6.25rem)_minmax(0,1fr)] gap-3">
                             <label className="block text-xs font-semibold"><span className="mb-1 block muted">Marks (max {selectedAssessment.maximum_marks})</span>{marksInput(student, "field w-full tabular-nums")}</label>
@@ -796,8 +774,8 @@ function ExamScheduleView() {
                 )}
             </div>
 
-            <footer className="space-y-2 border-t border-[var(--border)] bg-[var(--surface)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
-              {marksScopeChanged && <p role="alert" className="text-sm text-danger">The assessment context changed. Your draft is retained; discard and reload before saving.</p>}
+            <footer className="space-y-3 border-t border-[var(--border)] bg-[var(--surface)] pt-4">
+              {marksScopeChanged && <p role="alert" className="text-sm text-danger">The assessment context changed. Your draft is kept; discard and reload before saving.</p>}
               {marksError && <p role="alert" className="text-sm text-danger">{marksError}</p>}
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -812,26 +790,22 @@ function ExamScheduleView() {
                     <RotateCcw size={15} aria-hidden="true" />{marksDirty ? "Discard changes and reload marks" : "Reload marks"}
                   </button>
                   {selectedAssessment.teacher_id === teacherId && <button type="button" disabled={saving || !students.length || !marksDirty || marksScopeChanged || currentRoster?.requiresReload} onClick={() => void saveMarks()} className="btn btn-primary">
-                    {saving ? "Saving..." : "Save Marks"}
+                    {saving ? "Saving..." : "Save marks"}
                   </button>}
                 </div>
               </div>
             </footer>
-          </div>
-        )}
-      </dialog>
-      {pendingDeleteAssessment && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
-          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-assessment-title" aria-describedby="delete-assessment-body" onKeyDown={(event) => { if (event.key === "Escape" && !saving) setPendingDeleteAssessment(null); }} className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl">
-            <h2 id="delete-assessment-title" className="text-lg font-bold">Delete Exam / Test?</h2>
-            <p id="delete-assessment-body" className="mt-2 text-sm muted">“{pendingDeleteAssessment.name}” and its marks will be permanently removed.</p>
-            <div className="mt-5 flex justify-end gap-3">
-              <button type="button" autoFocus onClick={() => setPendingDeleteAssessment(null)} className="btn btn-secondary">Cancel</button>
-              <button type="button" disabled={saving} onClick={() => void deleteAssessment(pendingDeleteAssessment)} className="btn btn-danger-solid">Delete</button>
-            </div>
-          </section>
-        </div>
-      )}
+        </>}
+      </WorkspaceDialog>
+      <WorkspaceDialog open={Boolean(pendingDeleteAssessment)} role="alertdialog" title="Delete Exam / Test?" titleId="delete-assessment-title"
+        description={pendingDeleteAssessment ? `“${pendingDeleteAssessment.name}” and its marks will be permanently removed.` : undefined}
+        descriptionId="delete-assessment-body" locked={saving} onClose={() => setPendingDeleteAssessment(null)}>
+        {error && pendingDeleteAssessment && <p role="alert" className="notice notice-error mb-4">{error}</p>}
+        {pendingDeleteAssessment && <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" data-dialog-autofocus onClick={() => setPendingDeleteAssessment(null)} className="btn btn-secondary">Cancel</button>
+          <button type="button" disabled={saving} onClick={() => void deleteAssessment(pendingDeleteAssessment)} className="btn btn-danger-solid">Delete</button>
+        </div>}
+      </WorkspaceDialog>
     </section>
   );
 }
@@ -955,37 +929,36 @@ function ResultReportView() {
 
   return (
     <section className="space-y-5">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300">Assessment</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">Result Report</h1>
-        <button type="button" disabled={loading || reportLoading || !context} onClick={() => setReportReload((value) => value + 1)} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">Reload results</button>
+      <header className="page-header">
+        <div><h1 className="page-title">Result reports</h1><p className="page-description">Review marks and ranks for your assigned assessments.</p></div>
+        <button type="button" disabled={loading || reportLoading || !context} onClick={() => setReportReload((value) => value + 1)} className="btn btn-secondary">Reload results</button>
       </header>
       {error && <div role="alert" className="notice notice-error p-4">{error}</div>}
-      <div className="grid gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="card grid min-w-0 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
         {filterOptions.map((filter) => <ResultFilter key={filter.label} {...filter} />)}
       </div>
-      <p className="text-sm muted">Pass/fail and division are not shown because no school grading rules are configured. Rank is calculated among students with marks entered for each assessment.</p>
+      <p className="text-sm muted">Rank compares students with recorded marks for each assessment. Pass, fail and division require school grading rules.</p>
       <section className="card overflow-x-auto">
         {reportLoading ? <LoadingState variant="list" className="p-5 text-sm muted">Loading complete result data...</LoadingState> : error ? <p className="p-5 text-sm muted">No ranks are shown until the full selected report can be loaded.</p> : visibleRows.length === 0 ? (
-          <div className="p-8 text-center">
-            <h2 className="font-bold">No Results Yet</h2>
-            <p className="mt-1 text-sm muted">Results will appear after marks are entered for an exam or test.</p>
-            <Link href="/modules/exams" className="mt-4 inline-flex rounded-xl gradient px-4 py-2.5 text-sm font-bold">Open Exam / Marks</Link>
+          <div className="empty-state">
+            <h2 className="sr-only">No Results Yet</h2>
+            <p>Results will appear after marks are entered for an exam or test.</p>
+            <Link href="/modules/exams" className="btn btn-primary">Open Marks entry</Link>
           </div>
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[1100px] text-left text-sm">
-                <thead className="border-b border-[var(--border)] text-xs muted"><tr>{["Student", "Roll No.", "Admission No.", "Class", "Section", "Subject", "Exam", "Marks", "Maximum", "Percentage", "Rank"].map((heading) => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr></thead>
+            <div className="hidden overflow-x-auto md:block" role="region" aria-label="Result report records" tabIndex={0}>
+              <table className="marks-table w-full min-w-[1100px] text-left text-sm">
+                <thead className="border-b border-[var(--border)] text-xs muted"><tr>{["Student", "Roll No.", "Admission No.", "Class", "Section", "Subject", "Exam", "Marks", "Maximum", "Percentage", "Rank"].map((heading) => <th key={heading} scope="col" className={heading === "Roll No." ? "numeric p-3" : "p-3"}>{heading}</th>)}</tr></thead>
                 <tbody className="divide-y divide-[var(--border)]">
                   {visibleRows.map(({ assessment, mark, student, assignment, rank, percentage }) => (
                     <tr key={mark.id}>
                       <td className="p-3 font-semibold">{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}</td>
-                      <td className="p-3">{student.roll_no ?? "—"}</td>
-                      <td className="p-3">{student.admission_no ?? "—"}</td>
-                      <td className="p-3">{assignment?.class_name ?? classes.find((item) => item.id === assessment.class_id)?.name ?? "—"}</td>
-                      <td className="p-3">{assignment?.section_name ?? sections.find((item) => item.id === assessment.section_id)?.name ?? "—"}</td>
-                      <td className="p-3">{assignment?.subject_name ?? subjects.find((item) => item.id === assessment.subject_id)?.name ?? "—"}</td>
+                      <td className="numeric p-3">{student.roll_no ?? "Not recorded"}</td>
+                      <td className="p-3">{student.admission_no ?? "Not recorded"}</td>
+                      <td className="p-3">{assignment?.class_name ?? classes.find((item) => item.id === assessment.class_id)?.name ?? "Not recorded"}</td>
+                      <td className="p-3">{assignment?.section_name ?? sections.find((item) => item.id === assessment.section_id)?.name ?? "Not recorded"}</td>
+                      <td className="p-3">{assignment?.subject_name ?? subjects.find((item) => item.id === assessment.subject_id)?.name ?? "Not recorded"}</td>
                       <td className="p-3">{assessment.name}</td>
                       <td className="p-3">{mark.marks_obtained}</td>
                       <td className="p-3">{assessment.maximum_marks}</td>
@@ -1001,12 +974,12 @@ function ResultReportView() {
                 <article key={mark.id} className="space-y-3 p-4">
                   <div>
                     <h3 className="font-bold">{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}</h3>
-                    <p className="mt-1 text-xs muted">Roll {student.roll_no ?? "—"} · Admission {student.admission_no ?? "—"} · {assessment.name}</p>
+                    <p className="mt-1 text-xs muted">Roll {student.roll_no ?? "Not recorded"} · Admission {student.admission_no ?? "Not recorded"} · {assessment.name}</p>
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
-                    <div><dt className="text-xs muted">Class</dt><dd className="mt-1">{assignment?.class_name ?? classes.find((item) => item.id === assessment.class_id)?.name ?? "—"}</dd></div>
-                    <div><dt className="text-xs muted">Section</dt><dd className="mt-1">{assignment?.section_name ?? sections.find((item) => item.id === assessment.section_id)?.name ?? "—"}</dd></div>
-                    <div><dt className="text-xs muted">Subject</dt><dd className="mt-1">{assignment?.subject_name ?? subjects.find((item) => item.id === assessment.subject_id)?.name ?? "—"}</dd></div>
+                    <div><dt className="text-xs muted">Class</dt><dd className="mt-1">{assignment?.class_name ?? classes.find((item) => item.id === assessment.class_id)?.name ?? "Not recorded"}</dd></div>
+                    <div><dt className="text-xs muted">Section</dt><dd className="mt-1">{assignment?.section_name ?? sections.find((item) => item.id === assessment.section_id)?.name ?? "Not recorded"}</dd></div>
+                    <div><dt className="text-xs muted">Subject</dt><dd className="mt-1">{assignment?.subject_name ?? subjects.find((item) => item.id === assessment.subject_id)?.name ?? "Not recorded"}</dd></div>
                     <div><dt className="text-xs muted">Marks</dt><dd className="mt-1">{mark.marks_obtained} / {assessment.maximum_marks}</dd></div>
                     <div><dt className="text-xs muted">Percentage</dt><dd className="mt-1">{percentage.toFixed(2)}%</dd></div>
                     <div><dt className="text-xs muted">Rank</dt><dd className="mt-1">{rank}</dd></div>
@@ -1031,7 +1004,12 @@ type TeacherProfileRecord = {
   registered_mobile: string | null;
 };
 
+const profileTabs = [
+  { id: "profile", label: "Profile" }, { id: "classes", label: "Classes" }, { id: "security", label: "Account security" },
+] as const;
+
 function ProfileView() {
+  const [tab, setTab] = useState<"profile" | "classes" | "security">("profile");
   const [client] = useState(createClient);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1143,48 +1121,53 @@ function ProfileView() {
 
   return (
     <section className="space-y-5">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300">Personal workspace</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">My Profile</h1>
+      <header className="page-header">
+        <div><h1 className="page-title">My Profile</h1><p className="page-description">View your school contact details, teaching assignments and account settings.</p></div>
       </header>
       {error && <div role="alert" className="notice notice-error p-4">{error}</div>}
       {message && <div role="status" className="notice notice-success p-4">{message}</div>}
       {!sessionChanged && <section className="card p-5 sm:p-6">
         {loading ? <LoadingState variant="form" className="text-sm muted">Loading your profile...</LoadingState> : !profile ? (
-          <p className="text-sm muted">No teacher profile is linked to this login.</p>
+          <p className="empty-state">No teacher profile is linked to this login.</p>
         ) : (
           <>
             <div className="mb-5 flex items-center gap-3 border-b border-[var(--border)] pb-5">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl gradient text-white"><ShieldCheck size={22} /></div>
-              <div><h2 className="text-lg font-bold">{profile.full_name || "Teacher"}</h2><p className="text-sm muted">{profile.designation || "Teacher profile"}</p></div>
+              <div><h2 className="section-title">{profile.full_name || "Teacher"}</h2><p className="text-sm muted">{profile.designation || "Teacher profile"}</p></div>
             </div>
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-widest muted">Personal Information</h2>
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {details.map(([label, value]) => <div key={label}><dt className="text-xs muted">{label}</dt><dd className="mt-1 font-semibold">{value ?? "—"}</dd></div>)}
-            </dl>
-            <div className="mt-6 border-t border-[var(--border)] pt-4">
-              <h2 className="font-bold">My Classes & Responsibilities</h2>
-              {assignments.length ? (
-                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {assignments.map((assignment) => (
-                    <li key={assignment.id} className="rounded-xl bg-[var(--surface-2)] p-3 text-sm">
-                      <div className="font-semibold">{assignment.class_name} · {assignment.section_name}</div>
-                      <div className="mt-1 text-xs muted">{assignment.subject_name}{assignment.is_class_teacher ? " · Class Teacher" : ""}</div>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="mt-2 text-sm muted">No records found.</p>}
-            </div>
-            <form onSubmit={savePhone} aria-label="Update teacher school contact" className="mt-5 flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-end">
-              <label className="block flex-1 text-xs font-semibold"><span className="mb-2 block">Update phone number</span><input value={phone} disabled={savingPhone} onChange={(event) => setPhone(event.target.value)} maxLength={40} className="field" /></label>
-              <button disabled={savingPhone} className="rounded-xl gradient px-5 py-3 text-sm font-bold disabled:opacity-50">{savingPhone ? "Saving..." : "Save Phone"}</button>
-            </form>
-            <p className="mt-3 text-xs muted">This updates your school contact only. Verified sign-in details are managed in account settings. Other profile fields require school administration.</p>
-            <div className="mt-6 space-y-3 border-t border-[var(--border)] pt-5">
-              <div className="flex items-center gap-2"><KeyRound size={18} aria-hidden="true" className="text-blue-700 dark:text-blue-300" /><h2 className="font-bold">Account &amp; Security</h2></div>
-              <p className="text-sm muted">Review your verified account details and change your password in account settings.</p>
-              <Link href="/account/settings" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-[var(--surface-2)] dark:text-blue-300">Open account settings</Link>
-            </div>
+            <WorkspaceTabs id="teacher-profile" label="Teacher profile" tabs={profileTabs} value={tab} onChange={setTab} />
+            <WorkspaceTabPanel group="teacher-profile" tab="profile" activeTab={tab} className="pt-4">
+              <h2 className="mb-3 section-title">Personal Information</h2>
+              <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {details.map(([label, value]) => <div key={label}><dt className="text-xs muted">{label}</dt><dd className="mt-1 font-semibold">{value ?? "Not recorded"}</dd></div>)}
+              </dl>
+              <form onSubmit={savePhone} aria-label="Update teacher school contact" className="mt-5 flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-end">
+                <label className="block flex-1 text-xs font-semibold"><span className="mb-2 block">Update phone number</span><input value={phone} disabled={savingPhone} onChange={(event) => setPhone(event.target.value)} maxLength={40} className="field" /></label>
+                <button disabled={savingPhone} className="btn btn-primary">{savingPhone ? "Saving..." : "Save phone"}</button>
+              </form>
+              <p className="mt-3 text-xs muted">This updates your school contact only. Verified sign-in details are managed in account settings. Other profile fields require school administration.</p>
+            </WorkspaceTabPanel>
+            <WorkspaceTabPanel group="teacher-profile" tab="classes" activeTab={tab} className="pt-4">
+              <div className="pt-1">
+                <h2 className="section-title">My Classes & Responsibilities</h2>
+                {assignments.length ? (
+                  <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {assignments.map((assignment) => (
+                      <li key={assignment.id} className="rounded-xl bg-[var(--surface-2)] p-3 text-sm">
+                        <div className="font-semibold">{assignment.class_name} · {assignment.section_name}</div>
+                        <div className="mt-1 text-xs muted">{assignment.subject_name}{assignment.is_class_teacher ? " · Class Teacher" : ""}</div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="empty-state mt-3">No records found.</p>}
+              </div>
+            </WorkspaceTabPanel>
+            <WorkspaceTabPanel group="teacher-profile" tab="security" activeTab={tab} className="pt-4">
+              <div className="space-y-3 pt-1">
+                <h2 className="section-title">Account &amp; Security</h2>
+                <p className="text-sm muted">Review your verified account details and change your password in account settings.</p>
+                <Link href="/account/settings" className="btn btn-secondary">Open account settings</Link>
+              </div>
+            </WorkspaceTabPanel>
           </>
         )}
       </section>}

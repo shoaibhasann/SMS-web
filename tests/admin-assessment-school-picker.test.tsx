@@ -57,10 +57,10 @@ describe("admin assessment school selection", () => {
     expect(screen.queryByRole("heading", { name: "Exam of school-b" })).not.toBeInTheDocument();
   });
 
-  it("auto-selects a single school and disables the picker", async () => {
-    database([{ role: "school_admin", school_id: "school-a" }], [{ id: "school-a", name: "School A" }]);
+  it("auto-selects and loads only the single authorized school with the picker hidden", async () => {
+    const calls = database([{ role: "school_admin", school_id: "school-a" }], [{ id: "school-a", name: "School A" }]);
     render(<AdminAssessmentWorkspace mode="results" />);
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "School" })).toHaveValue("school-a"));
-    expect(screen.getByRole("combobox", { name: "School" })).toBeDisabled();
+    await waitFor(() => expect(calls).toContainEqual({ table: "teacher_assessments", filters: expect.objectContaining({ school_id: "school-a" }) }));
+    expect(screen.queryByRole("combobox", { name: "School" })).not.toBeInTheDocument();
   });
 });

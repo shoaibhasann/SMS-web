@@ -61,6 +61,7 @@ it("lets the browser accept an 8-character app password (same minimum as every o
 it("does not offer an app password to an email-backed guardian", async () => {
   mocks.readUser.mockResolvedValue({ ...phoneOnly, email: "g@example.test", email_confirmed_at: "2026-11-06" });
   render(<GuardianContactSettings userId="guardian" callbackStatus={null} />);
+  await userEvent.click(await screen.findByRole("tab", { name: "Registered mobile" }));
   await screen.findByRole("region", { name: "Registered mobile" });
   expect(screen.queryByRole("region", { name: "App password" })).not.toBeInTheDocument();
 });

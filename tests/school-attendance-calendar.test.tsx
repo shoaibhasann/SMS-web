@@ -28,7 +28,14 @@ describe("school attendance calendar manager", () => {
   it("renders complete resolved days without guessed default rules or attendance rates", async () => {
     render(element()); const grid = await screen.findByRole("table", { name: "School working and closed days" });
     expect(grid).toHaveClass("min-w-[26rem]"); expect(grid.parentElement).toHaveClass("overflow-x-auto");
-    expect(screen.getAllByText("Not set")).toHaveLength(30); expect(screen.getByText("No weekly policy configured.")).toBeInTheDocument();
+    expect(screen.getAllByText("Not set")).toHaveLength(30);
+    expect(screen.getByRole("tab", { name: "Calendar" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: "Rule history" }));
+    expect(screen.getByText("No weekly policy configured.")).toBeVisible();
+    expect(grid).not.toBeVisible();
+    await userEvent.click(screen.getByRole("tab", { name: "Calendar" }));
+    expect(grid).toBeVisible();
+    expect(load).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Add dated exception" })).toBeDisabled();
     expect(screen.queryByText(/\d+%/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Set weekly rules" }));
@@ -37,6 +44,24 @@ describe("school attendance calendar manager", () => {
     expect(screen.getByLabelText("Effective from")).toHaveAttribute("min", "2026-11-07");
     expect(onLock).toHaveBeenLastCalledWith(true);
   });
+  it("reopens the calendar from its link after switching to rule history", async () => {
+    const user = userEvent.setup();
+    const previousUrl = window.location.href;
+    window.history.replaceState(window.history.state, "", "#attendance-calendar");
+    try {
+      render(element());
+      const grid = await screen.findByRole("table", { name: "School working and closed days" });
+      await user.click(screen.getByRole("tab", { name: "Rule history" }));
+      expect(window.location.hash).toBe("");
+      window.history.replaceState(window.history.state, "", "#attendance-calendar");
+      fireEvent(window, new HashChangeEvent("hashchange"));
+      await waitFor(() => expect(grid).toBeVisible());
+      expect(load).toHaveBeenCalledOnce();
+    } finally {
+      window.history.replaceState(window.history.state, "", previousUrl);
+    }
+  });
+
   it("lets the verified Principal calendar capability edit independently of profile-details authority", async () => {
     const principal = id(3); load.mockResolvedValue(calendarFixture({ user_id: principal, can_edit: true })); render(element(principal));
     await userEvent.click(await screen.findByRole("button", { name: "Set weekly rules" }));

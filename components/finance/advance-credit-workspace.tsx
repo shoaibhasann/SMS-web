@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { WalletCards } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { readPages } from "@/lib/attendance/repository";
 import { AdvanceCreditAccount } from "./advance-credit-account";
@@ -13,7 +12,6 @@ type School = { id: string; name: string };
 type Student = { id: string; admission_no: string; first_name: string; middle_name: string | null; last_name: string | null; status: string };
 type Access = { schools: School[]; roles: OfficeRole[] };
 const officeRoles = ["school_admin", "principal", "accountant"];
-const button = "inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50";
 
 function rememberedContext(userId: string) {
   try {
@@ -87,30 +85,31 @@ function OfficeAdvanceCredit({ userId }: { userId: string }) {
   }, [client, schoolId]);
 
   return <div className="space-y-5">
-    <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300"><WalletCards size={16} aria-hidden="true" /> Finance</div>
-        <h1 className="text-2xl font-bold sm:text-3xl">Advance credit</h1>
-        <p className="mt-2 max-w-2xl text-sm muted">Receive money ahead of fees, apply stored credit to a student&apos;s dues, and track controlled offline refunds.</p></div>
-      <Link href="/modules/fees" className={button}>Back to fees</Link>
+    <header className="page-header">
+      <div><h1 className="page-title">Advance credit</h1>
+        <p className="page-description">Record advances, apply credit to fees, and review offline refunds.</p></div>
+      <Link href="/modules/fees" className="btn btn-secondary">Back to fees</Link>
     </header>
-    {sessionChanged ? <p role="alert" className="card p-5 text-sm">Your sign-in changed. Reopen this page to verify access. No previous account results are shown.</p>
-      : error ? <p role="alert" className="card p-5 text-sm text-red-700 dark:text-red-300">{error}</p>
+    {sessionChanged ? <p role="alert" className="notice notice-error">Your sign-in changed. Reopen this page to verify access.</p>
+      : error ? <p role="alert" className="notice notice-error">{error}</p>
         : !access ? <LoadingState variant="form" className="card p-5 text-sm muted">Checking school finance access…</LoadingState>
           : <>
             <section aria-label="Advance credit context" className="card space-y-3 p-4 sm:p-5">
-              <div className="grid gap-4 lg:grid-cols-3">
-                <div><label htmlFor={`${id}-school`} className="mb-2 block text-sm font-semibold">Credit school</label><select id={`${id}-school`} className="field" value={schoolId} disabled={contextLocked || access.schools.length === 1} onChange={(event) => {
+              <div className={`grid gap-4 ${access.schools.length === 1 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+                {access.schools.length !== 1 && <div><label htmlFor={`${id}-school`} className="mb-2 block text-sm font-semibold">Credit school</label><select id={`${id}-school`} className="field" value={schoolId} disabled={contextLocked} onChange={(event) => {
                   const value = event.target.value; setSchoolId(value); setStudentId(""); setSearch(""); rememberContext(userId, value, "");
-                }}><option value="">Choose school</option>{access.schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></div>
+                }}><option value="">Choose school</option>{access.schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></div>}
                 <div><label htmlFor={`${id}-search`} className="mb-2 block text-sm font-semibold">Find student</label><input id={`${id}-search`} type="search" className="field" value={search} disabled={!students || contextLocked} placeholder="Name or admission number" onChange={(event) => setSearch(event.target.value)} /></div>
                 <div><label htmlFor={`${id}-student`} className="mb-2 block text-sm font-semibold">Credit student</label><select id={`${id}-student`} className="field" value={selected?.id ?? ""} disabled={!students || contextLocked} onChange={(event) => { setStudentId(event.target.value); rememberContext(userId, schoolId, event.target.value); }}>
                   <option value="">Choose student</option>{filtered.map((student) => <option key={student.id} value={student.id}>{student.admission_no} · {[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}{student.status !== "active" ? ` (${student.status})` : ""}</option>)}</select></div>
               </div>
-              <p className="text-xs muted">Credit belongs to this student in this school across academic sessions. Applying credit is separate from receiving money.</p>
-              {contextLocked && <p role="status" className="text-xs text-amber-800 dark:text-amber-300">Finish or discard the current review before changing student. An unconfirmed saved operation must be retried first.</p>}
-              {schoolId && !students && (roster?.schoolId === schoolId && roster.error ? <p role="alert" className="text-sm muted">{roster.error}</p> : <LoadingState variant="table">Loading students…</LoadingState>)}
+              <p className="text-[13px] muted">Credit stays with the student at this school across academic years.</p>
+              {contextLocked && <p role="status" className="notice notice-warning">Finish or discard your draft before changing students. Retry any unconfirmed operation first.</p>}
+              {schoolId && !students && (roster?.schoolId === schoolId && roster.error ? <p role="alert" className="notice notice-error">{roster.error}</p> : <LoadingState variant="table">Loading students…</LoadingState>)}
             </section>
-            {selected && <AdvanceCreditAccount key={`${userId}:${schoolId}:${selected.id}`} client={client} schoolId={schoolId} userId={userId} studentId={selected.id} canReview={canReview} onLockChange={setContextLocked} />}
+            {selected ? <AdvanceCreditAccount key={`${userId}:${schoolId}:${selected.id}`} client={client} schoolId={schoolId} userId={userId} studentId={selected.id} canReview={canReview} onLockChange={setContextLocked} />
+              : !schoolId ? <p className="empty-state">Choose a school to find a student.</p>
+              : students && <p className="empty-state">{filtered.length ? "Choose a student to open their credit account." : "No students match this search."}</p>}
           </>}
   </div>;
 }

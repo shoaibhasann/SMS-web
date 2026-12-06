@@ -11,13 +11,14 @@ import { toUiRole, type UiRole } from "@/lib/auth/roles";
 import { readActiveSchoolAccess, SchoolAccessDeniedError } from "@/lib/auth/access";
 import { loginPath, mfaPath, StaffMfaRequiredError } from "@/lib/auth/staff-mfa";
 import { WorkspaceSkeleton } from "@/components/ui/skeleton";
-import { BrandLogo } from "@/components/ui/brand-logo";
+import { BrandWordmark } from "@/components/ui/brand-logo";
 import { guardianAttendancePath, guardianNotificationsPath } from "@/lib/attendance/family";
 import { FamilyNotificationBell } from "@/components/notifications/family-notification-bell";
 
 type ModuleItem = Pick<ReturnType<typeof getVisibleModules>[number], "key" | "label" | "icon"> & { group: string };
 
 const groups = ["People", "Academics", "Assessment", "Finance", "Communication", "Operations", "System"];
+const navigationStorageKey = "sms-navigation-collapsed-groups";
 const quickLinks: Record<UiRole, readonly string[]> = {
   admin: ["students", "attendance", "fees"],
   principal: ["students", "attendance", "notices"],
@@ -28,9 +29,11 @@ const quickLinks: Record<UiRole, readonly string[]> = {
   parent: ["attendance", "invoices", "notices"],
 };
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]";
-const iconButton = `min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-2)] ${focus}`;
-const activeLink = "bg-[var(--primary)] font-semibold text-white shadow-[0_4px_12px_#3867ff20] dark:text-[#0b1020]";
-const idleLink = "font-medium muted hover:bg-[var(--surface-2)] hover:text-[var(--text)]";
+const press = "motion-safe:transition-[background-color,color,scale] motion-safe:duration-100 motion-safe:active:scale-[.98]";
+const iconButton = `min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] lg:min-h-9 lg:min-w-9 ${press} ${focus}`;
+const navLink = `flex min-h-9 items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[14px] motion-safe:transition-colors ${focus}`;
+const activeLink = "bg-[var(--primary-soft)] font-semibold text-[var(--primary)]";
+const idleLink = "text-[var(--text)] hover:bg-[var(--surface-2)] [&_svg]:text-[var(--muted)]";
 
 function moduleHref(role: UiRole, key: string) {
   if (key === "exams" && (role === "student" || role === "parent")) return `/modules/exams?view=${role === "parent" ? "guardian" : "student"}`;
@@ -41,54 +44,65 @@ function moduleHref(role: UiRole, key: string) {
   return `/modules/${key}`;
 }
 
-function Brand() {
-  return (
-    <div className="min-w-0">
-      <p className="flex items-center gap-2 text-[28px] font-extrabold leading-none tracking-[-0.055em]"><BrandLogo size={28} />SMS</p>
-      <p className="mt-1.5 text-[11px] leading-4 muted">School Management System</p>
-    </div>
-  );
-}
-
-function Navigation({ role, modules, currentKey, onNavigate }: {
+function Navigation({ role, modules, currentKey, collapsedGroups, closedActiveGroup, onToggle, onNavigate }: {
   role: UiRole;
   modules: ModuleItem[];
   currentKey?: string;
+  collapsedGroups: string[];
+  closedActiveGroup?: string;
+  onToggle: (group: string, open: boolean, active: boolean) => void;
   onNavigate?: () => void;
 }) {
   const teachingOnly = role === "teacher" && modules.every((item) => canAccessModule("teacher", item.key));
   const navigationGroups = teachingOnly ? ["Teaching"] : groups;
   const baseId = useId();
   return (
-    <nav aria-label="Workspace pages" className="space-y-5 px-3 pb-5">
+    <nav aria-label="Workspace pages" className="space-y-4 px-3 pb-4">
       <Link href="/dashboard" aria-current={currentKey === "dashboard" ? "page" : undefined} onClick={onNavigate}
-        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-semibold transition-colors ${currentKey === "dashboard" ? activeLink : idleLink} ${focus}`}>
-        <Icons.LayoutDashboard aria-hidden="true" size={19} strokeWidth={1.8} />
+        className={`${navLink} ${currentKey === "dashboard" ? activeLink : idleLink}`}>
+        <Icons.LayoutDashboard aria-hidden="true" size={18} strokeWidth={1.75} />
         Dashboard
       </Link>
       {navigationGroups.map((group) => {
         const items = modules.filter((item) => teachingOnly || item.group === group);
         if (!items.length) return null;
+        const active = items.some((item) => item.key === currentKey);
+        const open = active ? closedActiveGroup !== group : !collapsedGroups.includes(group);
+        const groupId = `${baseId}-${group}`;
         return (
-          <div key={group} role="group" aria-labelledby={`${baseId}-${group}`} className="space-y-0.5">
-            <p id={`${baseId}-${group}`} className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] muted">{group}</p>
-            {items.map((item) => {
+          <div key={group} role="group" aria-labelledby={groupId} className="space-y-0.5">
+            <button type="button" id={groupId} aria-expanded={open} aria-controls={`${groupId}-links`}
+              className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2.5 text-left text-xs font-semibold text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] ${focus}`}
+              onClick={() => onToggle(group, open, active)}>
+              {group}
+              {open ? <Icons.ChevronDown aria-hidden="true" size={14} /> : <Icons.ChevronRight aria-hidden="true" size={14} />}
+            </button>
+            <div id={`${groupId}-links`} hidden={!open} className="space-y-0.5">{items.map((item) => {
               const Icon = Icons[item.icon];
               const selected = currentKey === item.key;
               return (
                 <Link key={item.key} href={moduleHref(role, item.key)} aria-current={selected ? "page" : undefined}
                   onClick={onNavigate}
-                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors ${selected ? activeLink : idleLink} ${focus}`}>
-                  <Icon aria-hidden="true" size={19} strokeWidth={1.75} className="shrink-0" />
+                  className={`${navLink} ${selected ? activeLink : idleLink}`}>
+                  <Icon aria-hidden="true" size={18} strokeWidth={1.75} className="shrink-0" />
                   <span className="min-w-0 flex-1 leading-5">{item.label}</span>
                 </Link>
               );
-            })}
+            })}</div>
           </div>
         );
       })}
     </nav>
   );
+}
+
+function readCollapsedGroups(): string[] {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(navigationStorageKey) ?? "[]");
+    return Array.isArray(saved) ? saved.filter((group): group is string => typeof group === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 function displayIdentity(user: { id?: string; email?: string; user_metadata?: unknown } | null | undefined) {
@@ -119,6 +133,20 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
   const menuDialog = useRef<HTMLDialogElement>(null);
   const searchDialog = useRef<HTMLDialogElement>(null);
   const shortcut = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K", () => "Ctrl K");
+  const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
+  const [closedActive, setClosedActive] = useState<{ path: typeof path; group: string }>();
+
+  if (closedActive && closedActive.path !== path) setClosedActive(undefined);
+
+  function toggleNavigationGroup(group: string, open: boolean, active: boolean) {
+    if (active) setClosedActive(open ? { path, group } : undefined);
+    const next = collapsedGroups.filter((collapsed) => collapsed !== group);
+    if (open) next.push(group);
+    setCollapsedGroups(next);
+    try {
+      window.localStorage.setItem(navigationStorageKey, JSON.stringify(next));
+    } catch { /* The menu remains usable when storage is unavailable. */ }
+  }
 
   useEffect(() => {
     let active = true, generation = 0, verified = false;
@@ -244,6 +272,7 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
   const currentKey = path === "/account/settings" ? "account-settings" : path === "/dashboard" ? "dashboard" : moduleKey === "result-report"
     || ((role === "parent" || role === "student") && moduleKey === "published-results") ? "results" : moduleKey;
   const currentModule = visibleModules.find((item) => item.key === currentKey);
+  const navigation = { role, modules: visibleModules, currentKey, collapsedGroups, closedActiveGroup: closedActive?.group, onToggle: toggleNavigationGroup };
   const mobileModules = quickLinks[role].flatMap((key) => {
     const item = visibleModules.find((candidate) => candidate.key === key);
     return item ? [item] : [];
@@ -261,125 +290,125 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
   const notificationKey = (role === "parent" || role === "student") && visibleModules.some((item) => item.key === "notifications") ? "notifications"
     : visibleModules.some((item) => item.key === "notices") ? "notices" : null;
   const profileIdentity = <>
-    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full border border-[color-mix(in_srgb,var(--primary)_16%,transparent)] bg-[color-mix(in_srgb,var(--primary)_10%,var(--surface))] text-xs font-bold text-[var(--primary)]">{initials}</span>
-    <span className="hidden min-w-0 text-left xl:block"><span className="block max-w-36 truncate text-[13px] font-semibold">{displayName}</span><span className="mt-0.5 block text-[11px] muted">{identity.name ? roleLabels[role] : "School workspace"}</span></span>
+    <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] text-xs font-semibold text-[var(--primary)]">{initials}</span>
+    <span className="hidden min-w-0 text-left leading-tight xl:block"><span className="block max-w-36 truncate text-[13px] font-semibold">{displayName}</span><span className="block text-xs muted">{identity.name ? roleLabels[role] : "School workspace"}</span></span>
   </>;
 
   if (accountChanged) return <main className="grid min-h-screen place-items-center bg-[var(--bg)] p-6">
     <section className="card max-w-lg space-y-4 p-6">
-      <h1 className="text-xl font-bold">Your sign-in changed</h1>
+      <h1 className="page-title">Your sign-in changed</h1>
       <p role="status" className="text-sm muted">Reopen the workspace to verify the current account and school access.</p>
-      <a href="/dashboard" className="account-primary inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold">Reopen workspace</a>
+      <a href="/dashboard" className="btn btn-primary">Reopen workspace</a>
     </section>
   </main>;
 
   if (security === "checking" && !verifiedOnce) return <WorkspaceSkeleton />;
-  if (security === "error") return <main className="grid min-h-screen place-items-center bg-[var(--bg)] p-6"><section className="card max-w-lg space-y-4 p-6"><h1 className="text-xl font-bold">Account security unavailable</h1><p role="alert" className="text-sm muted">Your current access could not be verified. Reopen the workspace before continuing.</p><a href="/dashboard" className="account-primary inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold">Reopen workspace</a></section></main>;
+  if (security === "error") return <main className="grid min-h-screen place-items-center bg-[var(--bg)] p-6"><section className="card max-w-lg space-y-4 p-6"><h1 className="page-title">Account security unavailable</h1><p role="alert" className="text-sm muted">Your current access could not be verified. Reopen the workspace before continuing.</p><a href="/dashboard" className="btn btn-primary">Reopen workspace</a></section></main>;
 
   const checking = security === "checking";
   return (
-    <div className="min-h-screen bg-[var(--bg)]">
+    <div className="relative min-h-dvh bg-[var(--bg)]">
       {checking && <WorkspaceSkeleton label="Verifying current account access…" />}
-      {!checking && <a href="#workspace-main" className={`sr-only z-50 rounded-xl bg-[var(--surface)] p-3 font-semibold focus:not-sr-only focus:fixed focus:left-3 focus:top-3 ${focus}`}>Skip to workspace</a>}
-      {!checking && <aside aria-label="Desktop sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col border-r border-[var(--border)] bg-[var(--surface)] lg:flex">
-        <div className="flex h-[72px] shrink-0 items-center border-b border-[var(--border)] px-6"><Brand /></div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-5">
-          <Navigation role={role} modules={visibleModules} currentKey={currentKey} />
-        </div>
-      </aside>}
+      {!checking && <a href="#workspace-main" className={`sr-only z-50 rounded-[var(--radius-sm)] bg-[var(--surface)] p-3 font-semibold focus:not-sr-only focus:fixed focus:left-3 focus:top-3 ${focus}`}>Skip to workspace</a>}
+      {!checking && <div className="absolute inset-y-0 left-0 z-30 hidden w-[248px] border-r border-[var(--border)] bg-[var(--surface)] lg:block">
+        <aside aria-label="Desktop sidebar" className="sticky top-0 flex h-dvh flex-col">
+          <div className="flex h-14 shrink-0 items-center border-b border-[var(--border)] px-5"><BrandWordmark /></div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3">
+            <Navigation {...navigation} />
+          </div>
+        </aside>
+      </div>}
 
-      <div className="min-w-0 lg:pl-[240px]" hidden={checking} inert={checking}>
-        {!checking && <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--surface)_96%,transparent)] backdrop-blur-xl">
-          <div className="mx-auto flex min-h-16 w-full max-w-[1600px] items-center gap-3 px-4 sm:px-6 lg:min-h-[72px] lg:gap-5 lg:px-8">
+      <div className="min-w-0 lg:pl-[248px]" hidden={checking} inert={checking}>
+        {!checking && <header className="sticky top-0 z-20 h-14 border-b border-[var(--border)] bg-[var(--surface)]">
+          <div className="mx-auto flex h-full w-full max-w-[1280px] items-center gap-2 px-4 sm:px-6 lg:px-8">
             <button type="button" aria-label="Open workspace menu" aria-haspopup="dialog" aria-controls="workspace-menu"
-              className={`inline-flex ${iconButton} lg:hidden`} onClick={() => menuDialog.current?.showModal()}>
-              <Icons.Menu aria-hidden="true" size={20} />
+              className={`inline-flex ${iconButton} lg:hidden`} onClick={(event) => { event.currentTarget.focus(); menuDialog.current?.showModal(); }}>
+              <Icons.Menu aria-hidden="true" size={18} />
             </button>
-            <div className="min-w-0 flex-1">
-              <p className="mb-0.5 hidden items-center gap-1.5 text-[11px] muted sm:flex"><span>{roleLabels[role]}</span><Icons.ChevronRight aria-hidden="true" size={11} /><span>{currentModule?.group ?? "Workspace"}</span></p>
-              <p className="truncate text-[14px] font-semibold tracking-tight">{currentKey === "account-settings" ? "Account settings" : currentModule?.label ?? "Dashboard"}</p>
+            <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
+              <span className="hidden shrink-0 items-center gap-2 muted xl:flex">{roleLabels[role]}<Icons.ChevronRight aria-hidden="true" size={12} /></span>
+              <span className="hidden shrink-0 items-center gap-2 muted md:flex">{currentModule?.group ?? "Workspace"}<Icons.ChevronRight aria-hidden="true" size={12} /></span>
+              <p className="truncate text-[14px] font-semibold">{currentKey === "account-settings" ? "Account settings" : currentModule?.label ?? "Dashboard"}</p>
             </div>
             <button type="button" aria-label="Find a page" aria-haspopup="dialog" aria-controls="workspace-search" aria-keyshortcuts="Control+k Meta+k"
-              className={`flex min-h-11 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-[13px] font-medium muted transition-colors hover:text-[var(--text)] lg:min-w-[232px] lg:justify-start ${focus}`}
-              onClick={() => searchDialog.current?.showModal()}>
-              <Icons.Search aria-hidden="true" size={18} />
+              className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-[13px] text-[var(--muted)] hover:text-[var(--text)] lg:min-h-9 lg:w-[208px] lg:justify-start ${press} ${focus}`}
+              onClick={(event) => { event.currentTarget.focus(); searchDialog.current?.showModal(); }}>
+              <Icons.Search aria-hidden="true" size={16} />
               <span className="hidden sm:inline">Find a page</span>
-              <kbd aria-hidden="true" className="ml-auto hidden px-1.5 py-0.5 font-sans text-[11px] muted lg:inline">{shortcut}</kbd>
+              <kbd aria-hidden="true" className="ml-auto hidden rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-1.5 font-sans text-xs lg:inline">{shortcut}</kbd>
             </button>
             {notificationKey === "notifications" && (role === "parent" || role === "student") && identity.id
               ? <FamilyNotificationBell userId={identity.id} role={role} className={iconButton} />
-              : notificationKey && <Link href={moduleHref(role, notificationKey)} aria-label={notificationKey === "notifications" ? "Open notifications" : "Notices and circulars"} className={`${notificationKey === "notifications" ? "inline-flex" : "hidden sm:inline-flex"} ${iconButton}`}><Icons.Bell aria-hidden="true" size={19} strokeWidth={1.75} /></Link>}
+              : notificationKey && <Link href={moduleHref(role, notificationKey)} aria-label={notificationKey === "notifications" ? "Open notifications" : "Notices and circulars"} className={`inline-flex ${iconButton}`}><Icons.Bell aria-hidden="true" size={18} strokeWidth={1.75} /></Link>}
             <AccountMenu key={`${path}:${identity.email}`} identity={profileIdentity} name={displayName} email={identity.email} onLogout={handleLogout} signingOut={signingOut} />
           </div>
         </header>}
-        <main id="workspace-main" tabIndex={-1} className="mx-auto min-w-0 max-w-[1600px] px-4 pb-28 pt-6 outline-none sm:px-6 sm:pb-28 lg:px-8 lg:pb-8 lg:pt-7">
-          {logoutError && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-[var(--surface)] p-3 text-sm text-red-700 dark:text-red-300">{logoutError}</p>}
+        <main id="workspace-main" tabIndex={-1} className="mx-auto min-w-0 max-w-[1280px] px-4 pb-28 pt-6 focus-visible:outline-offset-[-2px] sm:px-6 lg:px-8 lg:pb-8">
+          {logoutError && <p role="alert" className="notice notice-error mb-6">{logoutError}</p>}
           {children}
         </main>
       </div>
 
-      {!checking && <nav aria-label="Mobile shortcuts" className="glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex gap-1 rounded-2xl p-1.5 shadow-[0_8px_32px_#12233c16] lg:hidden">
+      {!checking && <nav aria-label="Mobile shortcuts" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex gap-1 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-1.5 lg:hidden">
         <Link href="/dashboard" aria-current={currentKey === "dashboard" ? "page" : undefined}
-          className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold ${currentKey === "dashboard" ? activeLink : idleLink} ${focus}`}>
+          className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--radius-sm)] px-1 text-xs ${currentKey === "dashboard" ? activeLink : idleLink} ${focus}`}>
           <Icons.Home aria-hidden="true" size={18} />Home
         </Link>
         {mobileModules.map((item) => {
           const Icon = Icons[item.icon];
           const selected = currentKey === item.key;
-          const label = item.key === "invoices" ? "Receipts"
-            : item.key === "notices" ? "Notices"
-              : item.key === "finance-reports" ? "Reports"
-                : item.key === "attendance" ? "Attend" : item.label;
+          const label = item.key === "finance-reports" ? "Reports" : item.key === "attendance" ? "Attend" : item.label;
           return (
             <Link key={item.key} href={moduleHref(role, item.key)} aria-label={item.label} aria-current={selected ? "page" : undefined}
-              className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold ${selected ? activeLink : idleLink} ${focus}`}>
+              className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--radius-sm)] px-1 text-xs ${selected ? activeLink : idleLink} ${focus}`}>
               <Icon aria-hidden="true" size={18} /><span className="max-w-full truncate">{label}</span>
             </Link>
           );
         })}
         <button type="button" aria-haspopup="dialog" aria-controls="workspace-menu"
-          className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold muted ${focus}`}
-          onClick={() => menuDialog.current?.showModal()}>
+          className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--radius-sm)] px-1 text-xs hover:bg-[var(--surface-2)] muted ${focus}`}
+          onClick={(event) => { event.currentTarget.focus(); menuDialog.current?.showModal(); }}>
           <Icons.Ellipsis aria-hidden="true" size={18} />More
         </button>
       </nav>}
 
-      {!checking && <dialog ref={menuDialog} id="workspace-menu" aria-labelledby="workspace-menu-title"
-        className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-[min(100vw,360px)] max-w-none border-r border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--text)] shadow-2xl backdrop:bg-slate-950/55"
+      {!checking && <dialog ref={menuDialog} id="workspace-menu" role="dialog" aria-modal="true" aria-labelledby="workspace-menu-title"
+        className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-full max-w-[360px] border-r border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--text)] shadow-[var(--shadow-pop)] backdrop:bg-[var(--overlay)]"
         onClick={(event) => { if (event.target === event.currentTarget) menuDialog.current?.close(); }}>
         <div className="flex h-full flex-col">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] p-4">
-            <h2 id="workspace-menu-title" className="text-lg font-extrabold">Workspace menu</h2>
-            <button type="button" className={`inline-flex ${iconButton}`} aria-label="Close workspace menu" onClick={() => menuDialog.current?.close()}><Icons.X aria-hidden="true" size={19} /></button>
+            <h2 id="workspace-menu-title" className="text-base font-semibold">Workspace menu</h2>
+            <button type="button" className={`inline-flex ${iconButton}`} aria-label="Close workspace menu" onClick={() => menuDialog.current?.close()}><Icons.X aria-hidden="true" size={18} /></button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4">
-            <Navigation role={role} modules={visibleModules} currentKey={currentKey} onNavigate={() => menuDialog.current?.close()} />
+            <Navigation {...navigation} onNavigate={() => menuDialog.current?.close()} />
           </div>
         </div>
       </dialog>}
 
-      {!checking && <dialog ref={searchDialog} id="workspace-search" aria-labelledby="workspace-search-title" onClose={() => setQuery("")}
-        className="fixed inset-x-0 top-[min(12vh,6rem)] bottom-auto mx-auto my-0 max-h-[75dvh] w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--text)] shadow-2xl backdrop:bg-slate-950/55"
+      {!checking && <dialog ref={searchDialog} id="workspace-search" role="dialog" aria-modal="true" aria-labelledby="workspace-search-title" onClose={() => setQuery("")}
+        className="fixed inset-x-0 top-[min(12vh,6rem)] bottom-auto mx-auto my-0 max-h-[75dvh] w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--text)] shadow-[var(--shadow-pop)] backdrop:bg-[var(--overlay)]"
         onClick={(event) => { if (event.target === event.currentTarget) searchDialog.current?.close(); }}>
         <div className="flex max-h-[75dvh] flex-col">
-          <form role="search" className="shrink-0 space-y-3 border-b border-[var(--border)] p-4 sm:p-5" onSubmit={(event) => {
+          <form role="search" className="shrink-0 space-y-3 border-b border-[var(--border)] p-4" onSubmit={(event) => {
             event.preventDefault();
             if (!matches[0]) return;
             searchDialog.current?.close();
             router.push(matches[0].href);
           }}>
-            <h2 id="workspace-search-title" className="text-lg font-extrabold">Find a page</h2>
-            <div className="flex gap-2">
+            <h2 id="workspace-search-title" className="text-base font-semibold">Find a page</h2>
+            <div className="flex items-center gap-2">
               <input type="search" aria-label="Search workspace pages" placeholder="Search by page or section" value={query}
                 onChange={(event) => setQuery(event.target.value)} className="field min-w-0 flex-1" />
-              <button type="button" className={`inline-flex ${iconButton}`} aria-label="Close page search" onClick={() => searchDialog.current?.close()}><Icons.X aria-hidden="true" size={19} /></button>
+              <button type="button" className={`inline-flex ${iconButton}`} aria-label="Close page search" onClick={() => searchDialog.current?.close()}><Icons.X aria-hidden="true" size={18} /></button>
             </div>
           </form>
           <div className="min-h-0 overflow-y-auto overscroll-contain p-2">
             {matches.length ? matches.map((page) => (
               <Link key={page.href} href={page.href} onClick={() => searchDialog.current?.close()}
-                className={`flex min-h-12 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-2)] ${focus}`}>
-                <span>{page.label}</span><span className="shrink-0 text-xs font-normal muted">{page.group}</span>
+                className={`flex min-h-11 items-center justify-between gap-3 rounded-[var(--radius-sm)] px-3 py-2 text-[15px] hover:bg-[var(--surface-2)] ${focus}`}>
+                <span>{page.label}</span><span className="shrink-0 text-[13px] muted">{page.group}</span>
               </Link>
             )) : <p role="status" className="p-4 text-sm muted">No pages match your search.</p>}
           </div>

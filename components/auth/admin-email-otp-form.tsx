@@ -92,13 +92,13 @@ export function AdminEmailOtpForm({ onBusyChange, onVerified }: {
   return (
     <div className="mt-5 space-y-4">
       {target ? (
-        <>
-          <p role="status" className="break-words text-sm leading-6 muted">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-3">
+          <p role="status" className="min-w-0 flex-1 break-words text-sm leading-5 muted">
             If <strong>{target}</strong> is eligible, a sign-in code will arrive by email. Check your spam folder too.
           </p>
-          <button type="button" className="min-h-11 text-sm font-semibold text-[var(--login-link)]" disabled={!!pending}
+          <button type="button" className="btn btn-ghost" disabled={!!pending}
             onClick={() => { setTarget(""); setCode(""); setError(""); }}>Change email</button>
-        </>
+        </div>
       ) : <p className="text-sm leading-6 muted">Use your school admin email to receive a sign-in code. Your school may require an authenticator.</p>}
 
       <form onSubmit={handleSubmit} aria-label={target ? "Verify admin email code" : "Request admin email code"}
@@ -127,12 +127,12 @@ export function AdminEmailOtpForm({ onBusyChange, onVerified }: {
         {error && <p role="alert" className="login-error">{error}</p>}
         <button type="submit" className="login-submit" disabled={!!pending || (target ? !validCode : !email.trim() || remaining > 0)}>
           {pending === (target ? "verify" : "request") ? <>
-            <Loader2 className="animate-spin" size={18} aria-hidden="true" />{target ? "Verifying code…" : "Requesting code…"}
+            <Loader2 className="motion-safe:animate-spin" size={18} aria-hidden="true" />{target ? "Verifying code…" : "Requesting code…"}
           </> : <>{target ? "Verify email code" : remaining > 0 ? `Try again in ${remaining}s` : "Send email code"}
             <ArrowRight size={18} aria-hidden="true" /></>}
         </button>
       </form>
-      {target && <button type="button" className="min-h-11 text-sm font-semibold text-[var(--login-link)]"
+      {target && <button type="button" className="btn btn-ghost"
         disabled={!!pending || remaining > 0} onClick={() => void submit("request")}>
         {pending === "request" ? "Requesting code…" : remaining > 0 ? `Resend available in ${remaining}s` : "Resend code"}
       </button>}

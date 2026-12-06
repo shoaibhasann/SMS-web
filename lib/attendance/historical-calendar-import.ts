@@ -75,7 +75,7 @@ function rpcError(error: { code?: string } | null, reading: boolean) {
   if (!error) return;
   if (["42501", "PGRST301", "PGRST302"].includes(error.code ?? "")) throw new SchoolCalendarError("Your import access changed. Reopen settings and complete authenticator verification.", "access");
   if (["PT409", "40001"].includes(error.code ?? "")) throw new SchoolCalendarError("The school calendar changed. Review a fresh server preview before importing; no existing attendance was rewritten.", "conflict");
-  if (error.code === "22023") throw new SchoolCalendarError("The import was rejected. Check the year, dated rows, impact acknowledgement and 5–300 character reason.", "validation");
+  if (error.code === "22023") throw new SchoolCalendarError("The import was rejected. Check the year, dated rows, impact acknowledgement and 5 to 300 character reason.", "validation");
   throw new SchoolCalendarError(reading ? "Historical calendar could not be loaded. Try a fresh server preview." : "The import outcome is unknown. Retry the same frozen import to confirm its result.");
 }
 async function authorization(client: SupabaseClient, userId: string, signal: AbortSignal) {
@@ -104,7 +104,7 @@ export async function previewHistoricalCalendar(client: SupabaseClient, userId: 
 }
 export async function importHistoricalCalendar(client: SupabaseClient, userId: string, intent: HistoricalCalendarImportIntent, signal: AbortSignal): Promise<HistoricalCalendarImportResult> {
   if (!uuid(intent.schoolId) || !uuid(intent.academicYearId) || !uuid(intent.requestId) || !validRecords(intent.rows) || !revision(intent.expectedRevision)
-    || !token(intent.previewToken) || intent.acknowledgeImpact !== true || !text(intent.reason.trim(), 5, 300)) throw new SchoolCalendarError("Review valid dates, acknowledge the calculation impact and enter a 5–300 character reason.", "validation");
+    || !token(intent.previewToken) || intent.acknowledgeImpact !== true || !text(intent.reason.trim(), 5, 300)) throw new SchoolCalendarError("Review valid dates, acknowledge the calculation impact and enter a 5 to 300 character reason.", "validation");
   const header = await authorization(client, userId, signal);
   const { data, error } = await client.rpc("import_historical_attendance_calendar", { p_school_id: intent.schoolId, p_academic_year_id: intent.academicYearId,
     p_rows: intent.rows, p_expected_revision: intent.expectedRevision, p_preview_token: intent.previewToken, p_acknowledge_impact: true,

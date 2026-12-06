@@ -8,7 +8,7 @@ import { LoadingState } from "@/components/ui/skeleton";
 
 type Scope = Parameters<typeof uploadHomeworkFile>[1];
 type Uploaded = Awaited<ReturnType<typeof uploadHomeworkFile>>;
-const action = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
+const rowAction = "btn btn-ghost btn-sm";
 
 export function StudentHomeworkSubmission({ scope, userId, maxMarks }: { scope: Scope; userId: string; maxMarks?: number | null }) {
   const [client] = useState(createClient);
@@ -136,32 +136,32 @@ export function StudentHomeworkSubmission({ scope, userId, maxMarks }: { scope: 
   }
 
   return <section className="mt-4 min-w-0 space-y-3 border-t border-[var(--border)] pt-4" aria-label="My homework submission">
-    <button type="button" className={action} aria-expanded={open} aria-controls={panelId} onClick={() => { if (open) { downloadController.current?.abort(); setDownloading(false); } else if (!sessionChanged) void load(); setOpen((value) => !value); }} disabled={Boolean(phase)}>{open ? "Hide my submission" : "My submission"}</button>
+    <button type="button" className={open ? "btn btn-ghost" : "btn btn-primary"} aria-expanded={open} aria-controls={panelId} onClick={() => { if (open) { downloadController.current?.abort(); setDownloading(false); } else if (!sessionChanged) void load(); setOpen((value) => !value); }} disabled={Boolean(phase)}>{open ? "Hide my submission" : "My submission"}</button>
     {open && <div id={panelId} className="min-w-0 space-y-3">
-      {sessionChanged ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">Your sign-in changed. Reopen Homework before continuing.</p> : <>
-        <div className="flex flex-wrap items-center justify-between gap-2">{loading ? <LoadingState variant="form" label="Checking submission…" /> : <p className="text-sm font-semibold">{snapshot === undefined ? "Status unavailable" : snapshot ? snapshot.status === "graded" ? "Graded" : "Submitted" : "Not submitted"}</p>}
-          <button type="button" className={action} disabled={loading || Boolean(phase)} onClick={() => { setMessage(""); void load(); }}>Refresh submission status</button></div>
-        {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
-        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
-        {snapshot && <div className="space-y-2 rounded-xl bg-[var(--surface-2)] p-3 text-sm">
-          <p>Saved {new Date(snapshot.submitted_at).toLocaleString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata", timeStyle: "short" })} IST</p>
-          {snapshot.file_path && <button type="button" className={`${action} max-w-full break-all text-left`} disabled={downloading} onClick={() => void download()}>{downloading ? "Downloading attachment…" : `Download attachment${snapshot.file_name ? ` · ${snapshot.file_name}` : ""}`}</button>}
-          {graded && <><p className="font-semibold">Marks: {snapshot.marks === null ? "Feedback only" : `${snapshot.marks}${typeof maxMarks === "number" ? ` / ${maxMarks}` : ""}`}</p><p className="whitespace-pre-wrap">{snapshot.feedback || "No written feedback."}</p></>}
+      {sessionChanged ? <p role="alert" className="notice notice-error text-danger">Your sign-in changed. Reopen Homework before continuing.</p> : <>
+        <div className="flex flex-wrap items-center justify-between gap-2">{loading ? <LoadingState variant="form" label="Checking submission…" /> : <p className={`badge ${graded ? "text-success" : snapshot ? "text-warning" : ""}`}>{snapshot === undefined ? "Status unavailable" : snapshot ? snapshot.status === "graded" ? "Graded" : "Submitted" : "Not submitted"}</p>}
+          <button type="button" className="btn btn-ghost" disabled={loading || Boolean(phase)} onClick={() => { setMessage(""); void load(); }}>Refresh submission status</button></div>
+        {message && <p role="status" className="notice notice-success text-success">{message}</p>}
+        {error && <p role="alert" className="notice notice-error text-danger">{error}</p>}
+        {snapshot && <div className="space-y-2 rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-4 text-sm">
+          <time className="block text-[13px] muted" dateTime={snapshot.submitted_at}>Saved {new Date(snapshot.submitted_at).toLocaleString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata", timeStyle: "short" })} IST</time>
+          {snapshot.file_path && <button type="button" className={`${rowAction} h-auto max-w-full break-all text-left`} disabled={downloading} onClick={() => void download()}>{downloading ? "Downloading attachment…" : `Download attachment${snapshot.file_name ? ` · ${snapshot.file_name}` : ""}`}</button>}
+          {graded && <><p className="text-xl font-semibold tabular-nums">Marks: {snapshot.marks === null ? "Feedback only" : `${snapshot.marks}${typeof maxMarks === "number" ? ` / ${maxMarks}` : ""}`}</p><p className="whitespace-pre-wrap break-words">{snapshot.feedback || "No written feedback."}</p></>}
         </div>}
         <form aria-label="Submit my homework" onSubmit={submit} className="space-y-3">
           <label htmlFor={responseId} className="block text-sm font-semibold">Your response</label>
           <textarea id={responseId} maxLength={10000} rows={4} value={response} disabled={graded || Boolean(phase) || snapshot === undefined || loading} className="field w-full min-w-0" onChange={(event) => { setResponse(event.target.value); dirty.current = true; request.current = undefined; setMessage(""); }} />
           {!graded && !snapshot?.file_path && <div className="space-y-2">
             <label htmlFor={fileId} className="block text-sm font-semibold">Homework attachment (optional)</label>
-            <input ref={input} id={fileId} type="file" accept={HOMEWORK_FILE_ACCEPT} disabled={Boolean(phase) || Boolean(uploaded) || snapshot === undefined || loading} className="block min-h-11 w-full min-w-0 max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-xl file:border file:border-[var(--border)] file:bg-[var(--surface-2)] file:px-3 file:text-sm file:font-semibold" onChange={(event) => {
+            <input ref={input} id={fileId} type="file" accept={HOMEWORK_FILE_ACCEPT} disabled={Boolean(phase) || Boolean(uploaded) || snapshot === undefined || loading} className="block min-h-11 w-full min-w-0 max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-[var(--radius-sm)] file:border file:border-[var(--border)] file:bg-[var(--surface-2)] file:px-3 file:text-sm file:font-semibold" onChange={(event) => {
               const selected = event.target.files?.[0]; if (!selected) return;
               try { validateHomeworkFile(selected); setFile(selected); setUploaded(undefined); dirty.current = true; setError(""); setMessage(""); request.current = undefined; }
               catch (validationError) { event.target.value = ""; setError(homeworkError(validationError, "Choose a PDF, JPG or PNG up to 10 MiB.")); }
             }} />
-            <p className="text-xs muted">PDF, JPG or PNG · up to 10 MiB. Attachments stay private and cannot be replaced after submission.</p>
-            {file && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="min-w-0 break-all">{uploaded ? "Uploaded and ready to submit" : "Selected"}: {file.name}</span><button type="button" className={action} disabled={Boolean(phase)} onClick={() => void removeSelected()}>{phase === "removing" ? "Removing attachment…" : "Remove selected attachment"}</button></div>}
+            <p className="text-[13px] muted">PDF, JPG or PNG · up to 10 MiB. Attachments stay private and cannot be replaced after submission.</p>
+            {file && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="min-w-0 break-all">{uploaded ? "Uploaded and ready to submit" : "Selected"}: {file.name}</span><button type="button" className={`${rowAction} text-danger`} disabled={Boolean(phase)} onClick={() => void removeSelected()}>{phase === "removing" ? "Removing attachment…" : "Remove selected attachment"}</button></div>}
           </div>}
-          {graded ? <p className="text-sm muted">This submission has been graded and is read-only.</p> : <button type="submit" className={`${action} bg-blue-700 text-white`} disabled={Boolean(phase) || loading || snapshot === undefined || conflict || (!response.trim() && !file && !uploaded && !snapshot?.file_path)}>{phase === "uploading" ? "Uploading attachment…" : phase === "submitting" ? "Submitting homework…" : snapshot ? "Update submission" : "Submit homework"}</button>}
+          {graded ? <p className="text-sm muted">This submission has been graded and is read-only.</p> : <button type="submit" className="btn btn-primary" disabled={Boolean(phase) || loading || snapshot === undefined || conflict || (!response.trim() && !file && !uploaded && !snapshot?.file_path)}>{phase === "uploading" ? "Uploading attachment…" : phase === "submitting" ? "Submitting homework…" : snapshot ? "Update submission" : "Submit homework"}</button>}
         </form>
       </>}
     </div>}

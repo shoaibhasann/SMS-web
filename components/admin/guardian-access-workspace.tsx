@@ -10,8 +10,8 @@ import {
   type GuardianAccess,
 } from "@/lib/guardian-invitations/admin";
 
-const button = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-60";
-const danger = "btn btn-danger";
+const button = "btn btn-secondary";
+const rowAction = "btn btn-ghost btn-sm";
 const primary = "btn btn-primary";
 const dateFormat = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
@@ -193,9 +193,9 @@ export function GuardianAccessWorkspace({ client, schoolId, busy, onBusyChange, 
         </label>
         <button type="submit" className={button} disabled={busy || !admissionNo.trim()}>Find student</button>
       </form>
-      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {status && <p role="status" className="text-sm muted">{status}</p>}
-      {record === null && <p role="status" className="text-sm muted">No student with that admission number was found in this school.</p>}
+      {record === null && <p role="status" className="empty-state">No student with that admission number was found in this school.</p>}
       {record && (
         <div className="space-y-4 border-t border-[var(--border)] pt-4">
           <div>
@@ -209,9 +209,12 @@ export function GuardianAccessWorkspace({ client, schoolId, busy, onBusyChange, 
                   <div className="min-w-0 break-words">
                     <p className="font-semibold">{entry.name || entry.email || entry.phone || "Guardian record"}</p>
                     {entry.name && (entry.email || entry.phone) && <p className="text-sm muted">{entry.email || entry.phone}</p>}
-                    <p className="text-sm capitalize muted">{entry.relationship || "Guardian"} · {entry.has_account ? "Account linked" : "No account linked"}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                      <span className="capitalize muted">{entry.relationship || "Guardian"}</span>
+                      <span className={`badge ${entry.has_account ? "text-success" : ""}`}>{entry.has_account ? "Account linked" : "No account linked"}</span>
+                    </p>
                   </div>
-                  <button type="button" className={danger} disabled={busy || guardian?.parent_id === entry.parent_id}
+                  <button type="button" className={`${rowAction} text-danger`} disabled={busy || guardian?.parent_id === entry.parent_id}
                     aria-label={`Remove access for ${entry.email || entry.phone || entry.name || "guardian record"}`}
                     onClick={() => selectAction({ kind: "remove", parentId: entry.parent_id })}>
                     Remove access
@@ -219,9 +222,9 @@ export function GuardianAccessWorkspace({ client, schoolId, busy, onBusyChange, 
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm muted">This student has no linked guardians.</p>}
+          ) : <p className="empty-state">This student has no linked guardians.</p>}
           {guardian && (
-            <form onSubmit={remove} className="space-y-3 rounded-xl border border-red-300 p-3 dark:border-red-800">
+            <form onSubmit={remove} className="space-y-3 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-3">
               <h4 className="font-bold">Remove {guardian.name || guardian.email || guardian.phone || "this guardian"}’s access?</h4>
               <p className="text-sm muted">Access for this student ends immediately. The school keeps the student’s attendance history. Other guardians and siblings keep their links.</p>
               <label className="block space-y-2 text-sm font-semibold">
@@ -252,7 +255,7 @@ export function GuardianAccessWorkspace({ client, schoolId, busy, onBusyChange, 
                         ? `Invitation pending · Expires ${dateFormat.format(new Date(entry.pending_expires_at))} IST`
                         : "Access removed"}</p>
                     </div>
-                    <button type="button" className={button} disabled={busy || removedGuardian?.revocation_id === entry.revocation_id}
+                    <button type="button" className={rowAction} disabled={busy || removedGuardian?.revocation_id === entry.revocation_id}
                       aria-describedby={`removed-guardian-${entry.revocation_id}`}
                       onClick={() => selectAction({ kind: "reinvite", revocationId: entry.revocation_id })}>
                       {entry.pending_expires_at ? "Replace invite link" : "Re-invite guardian"}

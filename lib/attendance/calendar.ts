@@ -81,11 +81,11 @@ export function parseSchoolAttendanceCalendar(value: unknown, userId: string, sc
 }
 export function validateSchoolCalendarIntent(intent: SchoolCalendarIntent): string | null {
   if (intent.kind !== "policy" && intent.kind !== "exception") return "Choose a supported school calendar change.";
-  if (!uuid(intent.schoolId) || !uuid(intent.requestId) || !revision(intent.expectedRevision) || !text(intent.reason.trim(), 5, 300)) return "Use a 5–300 character change reason and a valid saved revision.";
+  if (!uuid(intent.schoolId) || !uuid(intent.requestId) || !revision(intent.expectedRevision) || !text(intent.reason.trim(), 5, 300)) return "Use a 5 to 300 character change reason and a valid saved revision.";
   if (intent.kind === "policy") return validCalendarDate(intent.effectiveFrom) && weekdays(intent.workingDays) && integer(intent.correctionWindowDays, 365)
     ? null : "Choose an effective date, at least one working weekday and a correction window from 0 to 365 days.";
   return validCalendarDate(intent.day) && modes.includes(intent.mode) && (intent.mode === "inherit" ? intent.label === null : text(intent.label, 1, 120))
-    ? null : "Choose an exception date and a 1–120 character label, or Inherit without a label.";
+    ? null : "Choose an exception date and a 1 to 120 character label, or Inherit without a label.";
 }
 function rpcError(error: { code?: string } | null, reading = false) {
   if (!error) return;

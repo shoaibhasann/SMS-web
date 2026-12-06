@@ -209,14 +209,14 @@ export function printPublishedResult(result: FamilyAssessmentResult) {
   const popup = window.open("", "_blank");
   if (!popup) throw new ResultPublicationError("The print window was blocked. Allow popups for this school site and try again.");
   const doc = popup.document;
-  doc.title = `${result.metadata.name} — published assessment result`;
+  doc.title = `${result.metadata.name} · published assessment result`;
   const style = doc.createElement("style");
   style.textContent = "body{font:16px/1.6 system-ui,sans-serif;color:#152033;max-width:760px;margin:40px auto;padding:0 24px}h1{font-size:25px;line-height:1.3}dl{display:grid;grid-template-columns:160px 1fr;gap:8px 16px}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere}@media print{body{margin:12mm;max-width:none;padding:0}}";
   doc.head.append(style);
   const heading = doc.createElement("h1"); heading.textContent = "Published assessment result"; doc.body.append(heading);
   const school = doc.createElement("p"); school.textContent = result.metadata.school_name; doc.body.append(school);
   const details = doc.createElement("dl");
-  for (const [name, value] of [["Student", result.student_name], ["Admission number", result.admission_no], ["Roll number", result.roll_no ?? "—"],
+  for (const [name, value] of [["Student", result.student_name], ["Admission number", result.admission_no], ["Roll number", result.roll_no ?? "Not recorded"],
     ["Session", result.metadata.academic_year_name], ["Class", [result.metadata.class_name, result.metadata.section_name].filter(Boolean).join(" / ")],
     ["Assessment", result.metadata.name], ["Subject", result.metadata.subject_name], ["Assessment date", resultDates.format(new Date(`${result.metadata.assessment_date}T00:00:00Z`))],
     ["Marks", `${result.marks_obtained} / ${result.maximum_marks}`], ["Percentage", `${result.percentage.toFixed(2)}%`],

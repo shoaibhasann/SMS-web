@@ -193,22 +193,21 @@ function PeopleWorkspace({ mode }: { mode: Mode }) {
   }, [records, search]);
 
   const labels: Record<Mode, { title: string; description: string }> = {
-    students: { title: "Students", description: "School-scoped student directory and enrollment identifiers." },
-    teachers: { title: "Teachers & Staff", description: "School staff directory with current-year teaching responsibilities." },
-    parents: { title: "Guardians", description: "Linked guardian records and their associated students." },
+    students: { title: "Students", description: "Find students by name or admission number." },
+    teachers: { title: "Staff", description: "School staff directory with current-year teaching responsibilities." },
+    parents: { title: "Guardians", description: "Find guardians and see which students are linked to them." },
   };
   const { title, description } = labels[mode];
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="page-header">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-blue-600">School Administration</p>
-          <h1 className="mt-1 text-3xl font-black">{title}</h1>
-          <p className="mt-2 text-sm muted">{description}</p>
+          <h1 className="page-title">{title}</h1>
+          <p className="page-description">{description}</p>
         </div>
-        <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)]">
-          <RefreshCw size={16} /> Refresh
+        <button type="button" onClick={() => void load()} className="btn btn-secondary">
+          <RefreshCw size={16} aria-hidden="true" /> Refresh
         </button>
       </header>
 
@@ -220,19 +219,19 @@ function PeopleWorkspace({ mode }: { mode: Mode }) {
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${title.toLowerCase()}`} className="field w-full pl-9" />
           </label>
         </div>
-        {error && <div role="alert" className="m-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
+        {error && <div role="alert" className="notice notice-error m-4 text-danger">{error}</div>}
         {loading ? <LoadingState variant="list" className="p-5 text-sm muted">Loading {title.toLowerCase()}…</LoadingState> : filtered.length === 0 ? (
-          <p className="p-5 text-sm muted">{records.length ? "No records match your search." : `No ${title.toLowerCase()} found for this school.`}</p>
+          <p className="empty-state m-4">{records.length ? "No records match your search." : `No ${title.toLowerCase()} found for this school.`}</p>
         ) : <div className="divide-y divide-[var(--border)]">
           {filtered.map((record) => (
             <article key={record.id} className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="font-semibold">{record.name}<span className="ml-2 text-xs font-normal muted">{record.code}</span></div>
+              <div className="min-w-0 break-words font-semibold">{record.name}<span className="block text-xs font-normal muted">{record.code}</span></div>
               <div className="text-sm muted sm:text-right">{record.detail}{record.subdetail && <span className="block text-xs">{record.subdetail}</span>}</div>
             </article>
           ))}
         </div>}
       </section>
-      <p className="text-xs muted">This directory is read-only. User provisioning and profile changes require an established secure Admin workflow, which is not present in the repository schema.</p>
+      <p className="text-sm muted">This directory is read-only.</p>
     </div>
   );
 }

@@ -13,10 +13,10 @@ export default async function AccountSettingsPage() {
   try { access = await readActiveSchoolAccess(client); }
   catch (error) {
     if (error instanceof StaffMfaRequiredError) redirect(mfaPath("/account/settings"));
-    return <main className="grid min-h-screen place-items-center bg-[var(--bg)] p-6"><section className="card max-w-xl space-y-4 p-6">
-      <h1 className="text-2xl font-bold">Account settings unavailable</h1>
+    return <main className="grid min-h-dvh place-items-center bg-[var(--bg)] p-4 sm:p-6"><section className="card w-full max-w-xl space-y-4 p-5 sm:p-6">
+      <h1 className="page-title">Account settings unavailable</h1>
       <p role="alert" className="text-sm muted">Your active school account could not be verified. Sign in again or contact your school.</p>
-      <Link href="/login" className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 dark:text-blue-300">Return to sign in</Link>
+      <Link href="/login" className="btn btn-primary">Return to sign in</Link>
     </section></main>;
   }
   if (!access) redirect(loginPath("/account/settings"));

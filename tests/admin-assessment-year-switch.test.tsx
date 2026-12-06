@@ -45,6 +45,9 @@ describe("admin assessment year filter after save", () => {
     render(<AdminAssessmentWorkspace mode="exams" />);
     const filter = await screen.findByRole("combobox", { name: "Filter by academic year" });
     await waitFor(() => expect(filter).toHaveValue("current-year"));
+    const openEditor = screen.getByRole("button", { name: "New assessment" });
+    await waitFor(() => expect(openEditor).toBeEnabled());
+    await user.click(openEditor);
     await within(screen.getByRole("combobox", { name: "Academic Year" })).findByRole("option", { name: "2027–28" });
     await user.type(screen.getByRole("textbox", { name: "Exam / Test Name" }), "Next year unit test");
     await user.selectOptions(screen.getByRole("combobox", { name: "Academic Year" }), "next-year");

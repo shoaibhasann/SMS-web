@@ -2,11 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { RoleDashboard } from "@/components/dashboard/role-dashboard";
-import { DashboardGreeting, DashboardMetric } from "@/components/dashboard/dashboard-primitives";
+import { DashboardDateTitle } from "@/components/dashboard/dashboard-primitives";
 import { AppShell } from "@/components/layout/app-shell";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { resolveUiRole, toUiRole } from "@/lib/auth/roles";
 import { readActiveSchoolAccess } from "@/lib/auth/access";
+import { schoolDate } from "@/lib/attendance/types";
 import { dashboardStepUpPath, mfaPath, StaffMfaRequiredError } from "@/lib/auth/staff-mfa";
 
 const overviewMetrics = [
@@ -32,11 +33,23 @@ export default async function DashboardPage() {
           return (
             <AppShell key={user_id} role="admin" userId={user_id} overviewSchoolId={profile_school_id}>
               <div className="sms-dashboard">
-                <DashboardGreeting eyebrow="School administration" title="School Admin Dashboard"
-                  description="Your school overview. Verify your authenticator to open records and manage the school."
-                  href={dashboardStepUpPath} action="Unlock full workspace" />
-                <section aria-label="School overview" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {overviewMetrics.map(([key, label]) => <DashboardMetric key={key} label={label} value={data[key]} />)}
+                <header className="page-header">
+                  <div>
+                    <DashboardDateTitle date={schoolDate()} />
+                    <p className="page-description">Your school overview. Verify your authenticator to open records and manage the school.</p>
+                  </div>
+                  <Link href={dashboardStepUpPath} className="btn btn-primary">Unlock full workspace</Link>
+                </header>
+                <section aria-label="School overview" className="card w-full max-w-lg p-4">
+                  <h2 className="section-title mb-3">Today</h2>
+                  <dl className="dashboard-admin-figures">
+                    {overviewMetrics.map(([key, label]) => (
+                      <div key={key}>
+                        <dt>{label}</dt>
+                        <dd className={key === "absent_today" && data[key] > 0 ? "dashboard-value-attention" : undefined}>{data[key]}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </section>
               </div>
             </AppShell>
@@ -47,16 +60,16 @@ export default async function DashboardPage() {
       redirect(mfaPath("/dashboard"));
     }
     return (
-      <main className="min-h-screen grid place-items-center bg-[var(--bg)] p-6">
-        <div className="card max-w-xl p-8">
-          <h1 className="text-2xl font-black">Dashboard could not load</h1>
-          <p className="mt-3 text-sm text-danger">Your active school access could not be verified. Sign in again or contact the school office.</p>
-          <p className="mt-3 text-xs muted">
-            Your account must be active and have a verified school role.
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-x-6">
-            <Link href="/login" className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 dark:text-blue-300">Return to sign in</Link>
-            <SignOutButton className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 disabled:opacity-50 dark:text-blue-300" />
+      <main className="grid min-h-screen place-items-center bg-[var(--bg)] p-4 sm:p-6">
+        <div className="card w-full max-w-lg space-y-5 p-5 sm:p-7">
+          <header>
+            <h1 className="page-title">Dashboard could not load</h1>
+            <p className="page-description">We couldn’t verify your school access.</p>
+          </header>
+          <p className="text-sm muted">Sign in again or ask the school office to check that your account and role are active.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/login" className="btn btn-primary">Return to sign in</Link>
+            <SignOutButton className="btn btn-ghost" />
           </div>
         </div>
       </main>

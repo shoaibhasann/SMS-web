@@ -49,10 +49,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("effective office finance read models", () => {
+  it("starts on Issue demands when opening fee balances", async () => {
+    database();
+    render(<AdminFinanceWorkspace mode="fees" requestedSchoolId="school-b" initialFeeTab="issue-demands" />);
+    expect(screen.getByRole("tab", { name: "Issue demands" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("heading", { name: "Issue a fee demand" })).toBeVisible();
+  });
+
   it("loads opening balances for the explicitly selected finance school", async () => {
-    const db = database();
+    const user = userEvent.setup(), db = database();
     render(<AdminFinanceWorkspace mode="fees" requestedSchoolId="school-b" />);
-    await screen.findByText("School review available");
+    await user.click(screen.getByRole("tab", { name: "Corrections" }));
+    expect(await screen.findByText("School review available")).toBeVisible();
     expect(api.positions).toHaveBeenCalledExactlyOnceWith(db.client, "school-b");
     expect(api.receipts).toHaveBeenCalledExactlyOnceWith(db.client, "school-b");
   });
@@ -69,6 +77,7 @@ describe("effective office finance read models", () => {
     api.summary.mockResolvedValue({ ...summary, advance: { invalid: false, invalid_count: 0, received_amount: "1000.00", reversed_amount: "0.00", allocated_amount: "600.00", refunded_amount: "150.00", balance_amount: "250.00", reserved_amount: "50.00", available_amount: "200.00" },
       collections: { ...summary.collections, gross_amount: "1400.00", refund_amount: "150.00", today_refund: "150.00", month_refund: "150.00", net_amount: "1150.00" } });
     database(); render(<AdminFinanceWorkspace mode="reports" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Collections" }));
     const totals = within(await screen.findByRole("region", { name: "School advance credit totals" }));
     expect(totals.getByText("Available student credit").nextElementSibling).toHaveTextContent("₹200.00");
     expect(totals.getByText("Reserved for unpaid refunds").nextElementSibling).toHaveTextContent("₹50.00");
@@ -80,6 +89,7 @@ describe("effective office finance read models", () => {
   it("reads only the latest receipts page for Finance Reports and labels it as a sample", async () => {
     api.page.mockResolvedValue({ rows: [active, original], count: 57 });
     const db = database(); render(<AdminFinanceWorkspace mode="reports" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Collections" }));
     const latest = within((await screen.findByRole("heading", { name: "Latest receipts" })).closest("section")!);
     expect(await latest.findByText("QA-CURRENT-300")).toBeInTheDocument();
     expect(latest.getAllByText("QA Pupil")).toHaveLength(2);
@@ -93,9 +103,16 @@ describe("effective office finance read models", () => {
 
   it("uses server net collections and balances, enforces the effective payment cap, and doesn't inherit another school's reviewer role", async () => {
     const user = userEvent.setup(), db = database(); render(<AdminFinanceWorkspace mode="fees" />);
-    await screen.findByText("School review unavailable");
-    expect(screen.getByText("Today's net collections").nextElementSibling).toHaveTextContent("₹200.00");
-    expect(screen.getByText("Monthly net collections").nextElementSibling).toHaveTextContent("₹300.00");
+    const studentFees = screen.getByRole("tab", { name: "Student fees" });
+    expect(studentFees).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "Corrections" }));
+    expect(await screen.findByText("School review unavailable")).toBeVisible();
+    await user.click(studentFees);
+    expect(screen.getByText("Collected today").nextElementSibling).toHaveTextContent("₹200.00");
+    expect(screen.getByText("Collected this month").nextElementSibling).toHaveTextContent("₹300.00");
+    expect(screen.getByText("Pending").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("Overdue").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("Overdue").nextElementSibling).toHaveClass("text-warning");
     const record = screen.getByRole("row", { name: /QA Pupil.*QA-001.*Tuition/ });
     expect(within(record).getByText("₹900.00")).toBeVisible(); expect(within(record).getByText("₹300.00")).toBeVisible(); expect(within(record).getByText("₹600.00")).toBeVisible();
     expect(api.summary).toHaveBeenCalledWith(db.client, "school-a");
@@ -128,10 +145,11 @@ describe("effective office finance read models", () => {
     vi.stubGlobal("URL", TestURL); vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<AdminFinanceWorkspace mode="invoices" initialReceiptNo="QA-OLD-100" />);
     await user.click(await screen.findByRole("button", { name: "View QA-OLD-100" }));
-    const detail = within(screen.getByRole("heading", { name: "Receipt QA-OLD-100" }).closest("section")!);
+    const detail = within(screen.getByRole("dialog", { name: "Receipt QA-OLD-100" }));
     expect(detail.getByText("Original receipt amount").nextElementSibling).toHaveTextContent("₹100.00");
     expect(detail.getByText("Credited amount").nextElementSibling).toHaveTextContent("₹0.00");
     expect(detail.getByText("FC-REV-001")).toBeVisible(); expect(detail.getByText(/does not send a bank refund/)).toBeVisible();
+    await user.click(detail.getByRole("button", { name: "Close" }));
     await user.click(screen.getByRole("button", { name: "Download QA-OLD-100 as CSV" }));
     const receiptCsv = await readBlob(blobs[0]);
     for (const line of ["\"Original amount\",\"₹100.00\"", "\"Credited amount\",\"₹0.00\"", "\"Reversed amount\",\"₹100.00\"", "\"Reversal reference\",\"FC-REV-001\"", "\"Status\",\"reversed\""]) expect(receiptCsv).toContain(line);
@@ -149,7 +167,8 @@ describe("effective office finance read models", () => {
       { id: "misc", name: "Misc Fee", amount: 50, frequency: "custom", academic_year_id: "year-a", class_id: null },
     ];
     const user = userEvent.setup(); database(); render(<AdminFinanceWorkspace mode="fees" />);
-    await screen.findByText("School review unavailable");
+    await screen.findByRole("row", { name: /QA Pupil.*QA-001.*Tuition/ });
+    await user.click(screen.getByRole("tab", { name: "Issue demands" }));
     await user.selectOptions(await screen.findByRole("combobox", { name: /Enrolled student/ }), "pupil-a");
     const structureSelect = screen.getByRole("combobox", { name: /Fee structure/ });
     expect(within(structureSelect).getByRole("option", { name: "Lab Fee · Half-yearly · ₹800.00" })).toBeInTheDocument();
@@ -157,6 +176,10 @@ describe("effective office finance read models", () => {
     expect(screen.getByText("Half-yearly fees: one demand per pupil per half of the session.")).toBeVisible();
     await user.selectOptions(structureSelect, "misc");
     expect(screen.queryByText(/one demand per pupil/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Fee structures" }));
+    expect(screen.getByRole("button", { name: "Add Fee Structure" })).toBeEnabled();
+    await user.click(screen.getByRole("tab", { name: "Issue demands" }));
+    expect(structureSelect).toHaveValue("misc");
   });
 
   it("clears old financial names, receipt details and controls immediately on sign-out", async () => {

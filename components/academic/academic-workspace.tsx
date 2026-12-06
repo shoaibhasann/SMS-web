@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Save, Send, Users } from "lucide-react";
+import { Save, Send } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import {
   activityTypes,
@@ -21,6 +21,7 @@ import { StudentHomeworkSubmission } from "@/components/academic/homework-submis
 import { useAcademicAssignmentRevalidation } from "@/lib/use-academic-access";
 import { resolveUiRole, toUiRole, type UiRole } from "@/lib/auth/roles";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { schoolDate } from "@/lib/attendance/types";
 
 type EligibleClass = {
@@ -39,6 +40,11 @@ type AcademicLabels = {
 };
 
 const emptyLabels: AcademicLabels = { classes: {}, sections: {}, subjects: {}, teachers: {} };
+const logTabs = [
+  { id: "work", label: "Saved work" },
+  { id: "editor", label: "Log editor" },
+  { id: "assignments", label: "Teaching assignments" },
+] as const;
 
 function displayDate(value: string) {
   return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -287,6 +293,8 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
   const loadVersion = useRef(0);
   const appliedEdit = useRef<string | null>(null);
   const historyFilters = useRef<HistoryFilters>(initialHistoryFilters);
+  const focusEditor = useRef(false);
+  const [activeTab, setActiveTab] = useState<(typeof logTabs)[number]["id"]>("work");
   const [role, setRole] = useState<UiRole | null>(null);
   const [teacherId, setTeacherId] = useState("");
   const [teacherSchoolId, setTeacherSchoolId] = useState("");
@@ -361,6 +369,8 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
         const requestedLog = loaded.logs.find((log) => log.id === requestedLogId);
         if (requestedLog && canEditAcademicLog(loaded.assignments, loaded.teacherId, loaded.schoolId, requestedLog)) {
           appliedEdit.current = requestedLogId;
+          focusEditor.current = true;
+          setActiveTab("editor");
           setEditingLogId(requestedLog.id);
           setEditingSource({ log: requestedLog, activities: loaded.activities.filter((activity) => activity.class_log_id === requestedLog.id) });
           setDate(requestedLog.log_date);
@@ -409,6 +419,12 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
     return () => { loadVersion.current += 1; };
   }, [loadWorkspace]);
 
+  useEffect(() => {
+    if (activeTab !== "editor" || !focusEditor.current) return;
+    focusEditor.current = false;
+    document.getElementById("academic-work-panel-editor")?.focus();
+  }, [activeTab]);
+
   const visibleActivities = useMemo(() => {
     if (module === "classwork") return activities.filter((activity) => activity.activity_type === "classwork");
     if (module === "homework") return activities.filter((activity) => activity.activity_type === "homework");
@@ -443,7 +459,8 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
       matchesAcademicScope(item, log),
     );
     if (assignment) setSelectedAssignmentId(assignment.id);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    focusEditor.current = true;
+    setActiveTab("editor");
   };
 
   const deleteLog = async (log: AcademicLogRecord) => {
@@ -504,10 +521,10 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
       });
       if (publish) {
         setStatus("published");
-        setMessage("Published — visible to students and guardians.");
+        setMessage("Published. Visible to students and guardians.");
       } else {
         setStatus(status);
-        setMessage(status === "published" ? "Published academic log updated." : "Draft saved — visible only to you.");
+        setMessage(status === "published" ? "Published academic log updated." : "Draft saved. Visible only to you.");
       }
       // A page left open past midnight IST must not keep yesterday for the next new log.
       if (!editingLogId) setDate(schoolDate());
@@ -564,6 +581,43 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
     (!filterDate || log.log_date === filterDate)
   ) : [];
   const isMissedView = module === "missed-activities";
+  const canOpenEditor = isTeacher && module === "class-logs";
+  const tabs = canOpenEditor ? logTabs : logTabs.filter((tab) => tab.id !== "editor");
+
+  const savedWork = isMissedView ? (
+    <section className="card p-5">
+      <h2 className="section-title mb-4">Work from days you missed</h2>
+      {loading ? <LoadingState variant="list" className="text-sm muted">Loading attendance and published work...</LoadingState> : absencesWithWork.length === 0 ? <p className="empty-state">No absences with published academic work were found.</p> : (
+        <div className="space-y-4">
+          {absencesWithWork.map((absence, index) => {
+            const missedLogs = logs.filter((log) => log.status === "published" && log.log_date === absence.date && log.class_id === absence.class_id && log.section_id === absence.section_id);
+            return <article key={`${absence.student}-${absence.date}-${absence.section_id}-${index}`} className="rounded-xl border border-[var(--border)] p-4"><div className="font-bold">{absence.student} · {displayDate(absence.date)}</div>{missedLogs.map((log) => <div key={log.id} className="mt-3 border-t border-[var(--border)] pt-3"><div className="text-sm font-semibold">{labels.subjects[log.subject_id] ?? "Subject"} · {log.topic}</div><p className="mt-1 text-sm muted">{log.summary}</p>{activities.filter((activity) => activity.class_log_id === log.id).map((activity) => <p key={activity.id} className="mt-2 text-sm"><b>{activity.activity_type.replaceAll("_", " ")}:</b> {activity.title}</p>)}{log.teacher_remark && <p className="mt-2 text-sm"><b>Teacher Remark:</b> {log.teacher_remark}</p>}</div>)}</article>;
+          })}
+        </div>
+      )}
+    </section>
+  ) : module === "class-logs" ? (
+    <section className="card overflow-hidden">
+      <div className="border-b border-[var(--border)] p-5"><h2 className="font-bold">{isTeacher ? "My academic logs" : "Academic history"}</h2></div>
+      {!isTeacher && <div className="grid gap-3 border-b border-[var(--border)] p-5 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="block text-sm font-semibold">Class<select value={filterClass} onChange={(event) => setFilterClass(event.target.value)} className="field mt-2"><option value="all">All classes</option>{[...new Set(logs.map((log) => log.class_id))].map((id) => <option key={id} value={id}>{labels.classes[id] ?? id}</option>)}</select></label>
+        <label className="block text-sm font-semibold">Section<select value={filterSection} onChange={(event) => setFilterSection(event.target.value)} className="field mt-2"><option value="all">All sections</option>{[...new Set(logs.map((log) => log.section_id).filter(Boolean))].map((id) => <option key={id} value={id}>{labels.sections[id] ?? id}</option>)}</select></label>
+        <label className="block text-sm font-semibold">Subject<select value={filterSubject} onChange={(event) => setFilterSubject(event.target.value)} className="field mt-2"><option value="all">All subjects</option>{[...new Set(logs.map((log) => log.subject_id))].map((id) => <option key={id} value={id}>{labels.subjects[id] ?? id}</option>)}</select></label>
+        <label className="block text-sm font-semibold">Teacher<select value={filterTeacher} onChange={(event) => setFilterTeacher(event.target.value)} className="field mt-2"><option value="all">All teachers</option>{[...new Set(logs.map((log) => log.teacher_id))].map((id) => <option key={id} value={id}>{labels.teachers[id] ?? "Teacher"}</option>)}</select></label>
+        <label className="block text-sm font-semibold">Status<select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value)} className="field mt-2"><option value="all">All statuses</option><option value="draft">Draft</option><option value="published">Published</option></select></label>
+      </div>}
+      {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading complete academic history for the selected scope...</LoadingState> : filteredLogs.length === 0 ? <p className="empty-state m-4">No academic logs found.</p> : <div className="divide-y divide-[var(--border)]">{filteredLogs.map((log) => <article key={log.id} className="p-4 sm:p-5"><div className="flex min-w-0 flex-wrap items-start justify-between gap-3"><div className="min-w-0 break-words"><div className="text-xs muted">{displayDate(log.log_date)} · {titleForLog(log)}</div><h3 className="mt-1 font-bold">{log.topic}</h3><p className="mt-1 whitespace-pre-wrap text-sm muted">{log.summary}</p></div><div className="flex flex-wrap items-center gap-3"><LogStatus status={log.status} />{isTeacher && canEditAcademicLog(assignments, teacherId, teacherSchoolId, log) && <><button type="button" disabled={saving} onClick={() => beginEdit(log)} className="btn btn-ghost btn-sm">Edit source log</button><button type="button" disabled={saving} onClick={() => void deleteLog(log)} className="btn btn-ghost btn-sm text-danger">Delete</button></>}</div></div>{activities.filter((activity) => activity.class_log_id === log.id).map((activity) => <p key={activity.id} className="mt-2 text-sm"><b>{activity.activity_type.replaceAll("_", " ")}:</b> {activity.title}</p>)}{log.teacher_remark && <p className="mt-2 text-sm"><b>Teacher Remark:</b> {log.teacher_remark}</p>}</article>)}</div>}
+    </section>
+  ) : (
+    <section className="card overflow-hidden">
+      <div className="border-b border-[var(--border)] p-5"><h2 className="font-bold">{isTeacher ? `My ${title}` : title}</h2><p className="mt-1 text-sm muted">Activities from the daily academic log.</p></div>
+      {loading ? <LoadingState variant="list" className="p-5 text-sm muted">Loading {title.toLowerCase()}...</LoadingState> : visibleActivities.length === 0 ? <p className="empty-state m-4">No {title.toLowerCase()} published yet.</p> : <div className="divide-y divide-[var(--border)]">{visibleActivities.map((activity) => {
+        const log = logForActivity(activity);
+        if (!log) return null;
+        return <article key={activity.id} className="min-w-0 space-y-3 break-words p-4 sm:p-5"><div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><div className="text-xs muted">{displayDate(log.log_date)} · {titleForLog(log)}</div><h3 className="mt-1 font-bold">{log.topic}</h3><p className="mt-2 whitespace-pre-wrap text-sm">{activity.title}</p>{activity.due_date && <p className="mt-1 text-xs muted">Due {displayDate(activity.due_date)}</p>}</div><div className="flex flex-wrap items-center gap-3"><LogStatus status={log.status} />{isTeacher && canEditAcademicLog(assignments, teacherId, teacherSchoolId, log) && <Link href={`/modules/class-logs?edit=${encodeURIComponent(log.id)}`} className="btn btn-ghost btn-sm">Edit source log</Link>}</div></div>{module === "homework" && role === "student" && studentId && userId && log.status === "published" && <StudentHomeworkSubmission key={`${userId}:${studentId}:${activity.id}`} userId={userId} maxMarks={activity.max_marks} scope={{ schoolId: log.school_id, academicYearId: log.academic_year_id, classId: log.class_id, sectionId: log.section_id, subjectId: log.subject_id, activityId: activity.id, studentId }} />}</article>;
+      })}</div>}
+    </section>
+  );
 
   if (!role) {
     return (
@@ -573,7 +627,7 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
             <LoadingState variant="list" className="text-sm muted">Loading your academic workspace...</LoadingState>
           ) : (
             <>
-              <h1 className="text-xl font-bold">Academic workspace could not load</h1>
+              <h1 className="page-title">Academic workspace could not load</h1>
               <p role="alert" className="mt-2 text-sm text-danger">{errorMessage}</p>
             </>
           )}
@@ -585,45 +639,51 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
   return (
     <AppShell role={role}>
       <div className="space-y-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <header className="page-header">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300">Academic Work Engine</div>
-            <h1 className="mt-1 text-2xl font-black sm:text-3xl">{title}</h1>
-            <p className="mt-1 text-sm muted">
-              {isTeacher
-                ? "Daily Academic Log is the single source. Edit related work from its original log."
-                : "Published academic work for your permitted classes and students."}
+            <h1 className="page-title">{title}</h1>
+            <p className="page-description">
+              {canOpenEditor ? "Record lessons and share class work with students and guardians."
+                : isTeacher ? "Review work and edit it from the original academic log."
+                  : "Browse lessons and activities shared by your school."}
             </p>
           </div>
-          {isTeacher && (
-            <Link href="/modules/teacher-assignments" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold">
-              View Teaching Assignments <ArrowRight size={16} />
+          {isTeacher && <div className="flex flex-wrap gap-2">
+            <Link href="/modules/teacher-assignments" aria-label="View Teaching Assignments" className="btn btn-secondary">
+              View teaching assignments
             </Link>
-          )}
-        </div>
+            <button type="button" disabled={saving || loading} onClick={() => { setLoading(true); setLogs([]); setActivities([]); resetForm(); setMessage(""); setErrorMessage(""); void loadWorkspace(); }} className="btn btn-ghost">Refresh teaching access</button>
+            {canOpenEditor && <button type="button" className="btn btn-primary" disabled={saving || activeTab === "editor"} onClick={() => {
+              focusEditor.current = true;
+              setActiveTab("editor");
+            }}>Open log editor</button>}
+          </div>}
+        </header>
 
-        {isTeacher && <button type="button" disabled={saving || loading} onClick={() => { setLoading(true); setLogs([]); setActivities([]); resetForm(); setMessage(""); setErrorMessage(""); void loadWorkspace(); }} className="min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">Refresh teaching access</button>}
-        {message && <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-success">{message}</div>}
-        {errorMessage && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm text-danger">{errorMessage}</div>}
+        {message && <div className="notice notice-success text-success">{message}</div>}
+        {errorMessage && <div role="alert" className="notice notice-error text-danger">{errorMessage}</div>}
 
-        <section className="card flex flex-wrap items-end gap-4 p-5" aria-label="Academic history scope">
-          <label className="text-sm font-semibold">History year<select value={filterYear} onChange={(event) => setFilterYear(event.target.value)} className="field mt-2"><option value="current">Current year</option><option value="all">All available years</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</select></label>
-          <label className="text-sm font-semibold">History date<input type="date" value={filterDate} onChange={(event) => setFilterDate(event.target.value)} className="field mt-2" /></label>
+        {isTeacher && <WorkspaceTabs id="academic-work" label="Academic workspace" tabs={tabs} value={activeTab} onChange={setActiveTab} disabled={saving} />}
+        <section hidden={isTeacher && activeTab === "assignments"} className="card p-4" aria-label="Academic history scope">
+          <div className="flex flex-wrap items-end gap-3">
+          <label className="w-full min-w-0 text-sm font-semibold sm:max-w-52">History year<select value={filterYear} onChange={(event) => setFilterYear(event.target.value)} className="field mt-2"><option value="current">Current year</option><option value="all">All available years</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</select></label>
+          <label className="w-full min-w-0 text-sm font-semibold sm:max-w-52">History date<input type="date" value={filterDate} onChange={(event) => setFilterDate(event.target.value)} className="field mt-2" /></label>
           <button type="button" disabled={saving || loading} onClick={() => {
             historyFilters.current = { yearId: filterYear, date: filterDate, classId: filterClass, sectionId: filterSection, subjectId: filterSubject, teacherId: filterTeacher, status: filterStatus };
             setLoading(true); setLogs([]); setActivities([]); setErrorMessage(""); void loadWorkspace();
-          }} className="min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">Apply history filters</button>
+          }} className="btn btn-secondary">Apply history filters</button>
           <button type="button" disabled={saving || loading} onClick={() => {
             historyFilters.current = initialHistoryFilters;
             setFilterYear("current"); setFilterDate(""); setFilterClass("all"); setFilterSection("all"); setFilterSubject("all"); setFilterTeacher("all"); setFilterStatus("all");
             setLoading(true); setLogs([]); setActivities([]); setErrorMessage(""); void loadWorkspace();
-          }} className="min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">Clear history filters</button>
-          <p className="w-full text-xs muted">Current-year history loads by default. Apply filters to load all matching records; an open draft is kept.</p>
+          }} className="btn btn-ghost">Clear history filters</button>
+          </div>
+          <p className="mt-3 text-[13px] muted">Apply filters to find matching work.{canOpenEditor && " Your draft stays open."}</p>
         </section>
 
-        {isTeacher && (
-          <section className="card p-5">
-            <div className="mb-4 flex items-center gap-2 font-bold"><Users size={18} /> My Teaching Assignments</div>
+        {isTeacher && <WorkspaceTabPanel group="academic-work" tab="assignments" activeTab={activeTab}>
+          <section className="card space-y-4 p-4 sm:p-5">
+            <h2 className="section-title">My teaching assignments</h2>
             {assignments.length ? (
               <div className="grid gap-3 md:grid-cols-2">
                 {assignments.map((assignment) => (
@@ -635,82 +695,52 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
                       setSelectedAssignmentId(assignment.id);
                       if (editingLogId) resetForm();
                     }}
-                    className={`rounded-2xl border p-4 text-left ${selectedAssignmentId === assignment.id ? "border-blue-500 bg-blue-500/5" : "border-[var(--border)]"}`}
+                    aria-pressed={selectedAssignmentId === assignment.id}
+                    className="min-w-0 break-words rounded-[var(--radius-sm)] border border-[var(--border)] p-4 text-left hover:bg-[var(--surface-2)] aria-pressed:border-[var(--primary)] aria-pressed:bg-[var(--primary-soft)]"
                   >
-                    <div className="text-xs muted">{assignment.class_name} — {assignment.section_name}</div>
+                    <div className="text-xs muted">{assignment.class_name}, {assignment.section_name}</div>
                     <div className="mt-1 font-bold">{assignment.subject_name}</div>
-                    {assignment.is_class_teacher && <div className="mt-2 text-xs font-semibold text-success">Class Teacher</div>}
+                    {assignment.is_class_teacher && <div className="badge mt-2 text-success">Class teacher</div>}
                   </button>
                 ))}
               </div>
-            ) : <p className="text-sm muted">No teaching assignments found.</p>}
+            ) : <p className="empty-state">No teaching assignments found.</p>}
           </section>
-        )}
+        </WorkspaceTabPanel>}
 
-        {isTeacher && module === "class-logs" && (
-          <section className="card p-6">
+        {canOpenEditor && <WorkspaceTabPanel group="academic-work" tab="editor" activeTab={activeTab}>
+          <section className="card p-4 sm:p-5">
             <fieldset disabled={saving} aria-label="Academic log editor">
-            <div className="mb-5 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">{editingLogId ? "Edit Daily Academic Log" : "Create Daily Academic Log"}</h2>
-              {editingLogId && <button type="button" onClick={resetForm} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 dark:text-blue-300">New Log / Cancel</button>}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="section-title">{editingLogId ? "Edit daily academic log" : "Create daily academic log"}</h2>
+              {editingLogId && <button type="button" aria-label="New Log / Cancel" onClick={resetForm} className="btn btn-ghost">New log / cancel</button>}
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <label><span className="mb-2 block text-sm font-semibold">Date</span><input type="date" disabled={Boolean(editingLogId) || saving} value={date} onChange={(event) => setDate(event.target.value)} className="field" /></label>
-              <label><span className="mb-2 block text-sm font-semibold">Class / Section / Subject</span><select disabled={Boolean(editingLogId) || saving} value={selectedAssignmentId} onChange={(event) => { setSelectedAssignmentId(event.target.value); if (editingLogId) resetForm(); }} className="field">{assignments.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.class_name} — {assignment.section_name} — {assignment.subject_name}</option>)}</select></label>
+              <label><span className="mb-2 block text-sm font-semibold">Class / Section / Subject</span><select disabled={Boolean(editingLogId) || saving} value={selectedAssignmentId} onChange={(event) => { setSelectedAssignmentId(event.target.value); if (editingLogId) resetForm(); }} className="field">{assignments.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.class_name}, {assignment.section_name}, {assignment.subject_name}</option>)}</select></label>
             </div>
             {editingLogId && <p className="mt-3 text-sm muted">To use another date, class or subject, start a new log.</p>}
             {selectedAssignment && <p className="mt-3 text-sm muted">{selectedAssignment.class_name} · Section {selectedAssignment.section_name} · {selectedAssignment.subject_name}</p>}
             <label className="mt-5 block"><span className="mb-2 block text-sm font-semibold">Topic / Chapter *</span><input value={topic} onChange={(event) => setTopic(event.target.value)} className="field" placeholder="e.g. The Last Lesson" /></label>
             <label className="mt-4 block"><span className="mb-2 block text-sm font-semibold">What Was Taught *</span><textarea value={summary} onChange={(event) => setSummary(event.target.value)} rows={4} className="field" /></label>
-            <div className="mt-6"><h3 className="font-bold">Academic Activities</h3><p className="mt-1 text-sm muted">Enter each activity once; the dedicated menus read from this log.</p>
+            <div className="mt-6 border-t border-[var(--border)] pt-4"><h3 className="section-title">Academic activities</h3><p className="mt-1 text-[13px] muted">Activities added here also appear on their own pages.</p>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {activityTypes.map(([key, label]) => <label key={key} className="rounded-2xl border border-[var(--border)] p-4"><span className="mb-2 block text-sm font-semibold">{label}</span><textarea rows={3} disabled={duplicateActivityTypes.has(key) || saving} value={duplicateActivityTypes.has(key) ? "" : activityValues[key] ?? ""} onChange={(event) => setActivityValues((current) => ({ ...current, [key]: event.target.value }))} className="field" placeholder={`Enter ${label.toLowerCase()}...`} />{duplicateActivityTypes.has(key) && <span className="mt-2 block text-xs muted">Multiple {label.toLowerCase()} entries are preserved unchanged here. Homework and classwork entries can be edited on their own pages.</span>}</label>)}
+                {activityTypes.map(([key, label]) => <label key={key} className="block min-w-0"><span className="mb-2 block text-sm font-semibold">{label}</span><textarea rows={3} disabled={duplicateActivityTypes.has(key) || saving} value={duplicateActivityTypes.has(key) ? "" : activityValues[key] ?? ""} onChange={(event) => setActivityValues((current) => ({ ...current, [key]: event.target.value }))} className="field" placeholder={`Enter ${label.toLowerCase()}...`} />{duplicateActivityTypes.has(key) && <span className="mt-2 block text-xs muted">Multiple {label.toLowerCase()} entries are preserved unchanged here. Homework and classwork entries can be edited on their own pages.</span>}</label>)}
               </div>
             </div>
             <label className="mt-5 block"><span className="mb-2 block text-sm font-semibold">Teacher Remark</span><textarea value={remark} onChange={(event) => setRemark(event.target.value)} rows={3} className="field" /></label>
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button type="button" disabled={saving || !selectedAssignment} onClick={() => void save(false)} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-bold disabled:opacity-50"><Save size={16} />{saving ? "Saving..." : editingLogId && status === "published" ? "Save Changes" : "Save Draft"}</button>
-              {status !== "published" && <button type="button" disabled={saving || !selectedAssignment} onClick={() => void save(true)} className="inline-flex items-center gap-2 rounded-xl gradient px-5 py-3 text-sm font-bold disabled:opacity-50"><Send size={16} />{saving ? "Publishing..." : "Publish for Student/Guardian"}</button>}
+              <button type="button" disabled={saving || !selectedAssignment} onClick={() => void save(false)} aria-label={saving ? "Saving..." : editingLogId && status === "published" ? "Save Changes" : "Save Draft"} className={status === "published" ? "btn btn-primary" : "btn btn-secondary"}><Save size={16} aria-hidden="true" />{saving ? "Saving…" : editingLogId && status === "published" ? "Save changes" : "Save draft"}</button>
+              {status !== "published" && <button type="button" disabled={saving || !selectedAssignment} onClick={() => void save(true)} aria-label={saving ? "Publishing..." : "Publish for Student/Guardian"} className="btn btn-primary"><Send size={16} aria-hidden="true" />{saving ? "Publishing…" : "Publish for student/guardian"}</button>}
               <LogStatus status={status} />
             </div>
             </fieldset>
           </section>
-        )}
+        </WorkspaceTabPanel>}
 
-        {isMissedView ? (
-          <section className="card p-5">
-            <div className="mb-4 flex items-center gap-2 font-bold"><BookOpen size={18} /> Absences with Published Academic Work</div>
-            {loading ? <LoadingState variant="list" className="text-sm muted">Loading attendance and published work...</LoadingState> : absencesWithWork.length === 0 ? <p className="text-sm muted">No absences with published academic work were found.</p> : (
-              <div className="space-y-4">
-                {absencesWithWork.map((absence, index) => {
-                  const missedLogs = logs.filter((log) => log.status === "published" && log.log_date === absence.date && log.class_id === absence.class_id && log.section_id === absence.section_id);
-                  return <article key={`${absence.student}-${absence.date}-${absence.section_id}-${index}`} className="rounded-xl border border-[var(--border)] p-4"><div className="font-bold">{absence.student} · {displayDate(absence.date)}</div>{missedLogs.map((log) => <div key={log.id} className="mt-3 border-t border-[var(--border)] pt-3"><div className="text-sm font-semibold">{labels.subjects[log.subject_id] ?? "Subject"} · {log.topic}</div><p className="mt-1 text-sm muted">{log.summary}</p>{activities.filter((activity) => activity.class_log_id === log.id).map((activity) => <p key={activity.id} className="mt-2 text-sm"><b>{activity.activity_type.replaceAll("_", " ")}:</b> {activity.title}</p>)}{log.teacher_remark && <p className="mt-2 text-sm"><b>Teacher Remark:</b> {log.teacher_remark}</p>}</div>)}</article>;
-                })}
-              </div>
-            )}
-          </section>
-        ) : module === "class-logs" ? (
-          <section className="card overflow-hidden">
-            <div className="border-b border-[var(--border)] p-5"><h2 className="font-bold">{isTeacher ? "My Academic Logs" : "Academic History"}</h2></div>
-            {!isTeacher && <div className="grid gap-3 border-b border-[var(--border)] p-5 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="block text-sm font-semibold">Class<select value={filterClass} onChange={(event) => setFilterClass(event.target.value)} className="field mt-2"><option value="all">All classes</option>{[...new Set(logs.map((log) => log.class_id))].map((id) => <option key={id} value={id}>{labels.classes[id] ?? id}</option>)}</select></label>
-              <label className="block text-sm font-semibold">Section<select value={filterSection} onChange={(event) => setFilterSection(event.target.value)} className="field mt-2"><option value="all">All sections</option>{[...new Set(logs.map((log) => log.section_id).filter(Boolean))].map((id) => <option key={id} value={id}>{labels.sections[id] ?? id}</option>)}</select></label>
-              <label className="block text-sm font-semibold">Subject<select value={filterSubject} onChange={(event) => setFilterSubject(event.target.value)} className="field mt-2"><option value="all">All subjects</option>{[...new Set(logs.map((log) => log.subject_id))].map((id) => <option key={id} value={id}>{labels.subjects[id] ?? id}</option>)}</select></label>
-              <label className="block text-sm font-semibold">Teacher<select value={filterTeacher} onChange={(event) => setFilterTeacher(event.target.value)} className="field mt-2"><option value="all">All teachers</option>{[...new Set(logs.map((log) => log.teacher_id))].map((id) => <option key={id} value={id}>{labels.teachers[id] ?? "Teacher"}</option>)}</select></label>
-              <label className="block text-sm font-semibold">Status<select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value)} className="field mt-2"><option value="all">All statuses</option><option value="draft">Draft</option><option value="published">Published</option></select></label>
-            </div>}
-            {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading complete academic history for the selected scope...</LoadingState> : filteredLogs.length === 0 ? <p className="p-5 text-sm muted">No academic logs found.</p> : <div className="divide-y divide-[var(--border)]">{filteredLogs.map((log) => <article key={log.id} className="p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs muted">{displayDate(log.log_date)} · {titleForLog(log)}</div><h3 className="mt-1 font-bold">{log.topic}</h3><p className="mt-1 whitespace-pre-wrap text-sm muted">{log.summary}</p></div><div className="flex flex-wrap items-center gap-3"><LogStatus status={log.status} />{isTeacher && canEditAcademicLog(assignments, teacherId, teacherSchoolId, log) && <><button type="button" disabled={saving} onClick={() => beginEdit(log)} className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold">Edit source log</button><button type="button" disabled={saving} onClick={() => void deleteLog(log)} className="rounded-lg border border-red-500/30 px-3 py-2 text-sm font-semibold text-danger">Delete</button></>}</div></div>{activities.filter((activity) => activity.class_log_id === log.id).map((activity) => <p key={activity.id} className="mt-2 text-sm"><b>{activity.activity_type.replaceAll("_", " ")}:</b> {activity.title}</p>)}{log.teacher_remark && <p className="mt-2 text-sm"><b>Teacher Remark:</b> {log.teacher_remark}</p>}</article>)}</div>}
-          </section>
-        ) : (
-          <section className="card overflow-hidden">
-            <div className="border-b border-[var(--border)] p-5"><h2 className="font-bold">{isTeacher ? `My ${title}` : title}</h2><p className="mt-1 text-sm muted">Derived from published Daily Academic Logs; no duplicate academic record is created here.</p></div>
-            {loading ? <LoadingState variant="list" className="p-5 text-sm muted">Loading {title.toLowerCase()}...</LoadingState> : visibleActivities.length === 0 ? <p className="p-5 text-sm muted">No {title.toLowerCase()} published yet.</p> : <div className="divide-y divide-[var(--border)]">{visibleActivities.map((activity) => {
-              const log = logForActivity(activity);
-              if (!log) return null;
-              return <article key={activity.id} className="min-w-0 space-y-3 p-5"><div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><div className="text-xs muted">{displayDate(log.log_date)} · {titleForLog(log)}</div><h3 className="mt-1 font-bold">{log.topic}</h3><p className="mt-2 whitespace-pre-wrap text-sm">{activity.title}</p>{activity.due_date && <p className="mt-1 text-xs muted">Due {displayDate(activity.due_date)}</p>}</div><div className="flex flex-wrap items-center gap-3"><LogStatus status={log.status} />{isTeacher && canEditAcademicLog(assignments, teacherId, teacherSchoolId, log) && <Link href={`/modules/class-logs?edit=${encodeURIComponent(log.id)}`} className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold">Edit source log</Link>}</div></div>{module === "homework" && role === "student" && studentId && userId && log.status === "published" && <StudentHomeworkSubmission key={`${userId}:${studentId}:${activity.id}`} userId={userId} maxMarks={activity.max_marks} scope={{ schoolId: log.school_id, academicYearId: log.academic_year_id, classId: log.class_id, sectionId: log.section_id, subjectId: log.subject_id, activityId: activity.id, studentId }} />}</article>;
-            })}</div>}
-          </section>
-        )}
+        {isTeacher ? <WorkspaceTabPanel group="academic-work" tab="work" activeTab={activeTab}>
+          {savedWork}
+        </WorkspaceTabPanel> : savedWork}
       </div>
     </AppShell>
   );

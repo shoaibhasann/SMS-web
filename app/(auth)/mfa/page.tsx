@@ -55,18 +55,18 @@ function MfaContent() {
   return <main className="grid min-h-dvh place-items-center bg-[var(--bg)] px-4 py-8 sm:px-6">
     <div className="w-full max-w-xl space-y-6">
       <header><div className="flex items-center gap-3"><BrandLogo size={44} /><div><Link href="/login" className="text-3xl font-extrabold tracking-tight">SMS</Link><p className="mt-1 text-xs muted">School Management System</p></div></div>
-        <h1 className="mt-7 text-2xl font-bold tracking-tight sm:text-3xl">{status?.action === "enroll" || requestedSetup ? "Secure your school account" : "One more security check"}</h1>
-        <p className="mt-2 text-sm leading-6 muted">{status?.action === "enroll" ? "Your school requires an authenticator before you can open its workspace." : "Your school records stay protected until account verification is complete."}</p></header>
-      {error ? <section className="card space-y-4 p-5"><p role="alert" className="login-error">{error}</p><button type="button" className="min-h-11 rounded-xl border border-[var(--border)] px-4 text-sm font-semibold" onClick={() => setAttempt((value) => value + 1)}>Retry verification</button></section>
+        <h1 className="page-title mt-6">{status?.action === "enroll" || requestedSetup ? "Secure your school account" : "One more security check"}</h1>
+        <p className="page-description">{status?.action === "enroll" ? "Your school requires an authenticator before you can open its workspace." : "Your school records stay protected until account verification is complete."}</p></header>
+      {error ? <section className="card space-y-4 p-5"><p role="alert" className="login-error">{error}</p><button type="button" className="btn btn-secondary" onClick={() => setAttempt((value) => value + 1)}>Retry verification</button></section>
         : status ? <>
-          {requestedSetup && status.allowed && status.verified_totp_count > 0 && <section className="card space-y-3 p-5"><p className="text-sm leading-6 muted">Your authenticator is already verified. Continue, or add a backup device below.</p><button type="button" className="account-primary inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold" onClick={() => { verified(status); }}>Continue to workspace</button></section>}
+          {requestedSetup && status.allowed && status.verified_totp_count > 0 && <section className="card space-y-3 p-5"><p className="text-sm leading-6 muted">Your authenticator is already verified. Continue, or add a backup device below.</p><button type="button" className="btn btn-primary" onClick={() => { verified(status); }}>Continue to workspace</button></section>}
           <AccountAuthenticator userId={status.user_id} challengeOnly={!requestedSetup && status.action !== "enroll"} onVerified={verified} />
         </>
           : <LoadingState variant="form">Checking account security…</LoadingState>}
       <p className="text-center text-xs leading-5 muted">Lost your authenticator? Contact your school or platform operator for identity verification. Resetting your password will not remove your authenticator.</p>
       <div className="flex flex-wrap justify-center gap-x-6 text-center">
-        {invitationHref && <Link href={invitationHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)]">Back to invitation</Link>}
-        <Link href="/login" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)]">Back to sign-in options</Link>
+        {invitationHref && <Link href={invitationHref} className="btn btn-ghost">Back to invitation</Link>}
+        <Link href="/login" className="btn btn-ghost">Back to sign-in options</Link>
       </div>
     </div>
   </main>;

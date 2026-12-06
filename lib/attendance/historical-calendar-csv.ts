@@ -23,7 +23,7 @@ export function parseHistoricalCalendarCsv(text: string): HistoricalCalendarCsvR
     else if (cells.some(value => !validCsvCell(value, historicalCalendarCsvMaxBytes))) issue = "Remove control characters from this row.";
     else if (!iso) issue = "Use a real date in YYYY-MM-DD or DD-MM-YYYY format.";
     else if (status !== "working" && status !== "holiday") issue = "Use working or holiday.";
-    else if (!label || !validCsvCell(label, 120)) issue = "Enter a calendar label of 1–120 characters.";
+    else if (!label || !validCsvCell(label, 120)) issue = "Enter a calendar label of 1 to 120 characters.";
     return { rowNumber: index + 1, day, status, label, issue };
   });
   const dates = new Map<string, number>();

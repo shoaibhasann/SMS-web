@@ -5,7 +5,7 @@ import { ChevronDown, LogOut, Palette, Settings, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
-const action = "account-menu-action flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed";
+const action = "account-menu-action flex min-h-11 w-full items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 text-[15px] motion-safe:transition-colors focus-visible:outline-offset-[-2px] lg:min-h-9";
 
 export function AccountMenu({ identity, name, email, onLogout, signingOut }: {
   identity: ReactNode;
@@ -65,7 +65,7 @@ export function AccountMenu({ identity, name, email, onLogout, signingOut }: {
       if (!event.currentTarget.contains(event.relatedTarget)) close();
     }}>
     <button ref={trigger} type="button" aria-label="Account options" aria-describedby={email ? identityId : undefined} aria-expanded={open} aria-controls={open ? panelId : undefined}
-      className="account-menu-action flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-1.5 motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+      className="account-menu-action flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-[var(--radius-sm)] px-1.5 motion-safe:transition-[background-color,scale] motion-safe:duration-100 motion-safe:active:scale-[.98] lg:min-h-9 lg:min-w-9"
       onClick={() => {
         if (open && pinned.current) close();
         else { pinned.current = true; setOpen(true); }
@@ -83,24 +83,24 @@ export function AccountMenu({ identity, name, email, onLogout, signingOut }: {
       <ChevronDown size={14} aria-hidden="true" className="hidden muted sm:block" />
     </button>
     {open && <div className="absolute right-0 top-full z-40 w-[min(288px,calc(100vw-2rem))] pt-2">
-      <div id={panelId} role="group" aria-label="Account options" className="account-menu-panel max-h-[calc(100dvh-88px)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[var(--text)] shadow-[0_16px_48px_#00000024]">
-        <div className="border-b border-[var(--border)] px-3 py-3">
-          <p className="truncate text-sm font-semibold">{name}</p>
-          {email && <p className="mt-1 break-all text-xs muted">{email}</p>}
+      <div id={panelId} role="group" aria-label="Account options" className="account-menu-panel max-h-[calc(100dvh-64px)] overflow-y-auto overscroll-contain rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[var(--text)] shadow-[var(--shadow-pop)]">
+        <div className="mb-1 border-b border-[var(--border)] px-2.5 py-2">
+          <p className="truncate text-[15px] font-semibold">{name}</p>
+          {email && <p className="break-all text-[13px] muted">{email}</p>}
         </div>
         <Link ref={firstLink} href="/account/settings" className={action} onClick={close}>
-          <Settings size={17} aria-hidden="true" /> Account settings
+          <Settings size={16} aria-hidden="true" className="muted" /> Account settings
         </Link>
         <button type="button" className={action} aria-expanded={appearance} aria-controls={appearance ? appearanceId : undefined} onClick={() => setAppearance(!appearance)}>
-          <Palette size={17} aria-hidden="true" /> Appearance <ChevronDown size={15} aria-hidden="true" className={`ml-auto transition-transform ${appearance ? "rotate-180" : ""}`} />
+          <Palette size={16} aria-hidden="true" className="muted" /> Appearance <ChevronDown size={14} aria-hidden="true" className={`ml-auto muted motion-safe:transition-transform ${appearance ? "rotate-180" : ""}`} />
         </button>
         {appearance && <div id={appearanceId} className="px-3 pb-3 pt-1">
-          <p className="mb-2 text-xs muted">Choose a theme or follow your device.</p>
+          <p className="mb-2 text-[13px] muted">Choose a theme or follow your device.</p>
           <ThemeToggle />
         </div>}
         <div className="mt-1 border-t border-[var(--border)] pt-1">
-          <button type="button" className={`${action} text-red-700 disabled:opacity-60 dark:text-red-300`} disabled={signingOut} onClick={onLogout}>
-            {signingOut ? <Loader2 size={17} aria-hidden="true" className="motion-safe:animate-spin" /> : <LogOut size={17} aria-hidden="true" />}
+          <button type="button" className={`${action} text-[var(--danger)] disabled:text-[var(--muted)]`} disabled={signingOut} onClick={onLogout}>
+            {signingOut ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <LogOut size={16} aria-hidden="true" />}
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>

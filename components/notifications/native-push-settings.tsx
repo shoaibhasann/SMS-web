@@ -10,8 +10,8 @@ import { loadNativePushSettings, NativePushError, revokeNativePushDevice, saveNa
 type Props = { userId: string; roles: readonly NativePushRole[] };
 type Result = { data: Settings } | { error: string };
 type Notice = { error: boolean; text: string };
-const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-50";
-const primary = `${button} border-transparent bg-[var(--primary)] text-white dark:text-slate-950`;
+const button = "btn btn-secondary";
+const primary = "btn btn-primary";
 const eventLabels = { absence: "Absent attendance", result_published: "Published results", leave_decision: "Leave decisions" } as const;
 const roleLabels = { parent: "Guardian", student: "Student" };
 const times = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -102,37 +102,37 @@ function OwnNativePushSettings({ userId, roles }: Props) {
   }
 
   return <section className="card overflow-hidden" aria-labelledby={`${id}-heading`} aria-busy={!sessionChanged && !result}>
-    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] p-5 sm:p-6">
-      <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><BellRing size={19} aria-hidden="true" /><h2 id={`${id}-heading`} ref={heading} tabIndex={-1} className="font-semibold">Mobile push notifications</h2></div>
-        <p className="mt-2 text-sm leading-6 muted">Choose which school updates your registered phones can receive.</p></div>
+    <header className="panel-header border-b border-[var(--border)]">
+      <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><BellRing size={19} aria-hidden="true" /><h2 id={`${id}-heading`} ref={heading} tabIndex={-1} className="section-title">Mobile push notifications</h2></div>
+        <p className="page-description">Choose which school updates your registered phones can receive.</p></div>
       <button type="button" className={button} disabled={!!busy || sessionChanged} onClick={refresh} aria-label="Refresh push settings"><RefreshCw size={16} aria-hidden="true" />Refresh</button>
     </header>
     {sessionChanged ? <p role="alert" className="p-5 text-sm muted">Your sign-in changed. Reopen settings to manage mobile notifications.</p>
-      : <div className="space-y-5 p-5 sm:p-6">
+      : <div className="space-y-5 p-4 sm:p-5">
         {roles.length > 1 && <label className="block max-w-xs space-y-2 text-sm font-semibold"><span>Notification account view</span><select className="field" value={role} disabled={!!busy} onChange={(event) => {
           const next = event.target.value as NativePushRole;
           if (!roles.includes(next) || next === role || !discard()) return;
           setRole(next); setConfirmDevice(undefined); setNotice(undefined);
         }}>{roles.map((item) => <option key={item} value={item}>{roleLabels[item]}</option>)}</select></label>}
         {!result ? <LoadingState variant="form">Loading mobile notification settings…</LoadingState>
-          : "error" in result ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">{result.error}</p>
+          : "error" in result ? <p role="alert" className="notice notice-error">{result.error}</p>
             : settings && draft && <>
-              {notice && <p role={notice.error ? "alert" : "status"} className={`rounded-xl p-4 text-sm ${notice.error ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"}`}>{notice.text}</p>}
+              {notice && <p role={notice.error ? "alert" : "status"} className={`notice ${notice.error ? "notice-error" : "notice-success"}`}>{notice.text}</p>}
               <form aria-label="Mobile push preferences" className="space-y-4" onSubmit={(event) => void save(event)}>
                 <fieldset disabled={!!busy} className="space-y-4"><legend className="sr-only">Mobile push preferences</legend>
                   <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] p-4"><input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} />
                     <span><span className="block text-sm font-semibold">Allow mobile push notifications</span><span className="mt-1 block text-xs leading-5 muted">App notifications require your phone’s permission and a registered app device. When enabled, mobile push also includes exam schedules, new homework, announcements, fees due today and payment confirmations.</span></span></label>
                   <div className={`grid gap-3 ${role === "student" ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>{(Object.keys(eventLabels) as (keyof typeof eventLabels)[]).filter((kind) => role === "parent" || kind !== "absence").map((kind) => <label key={kind} className="flex min-h-11 items-center gap-3 rounded-xl border border-[var(--border)] px-3 py-3 text-sm"><input type="checkbox" className="size-4 shrink-0 accent-[var(--primary)]" checked={draft[kind]} onChange={(event) => setDraft({ ...draft, [kind]: event.target.checked })} />{eventLabels[kind]}</label>)}</div>
                   {role === "student" && <p className="text-xs leading-6 muted">Student app alerts cover exam schedules, homework, announcements, fees, published results and leave decisions.</p>}
-                  <div className="flex flex-wrap items-center gap-3"><button type="submit" className={primary} disabled={!dirty}>{busy === "save" ? "Saving preferences…" : "Save push preferences"}</button><span className="text-xs muted">{dirty ? "Unsaved changes" : "Saved preferences"}</span></div>
+                  <div className="flex flex-wrap items-center gap-3"><button type="submit" className={primary} disabled={!dirty}>{busy === "save" ? "Saving preferences…" : "Save push preferences"}</button><span className="text-[13px] muted">{dirty ? "Unsaved changes" : "Saved preferences"}</span></div>
                 </fieldset>
               </form>
               <div className="border-t border-[var(--border)] pt-5"><h3 className="flex items-center gap-2 font-semibold"><Smartphone size={18} aria-hidden="true" />Registered devices</h3>
-                {!settings.devices.length ? <p className="mt-3 rounded-xl bg-[var(--surface-2)] p-4 text-sm leading-6 muted">No mobile devices linked. Devices appear after you sign in to the SMS Android app with your email or verified mobile number and a password, then turn on notifications there. No app password yet? See Change password in Account settings.</p>
+                {!settings.devices.length ? <p className="empty-state mt-3">No mobile devices linked. Devices appear after you sign in to the SMS Android app with your email or verified mobile number and a password, then turn on notifications there. No app password yet? See Change password in Account settings.</p>
                   : <ul className="mt-3 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">{settings.devices.map((device) => <li key={device.id} className="space-y-3 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h4 className="break-words text-sm font-semibold">{device.label}</h4><p className="mt-1 text-xs muted">{device.platform === "ios" ? "iOS" : "Android"} · {device.revoked_at ? "Revoked" : staleDevice(device.last_seen_at) ? "Stale — open the SMS app on this phone to reconnect" : "Registered"}</p><p className="mt-1 text-xs muted">Last registered {times.format(new Date(device.last_seen_at))} IST</p></div>
-                      {!device.revoked_at && confirmDevice !== device.id && <button ref={(node) => { if (returnToDevice.current === device.id) revokeTrigger.current = node; }} type="button" className={button} disabled={!!busy} aria-label={`Revoke device: ${device.label}`} onClick={(event) => { returnToDevice.current = device.id; revokeTrigger.current = event.currentTarget; setConfirmDevice(device.id); setNotice(undefined); }}>Revoke</button>}</div>
-                    {confirmDevice === device.id && !device.revoked_at && <div role="group" aria-label={`Confirm revoke ${device.label}`} className="space-y-3 rounded-xl bg-[var(--surface-2)] p-4"><p className="text-sm leading-6">Stop future mobile pushes to this device? Already displayed alerts cannot be recalled. Your account and school records stay available.</p><div className="flex flex-wrap gap-2"><button ref={confirmButton} type="button" className={button} disabled={!!busy} onClick={() => void revoke(device.id)}>{busy === "revoke" ? "Revoking…" : "Confirm revoke device"}</button><button type="button" className={button} disabled={!!busy} onClick={() => setConfirmDevice(undefined)}>Cancel revocation</button></div></div>}
+                    <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h4 className="break-words text-sm font-semibold">{device.label}</h4><p className="mt-1 text-xs muted">{device.platform === "ios" ? "iOS" : "Android"} · {device.revoked_at ? "Revoked" : staleDevice(device.last_seen_at) ? "Stale. Open the SMS app on this phone to reconnect" : "Registered"}</p><p className="mt-1 text-xs muted">Last registered {times.format(new Date(device.last_seen_at))} IST</p></div>
+                      {!device.revoked_at && confirmDevice !== device.id && <button ref={(node) => { if (returnToDevice.current === device.id) revokeTrigger.current = node; }} type="button" className="btn btn-ghost btn-sm text-danger" disabled={!!busy} aria-label={`Revoke device: ${device.label}`} onClick={(event) => { returnToDevice.current = device.id; revokeTrigger.current = event.currentTarget; setConfirmDevice(device.id); setNotice(undefined); }}>Revoke</button>}</div>
+                    {confirmDevice === device.id && !device.revoked_at && <div role="group" aria-label={`Confirm revoke ${device.label}`} className="notice notice-warning space-y-3"><p className="text-sm leading-6">Stop future mobile pushes to this device? Already displayed alerts cannot be recalled. Your account and school records stay available.</p><div className="flex flex-wrap gap-2"><button ref={confirmButton} type="button" className="btn btn-danger" disabled={!!busy} onClick={() => void revoke(device.id)}>{busy === "revoke" ? "Revoking…" : "Confirm revoke device"}</button><button type="button" className={button} disabled={!!busy} onClick={() => setConfirmDevice(undefined)}>Cancel revocation</button></div></div>}
                   </li>)}</ul>}
               </div>
               <p className="flex items-start gap-2 text-xs leading-6 muted"><ShieldCheck size={15} className="mt-1 shrink-0" aria-hidden="true" />Lock-screen alerts use a neutral message. Open the app and verify your school access to read the permitted record.</p>

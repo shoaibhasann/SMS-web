@@ -10,12 +10,20 @@ import { loadAdminAttendanceAccess, loadAdminAttendanceSetup } from "@/lib/atten
 import { schoolDate } from "@/lib/attendance/types";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingState } from "@/components/ui/skeleton";
-import { SlidingIndicator } from "@/components/ui/sliding-indicator";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type Client = ReturnType<typeof createClient>;
 type Access = Awaited<ReturnType<typeof loadAdminAttendanceAccess>>;
 type Setup = Awaited<ReturnType<typeof loadAdminAttendanceSetup>>;
 type LoadState<T> = { data: T; error?: never } | { data?: never; error: string };
+
+const tabsId = "attendance-workspace";
+const tabs = [
+  { id: "today", label: "Today" },
+  { id: "register", label: "Register" },
+  { id: "corrections", label: "Corrections" },
+  { id: "gate", label: "Gate" },
+] as const;
 
 const formatDate = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
 
@@ -29,22 +37,20 @@ export function AdminAttendanceWorkspace({ principal = false }: { principal?: bo
   const [accessAttempt, setAccessAttempt] = useState(0);
   const [selectedSchool, setSelectedSchool] = useState("");
   const [locked, setLocked] = useState(false);
-  const [showCorrections, setShowCorrections] = useState(false);
   const [reviewRevision, setReviewRevision] = useState(0);
   const [monitorRevision, setMonitorRevision] = useState(0);
   const [cutoffSaving, setCutoffSaving] = useState(false);
   const [gateBusy, setGateBusy] = useState(false);
-  const [view, setView] = useState<"register" | "gate">("register");
-  const reviewToggle = useRef<HTMLButtonElement>(null), focusReview = useRef(false);
+  const [view, setView] = useState<(typeof tabs)[number]["id"]>("today");
+  const focusReview = useRef(false);
   const scopeLocked = locked || cutoffSaving || gateBusy;
 
   useEffect(() => {
-    if (view === "register" && showCorrections && focusReview.current) {
+    if (view === "corrections" && focusReview.current) {
       focusReview.current = false;
-      reviewToggle.current?.focus();
-      reviewToggle.current?.scrollIntoView?.({ block: "center" });
+      document.getElementById(`${tabsId}-panel-corrections`)?.focus();
     }
-  }, [view, showCorrections]);
+  }, [view]);
 
   useEffect(() => {
     let active = true;
@@ -59,12 +65,13 @@ export function AdminAttendanceWorkspace({ principal = false }: { principal?: bo
   const schoolId = selectedSchool || (schools.length === 1 ? schools[0].id : "");
 
   return (
-    <div className="space-y-6">
-      <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-[var(--primary)]">School administration</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">Attendance</h1>
-        <p className="mt-2 text-sm muted">Record current attendance or view saved registers from earlier academic years.</p>
-        <Link href="/modules/reports" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">Official class and school reports</Link>
+    <div id="attendance-progress" className="space-y-6">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Attendance</h1>
+          <p className="page-description">Track today’s submissions and manage school attendance.</p>
+        </div>
+        <Link href="/modules/reports" className="btn btn-secondary">Official class and school reports</Link>
       </header>
       {!access ? <LoadingState variant="form" className="text-sm muted">Checking attendance access…</LoadingState>
         : !access.data ? (
@@ -77,36 +84,41 @@ export function AdminAttendanceWorkspace({ principal = false }: { principal?: bo
           </section>
         ) : (
           <>
-            <label className="card block space-y-2 p-4 text-sm font-semibold">
+            {schools.length !== 1 && <label className="block max-w-sm space-y-2 text-sm font-semibold">
               <span>School</span>
-              <select className="field" value={schoolId} disabled={scopeLocked || schools.length === 1}
+              <select className="field" value={schoolId} disabled={scopeLocked}
                 onChange={(event) => setSelectedSchool(event.target.value)}>
                 <option value="">Select school</option>
                 {schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
               </select>
-            </label>
-            {schoolId && <div role="group" aria-label="Attendance workspace" className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1"><SlidingIndicator className="rounded-lg bg-[var(--primary)]" />
-              {([["register", "Daily register"], ["gate", "Gate operations"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value}
-                disabled={scopeLocked} onClick={() => setView(value)} className={`min-h-11 rounded-lg px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${view === value ? "bg-[var(--primary)] text-white dark:text-[var(--bg)]" : "muted hover:bg-[var(--surface)]"}`}>{label}</button>)}
-            </div>}
-            {schoolId && view === "gate" ? <GateOperationsWorkspace key={`gate:${schoolId}:${access.data.userId}`} schoolId={schoolId} userId={access.data.userId} onBusyChange={setGateBusy}
-              onReviewAttendance={() => { focusReview.current = true; setView("register"); setShowCorrections(true); }} /> : schoolId ? <>
-              <AttendanceSubmissionMonitor key={`monitor:${schoolId}`} schoolId={schoolId} userId={access.data.userId}
-                settings disabled={scopeLocked} refreshVersion={monitorRevision} onBusyChange={setCutoffSaving} />
-              <button ref={reviewToggle} type="button" aria-expanded={showCorrections} className="btn btn-secondary"
-                onClick={() => setShowCorrections((value) => !value)}>{showCorrections ? "Hide attendance corrections" : "Review attendance corrections"}</button>
-              {showCorrections && <AttendanceCorrectionQueue key={schoolId} client={client} schoolId={schoolId}
-                userId={access.data.userId} disabled={scopeLocked} onReviewed={() => {
-                  setReviewRevision((value) => value + 1);
-                  setMonitorRevision((value) => value + 1);
-                }} />}
-              <fieldset disabled={cutoffSaving} className="min-w-0 space-y-6">
-                <SchoolAttendance key={schoolId} client={client} schoolId={schoolId}
-                  userId={access.data.userId} locked={scopeLocked} onLockChange={setLocked} reviewRevision={reviewRevision}
-                  onSaved={() => setMonitorRevision((value) => value + 1)} />
-              </fieldset>
-            </>
-              : <p className="text-sm muted">Select a school to open its register.</p>}
+            </label>}
+            {schoolId ? (
+              <div className="space-y-4">
+                <WorkspaceTabs id={tabsId} label="Attendance workspace" tabs={tabs} value={view} onChange={setView} disabled={scopeLocked} />
+                <WorkspaceTabPanel group={tabsId} tab="today" activeTab={view}>
+                  {view !== "gate" && <AttendanceSubmissionMonitor key={`monitor:${schoolId}`} schoolId={schoolId} userId={access.data.userId}
+                    settings disabled={scopeLocked} refreshVersion={monitorRevision} onBusyChange={setCutoffSaving} />}
+                </WorkspaceTabPanel>
+                <WorkspaceTabPanel group={tabsId} tab="register" activeTab={view}>
+                  {view !== "gate" && <fieldset disabled={cutoffSaving} className="min-w-0 space-y-4">
+                    <SchoolAttendance key={schoolId} client={client} schoolId={schoolId}
+                      userId={access.data.userId} locked={scopeLocked} onLockChange={setLocked} reviewRevision={reviewRevision}
+                      onSaved={() => setMonitorRevision((value) => value + 1)} />
+                  </fieldset>}
+                </WorkspaceTabPanel>
+                <WorkspaceTabPanel group={tabsId} tab="corrections" activeTab={view}>
+                  {view === "corrections" && <AttendanceCorrectionQueue key={schoolId} client={client} schoolId={schoolId}
+                    userId={access.data.userId} disabled={scopeLocked} onReviewed={() => {
+                      setReviewRevision((value) => value + 1);
+                      setMonitorRevision((value) => value + 1);
+                    }} />}
+                </WorkspaceTabPanel>
+                <WorkspaceTabPanel group={tabsId} tab="gate" activeTab={view}>
+                  {view === "gate" && <GateOperationsWorkspace key={`gate:${schoolId}:${access.data.userId}`} schoolId={schoolId} userId={access.data.userId} onBusyChange={setGateBusy}
+                    onReviewAttendance={() => { focusReview.current = true; setView("corrections"); }} />}
+                </WorkspaceTabPanel>
+              </div>
+            ) : <p className="empty-state">Select a school to open its register.</p>}
           </>
         )}
     </div>

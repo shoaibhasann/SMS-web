@@ -144,13 +144,16 @@ describe("teacher account settings handoff", () => {
   it("keeps teacher profile information and routes password management to the verified shared flow", async () => {
     render(<TeacherModuleView module="profile" />);
     expect(await screen.findByRole("heading", { name: "Priya Sharma" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Classes" }));
     expect(screen.getByRole("heading", { name: "My Classes & Responsibilities" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Account security" }));
     expect(screen.getByRole("link", { name: "Open account settings" })).toHaveAttribute("href", "/account/settings");
     expect(screen.queryByLabelText("Current Password")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change Password" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reset Password" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Log Out" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save Phone" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Profile" }));
+    expect(screen.getByRole("button", { name: "Save phone" })).toBeInTheDocument();
   });
 });
 
@@ -180,6 +183,7 @@ describe("academic scope loading", () => {
   it("changes the selected teaching assignment without rebooting the workspace or clearing a new draft", async () => {
     const user = userEvent.setup();
     render(<AcademicWorkspace module="class-logs" />);
+    await user.click(await screen.findByRole("tab", { name: "Log editor" }));
     const topic = await screen.findByRole("textbox", { name: "Topic / Chapter *" });
     await user.type(topic, "Unsaved topic");
     await user.selectOptions(screen.getByRole("combobox", { name: "Class / Section / Subject" }), "assignment-b");
@@ -198,6 +202,7 @@ describe("academic scope loading", () => {
         ? { data: [{ id: "section-b", name: "B", class_id: "class-b" }], error: null }
         : defaultRead(query);
     render(<TeacherAcademicActivityWorkspace module="homework" />);
+    await user.click(screen.getByRole("tab", { name: "Editor" }));
     const classSelect = screen.getAllByRole("combobox", { name: "Class" })[0];
     await waitFor(() => expect(classSelect).toBeEnabled());
     await user.selectOptions(classSelect, "class-a");
@@ -212,6 +217,19 @@ describe("academic scope loading", () => {
     expect(within(sectionSelect).queryByRole("option", { name: "A" })).not.toBeInTheDocument();
   });
 
+  it("starts a new assessment after closing an edit draft", async () => {
+    const user = userEvent.setup();
+    render(<TeacherModuleView module="exams" />);
+    await user.click(await screen.findByRole("button", { name: /First test.*Open/ }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const edit = within(screen.getByRole("dialog", { name: "Edit Exam / Test" }));
+    expect(edit.getByLabelText("Exam / Test Name")).toHaveValue("First test");
+    await user.click(edit.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "New assessment" }));
+    const create = within(screen.getByRole("dialog", { name: "Create Exam / Test" }));
+    expect(create.getByLabelText("Exam / Test Name")).toHaveValue("");
+  });
+
   it("opens the marks editor with focused context and returns focus to the exam action on close", async () => {
     const user = userEvent.setup();
     render(<TeacherModuleView module="exams" />);
@@ -219,7 +237,7 @@ describe("academic scope loading", () => {
     await user.click(exam);
     expect(exam).toHaveFocus();
 
-    const enterMarks = screen.getByRole("button", { name: "Enter Marks" });
+    const enterMarks = screen.getByRole("button", { name: "Enter marks" });
     await user.click(enterMarks);
     const editor = screen.getByRole("dialog", { name: "First test" });
     const heading = within(editor).getByRole("heading", { name: "First test" });
@@ -237,7 +255,7 @@ describe("academic scope loading", () => {
     const user = userEvent.setup();
     render(<TeacherModuleView module="exams" />);
     await user.click(await screen.findByRole("button", { name: /First test.*Open/ }));
-    await user.click(screen.getByRole("button", { name: "Enter Marks" }));
+    await user.click(screen.getByRole("button", { name: "Enter marks" }));
     const studentRow = await screen.findByRole("row", { name: /Asha Student/ });
     fireEvent.change(within(studentRow).getByRole("spinbutton"), { target: { value: "18" } });
     await user.click(screen.getByRole("button", { name: "Close marks editor" }));
@@ -247,7 +265,7 @@ describe("academic scope loading", () => {
     await screen.findByText("Assessment deleted.");
     await waitFor(() => expect(screen.queryByRole("button", { name: /Second test.*Open/ })).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: /First test.*Open/ }));
-    await user.click(screen.getByRole("button", { name: "Enter Marks" }));
+    await user.click(screen.getByRole("button", { name: "Enter marks" }));
     const retainedRow = screen.getByRole("row", { name: /Asha Student/ });
     expect(within(retainedRow).getByRole("spinbutton")).toHaveValue(18);
     expect(queries.filter((query) => query.table === "teacher_assessment_marks")).toHaveLength(1);
@@ -289,7 +307,7 @@ describe("mark-save conflict feedback", () => {
     const user = userEvent.setup();
     render(<TeacherModuleView module="exams" />);
     await user.click(await screen.findByRole("button", { name: /First test.*Open/ }));
-    await user.click(screen.getByRole("button", { name: "Enter Marks" }));
+    await user.click(screen.getByRole("button", { name: "Enter marks" }));
     await (await marksTable()).findByRole("spinbutton", { name: "Marks for Asha 1001" });
     return user;
   }
@@ -309,7 +327,7 @@ describe("mark-save conflict feedback", () => {
     fireEvent.change(phoneMarks, { target: { value: "17" } });
     expect(within(table).getByRole("spinbutton", { name: "Marks for Bina 1002" })).toHaveValue(17);
     const editor = within(screen.getByRole("dialog", { name: "First test" }));
-    expect(editor.getByText("Scheduled", { selector: ".badge" })).toHaveClass("text-warning");
+    expect(editor.getByText("Scheduled", { selector: ".badge" })).toHaveClass("badge", { exact: true });
     expect(editor.getByText("2 Nov 2026")).toHaveAttribute("datetime", "2026-11-02");
   });
 
@@ -333,7 +351,7 @@ describe("mark-save conflict feedback", () => {
     const user = await openMarks();
     fireEvent.change(within(screen.getByRole("table")).getByRole("spinbutton", { name: "Marks for Bina 1002" }), { target: { value: "16" } });
     Object.assign(server[0], { marks_obtained: 19, updated_at: "other-session" });
-    await user.click(screen.getByRole("button", { name: "Save Marks" }));
+    await user.click(screen.getByRole("button", { name: "Save marks" }));
     const editor = screen.getByRole("dialog", { name: "First test" });
     expect(await within(editor).findByRole("status")).toHaveTextContent("1 changed mark saved.");
     expect(within(editor).getByRole("link", { name: "Result publication" })).toHaveAttribute("href", "/modules/published-results");
@@ -350,11 +368,11 @@ describe("mark-save conflict feedback", () => {
     fireEvent.change(within(screen.getByRole("table")).getByRole("spinbutton", { name: "Marks for Asha 1001" }), { target: { value: "18" } });
     fireEvent.change(within(screen.getByRole("table")).getByRole("spinbutton", { name: "Marks for Bina 1002" }), { target: { value: "16" } });
     Object.assign(server[0], { marks_obtained: 19, updated_at: "other-session" });
-    await user.click(screen.getByRole("button", { name: "Save Marks" }));
+    await user.click(screen.getByRole("button", { name: "Save marks" }));
     await screen.findByText("1 changed mark saved.");
     expect(screen.getByRole("alert")).toHaveTextContent("1 mark was not confirmed");
     expect(within(screen.getByRole("table")).getByRole("spinbutton", { name: "Marks for Asha 1001" })).toHaveValue(18);
-    expect(screen.getByRole("button", { name: "Save Marks" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save marks" })).toBeDisabled();
     expect(server.map((mark) => mark.marks_obtained)).toEqual([19, 16]);
     await user.click(screen.getByRole("button", { name: "Discard changes and reload marks" }));
     expect(await (await marksTable()).findByRole("spinbutton", { name: "Marks for Asha 1001" })).toHaveValue(19);
@@ -365,7 +383,7 @@ describe("mark-save conflict feedback", () => {
     const server = editableMarks();
     const user = await openMarks();
     fireEvent.change(within(screen.getByRole("table")).getByRole("spinbutton", { name: "Marks for Asha 1001" }), { target: { value: "" } });
-    await user.click(screen.getByRole("button", { name: "Save Marks" }));
+    await user.click(screen.getByRole("button", { name: "Save marks" }));
     expect(screen.getByRole("alert")).toHaveTextContent("cannot be cleared here");
     expect(server[0].marks_obtained).toBe(12);
     expect(queries.some((query) => query.table === "teacher_assessment_marks" && query.action !== "read")).toBe(false);
@@ -376,7 +394,7 @@ describe("mark-save conflict feedback", () => {
     const user = await openMarks();
     fireEvent.change(within(screen.getByRole("table")).getByRole("spinbutton", { name: "Marks for Asha 1001" }), { target: { value: "18" } });
     assessments[0] = { ...assessments[0], maximum_marks: 25, updated_at: "parent-newer" };
-    await user.click(screen.getByRole("button", { name: "Save Marks" }));
+    await user.click(screen.getByRole("button", { name: "Save marks" }));
     await screen.findByRole("alert");
     expect(server[0].marks_obtained).toBe(12);
     expect(within(screen.getByRole("table")).getByRole("spinbutton", { name: "Marks for Asha 1001" })).toHaveValue(18);
@@ -386,7 +404,7 @@ describe("mark-save conflict feedback", () => {
     expect(refreshed).toHaveValue(12);
     expect(refreshed).toHaveAttribute("max", "25");
     fireEvent.change(refreshed, { target: { value: "19" } });
-    await user.click(screen.getByRole("button", { name: "Save Marks" }));
+    await user.click(screen.getByRole("button", { name: "Save marks" }));
     await screen.findByText("1 changed mark saved.");
     expect(server[0].marks_obtained).toBe(19);
     expect(mocks.rpc).toHaveBeenLastCalledWith("save_assessment_mark", expect.objectContaining({ p_expected_assessment_updated_at: "parent-newer" }));
@@ -419,10 +437,10 @@ describe("mark-save conflict feedback", () => {
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
     await screen.findByText("Assessment deleted.");
     await user.click(screen.getByRole("button", { name: /First test.*Open/ }));
-    await user.click(screen.getByRole("button", { name: "Enter Marks" }));
+    await user.click(screen.getByRole("button", { name: "Enter marks" }));
     expect(await (await marksTable()).findByRole("spinbutton", { name: "Marks for Asha 1001" })).toHaveValue(18);
     expect(screen.getByRole("alert")).toHaveTextContent("assessment context changed");
-    expect(screen.getByRole("button", { name: "Save Marks" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save marks" })).toBeDisabled();
     expect(queries.some((query) => query.table === "teacher_assessment_marks" && query.action !== "read")).toBe(false);
   });
 });
@@ -480,6 +498,7 @@ describe("academic authoring permissions UI", () => {
       return defaultRead(query);
     };
     render(<TeacherAcademicActivityWorkspace module="homework" />);
+    await user.click(screen.getByRole("tab", { name: "Editor" }));
     const classSelect = screen.getAllByRole("combobox", { name: "Class" })[0];
     await waitFor(() => expect(classSelect).toBeEnabled());
     expect(within(classSelect).queryByRole("option", { name: "Unassigned class" })).not.toBeInTheDocument();
@@ -505,6 +524,7 @@ describe("academic authoring permissions UI", () => {
     const user = userEvent.setup();
     mocks.logs.mockResolvedValue([authorLog()]);
     render(<AcademicWorkspace module="class-logs" />);
+    await user.click(await screen.findByRole("tab", { name: "Log editor" }));
     const topic = await screen.findByRole("textbox", { name: "Topic / Chapter *" });
     await user.type(topic, "Unsaved permitted draft");
     await act(async () => { window.dispatchEvent(new Event("focus")); });
@@ -514,6 +534,7 @@ describe("academic authoring permissions UI", () => {
     await act(async () => { window.dispatchEvent(new Event("focus")); });
     await waitFor(() => expect(topic).toHaveValue(""));
     expect(screen.getByRole("button", { name: "Save Draft" })).toBeDisabled();
+    await user.click(screen.getByRole("tab", { name: "Saved work" }));
     expect(screen.queryByText("Assigned lesson")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit source log" })).not.toBeInTheDocument();
   });
@@ -568,6 +589,7 @@ it("creates Homework and its parent log through one atomic save rather than sepa
   read = (query) => query.table === "class_logs" ? { data: null, error: null } : defaultRead(query);
   mocks.rpc.mockResolvedValue({ data: "new-log", error: null });
   render(<TeacherAcademicActivityWorkspace module="homework" />);
+  await user.click(screen.getByRole("tab", { name: "Editor" }));
   const classSelect = screen.getAllByRole("combobox", { name: "Class" })[0];
   await waitFor(() => expect(classSelect).toBeEnabled());
   await user.selectOptions(classSelect, "class-a");
@@ -576,7 +598,7 @@ it("creates Homework and its parent log through one atomic save rather than sepa
   await user.selectOptions(sectionSelect, "section-a");
   await user.selectOptions(screen.getAllByRole("combobox", { name: "Subject" })[0], "subject-a");
   await user.type(screen.getByRole("textbox", { name: "Homework Details" }), "Practice questions one to five");
-  await user.click(screen.getByRole("button", { name: "Submit Homework" }));
+  await user.click(screen.getByRole("button", { name: "Submit homework" }));
   await screen.findByText("Homework submitted successfully.");
   expect(mocks.rpc).toHaveBeenCalledWith("save_academic_log", {
     p_log: expect.objectContaining({ school_id: "school-a", academic_year_id: "year-a", class_id: "class-a", section_id: "section-a", subject_id: "subject-a", status: "published" }),
@@ -600,7 +622,7 @@ it("uses the Homework editor's original snapshot when another device changed the
   await user.click(screen.getByRole("button", { name: "Edit" }));
   const details = screen.getByRole("textbox", { name: "Homework Details" });
   await user.clear(details); await user.type(details, "My unsaved homework change");
-  const update = screen.getByRole("button", { name: "Update Homework" });
+  const update = screen.getByRole("button", { name: "Update homework" });
   await waitFor(() => expect(update).toBeEnabled());
   await user.click(update);
   await screen.findByText("This log changed in another session. Your draft is kept; refresh teaching access before editing the latest version.");

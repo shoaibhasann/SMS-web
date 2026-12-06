@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BellRing, CalendarDays, LogIn, LogOut, Megaphone, NotebookPen, Receipt, RefreshCw } from "lucide-react";
+import { CalendarDays, LogIn, LogOut, Megaphone, NotebookPen, Receipt, RefreshCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingState } from "@/components/ui/skeleton";
@@ -12,12 +12,16 @@ import {
   type FamilyNotification, type FamilyNotificationCursor, type FamilyNotificationInbox as Inbox,
   type FamilyNotificationRole,
 } from "@/lib/notifications/family";
-import { SlidingIndicator } from "@/components/ui/sliding-indicator";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type Props = { userId: string; role: FamilyNotificationRole; summary?: boolean };
 type Result = { inbox: Inbox } | { error: string };
 type MarkTarget = { kind: "all" } | { kind: "single"; notification: FamilyNotification };
-const control = "min-h-11 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-50";
+const tabs = [
+  { id: "inbox", label: "Inbox" },
+  { id: "gate", label: "Gate alerts" },
+] as const;
+const control = "btn btn-secondary";
 const format = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const gateTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
@@ -32,6 +36,7 @@ export function FamilyNotificationInbox(props: Props) {
 
 function OwnFamilyNotificationInbox({ userId, role, summary = false }: Props) {
   const [client] = useState(createClient);
+  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("inbox");
   const [filter, setFilter] = useState<"All" | "Unread">("All");
   const [cursor, setCursor] = useState<FamilyNotificationCursor | null>(null);
   const [revision, setRevision] = useState(0);
@@ -101,35 +106,31 @@ function OwnFamilyNotificationInbox({ userId, role, summary = false }: Props) {
     }
   }
 
-  return <div className="space-y-4">
-    {role === "parent" && !summary && <GateAlertPreferences userId={userId} />}
-    <section className="card overflow-hidden" aria-labelledby={headingId} aria-busy={!sessionChanged && !result}>
-    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] p-4">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--primary)_10%,var(--surface))] text-[var(--primary)]"><BellRing size={19} aria-hidden="true" /></span>
-        <div><h2 id={headingId} ref={heading} tabIndex={-1} className="font-bold">{summary ? "School updates" : "Notifications"}</h2>
-          <p className="mt-1 text-sm muted">{role === "parent" ? "School and fee updates for your linked children." : "Homework, school updates and fee activity."}</p>
-          {!sessionChanged && inbox && <p role="status" className="mt-1 text-sm font-semibold">{inbox.unread_count} unread</p>}
-        </div>
+  const description = role === "parent" ? "School and fee updates for your children." : "Homework, school updates and fee activity.";
+  const count = !sessionChanged && inbox && <p role="status" className="mt-2 text-sm font-semibold tabular-nums">{inbox.unread_count} unread</p>;
+  const refreshButton = <button type="button" className="btn btn-ghost" aria-label="Refresh notifications"
+    disabled={!result || sessionChanged || !!pendingMark} onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Refresh</button>;
+  const inboxPanel = <section className="card overflow-hidden" aria-labelledby={headingId} aria-busy={!sessionChanged && !result}>
+    {summary && <header className="panel-header border-b border-[var(--border)]">
+      <div>
+        <h2 id={headingId} ref={heading} tabIndex={-1} className="section-title">School updates</h2>
+        <p className="mt-1 text-sm muted">{description}</p>
+        {count}
       </div>
-      <button type="button" className={`inline-flex items-center gap-2 ${control}`} aria-label="Refresh notifications"
-        disabled={!result || sessionChanged || !!pendingMark} onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Refresh</button>
-    </header>
-    {!summary && !sessionChanged && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2">
-      <div role="group" aria-label="Filter notifications" className="inline-flex rounded-xl border border-[var(--border)] p-0.5"><SlidingIndicator className="rounded-[10px] bg-[color-mix(in_srgb,var(--primary)_12%,var(--surface))] [--slider-disabled-opacity:.5]" />
-        {(["All", "Unread"] as const).map((option) => <button key={option} type="button" aria-pressed={filter === option} disabled={!!pendingMark}
-          onClick={() => { setFilter(option); setCursor(null); setMarkError(undefined); }}
-          className="min-h-11 rounded-[10px] px-3 text-sm font-semibold aria-pressed:bg-[color-mix(in_srgb,var(--primary)_12%,var(--surface))] aria-pressed:text-[color-mix(in_srgb,var(--primary)_80%,var(--text))] disabled:opacity-50">{option}</button>)}
-      </div>
-      <button type="button" className={control} disabled={!inbox?.unread_count || !!pendingMark}
-        onClick={(event) => void markRead({ kind: "all" }, event.currentTarget)}>{pendingMark?.kind === "all" ? "Marking all as read…" : "Mark all as read"}</button>
+      {refreshButton}
+    </header>}
+    {!summary && !sessionChanged && <div role="group" aria-label="Filter notifications"
+      className="flex gap-5 overflow-x-auto border-b border-[var(--border)] px-4">
+      {(["All", "Unread"] as const).map((option) => <button key={option} type="button" aria-pressed={filter === option} disabled={!!pendingMark}
+        onClick={() => { setFilter(option); setCursor(null); setMarkError(undefined); }}
+        className="min-h-11 shrink-0 border-b-2 border-transparent px-1.5 py-2 text-sm font-semibold text-[var(--muted)] hover:text-[var(--text)] focus-visible:-outline-offset-2 aria-pressed:border-[var(--primary)] aria-pressed:text-[var(--primary)] disabled:opacity-60">{option}</button>)}
     </div>}
-    {!sessionChanged && markError && <p role="alert" className="px-4 pt-3 text-sm text-red-700 dark:text-red-300">{markError}</p>}
-    {sessionChanged ? <p role="alert" className="p-4 text-sm muted">Your sign-in changed. Reopen this page to check notifications.</p>
+    {!sessionChanged && markError && <p role="alert" className="notice notice-error m-4 text-danger">{markError}</p>}
+    {sessionChanged ? <p role="alert" className="notice notice-error m-4">Your sign-in changed. Reopen this page to check notifications.</p>
       : !result ? <LoadingState variant="list" className="p-4 text-sm muted">Loading notifications…</LoadingState>
         : "error" in result ? <div className="space-y-3 p-4"><p role="alert" className="text-sm text-danger">{result.error}</p>
           <button type="button" className="btn btn-secondary" onClick={refresh}>Try again</button></div>
-          : notifications.length === 0 ? <p className="p-4 text-sm muted">{filter === "Unread" ? "No unread notifications." : "No notifications available."}</p>
+          : notifications.length === 0 ? <p className="empty-state m-4">{filter === "Unread" ? "No unread notifications." : "No notifications available."}</p>
             : <ul className="divide-y divide-[var(--border)]">{notifications.map((notification) => {
               const gate = notification.kind === "gate_arrival" || notification.kind === "gate_exit";
               const due = notification.kind === "fee_due";
@@ -143,7 +144,7 @@ function OwnFamilyNotificationInbox({ userId, role, summary = false }: Props) {
                       : due ? notification.status === "overdue" ? "Fee overdue" : "Fee due"
                         : payment ? "Fee payment"
                           : exam ? notification.status === "rescheduled" ? "Exam schedule updated" : "Exam scheduled" : "Leave";
-              return <li key={`${notification.kind}:${notification.id}`} className="flex flex-wrap items-start justify-between gap-3 p-4">
+              return <li key={`${notification.kind}:${notification.id}`} className="min-w-0 space-y-2 p-4 sm:flex sm:items-start sm:justify-between sm:gap-4 sm:space-y-0">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs"><span className="inline-flex items-center gap-1 font-semibold muted">
                     {gate && (notification.kind === "gate_arrival" ? <LogIn size={13} aria-hidden="true" /> : <LogOut size={13} aria-hidden="true" />)}
@@ -151,16 +152,16 @@ function OwnFamilyNotificationInbox({ userId, role, summary = false }: Props) {
                     {notification.kind === "homework_assigned" && <NotebookPen size={13} aria-hidden="true" />}
                     {exam && <CalendarDays size={13} aria-hidden="true" />}
                     {(due || payment) && <Receipt size={13} aria-hidden="true" />}{type}</span>
-                    {notification.delayed && <span className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 muted">Delayed update</span>}
-                    {!notification.read_at && <span className="rounded-full bg-[color-mix(in_srgb,var(--primary)_12%,var(--surface))] px-2 py-0.5 font-semibold text-[color-mix(in_srgb,var(--primary)_80%,var(--text))]">Unread</span>}
+                    {notification.delayed && <span className="badge text-warning">Delayed update</span>}
+                    {!notification.read_at && <span className="badge bg-[var(--primary-soft)] text-[var(--primary)]">Unread</span>}
                     {notification.read_at && !summary && <span className="muted">Read</span>}
                   </div>
-                  <Link href={notificationHref(notification, role)} className="block min-h-11 rounded-md py-1 text-sm leading-6 hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]">
+                  <Link href={notificationHref(notification, role)} className="block min-h-11 rounded-[var(--radius-sm)] py-1 text-[15px] leading-6 hover:text-[var(--primary)]">
                     <strong className="block break-words">{notification.title}</strong>{notification.student_name && <>{" "}<span className="break-words muted">{notification.student_name}</span></>}
                   </Link>
                   <time className="block text-xs muted" dateTime={notification.occurred_at ?? notification.event_date}>{due ? `Due ${date}` : exam ? `Exam date · ${date}` : date}</time>
                 </div>
-                {!summary && notification.read_at === null && <button type="button" className={control} disabled={!!pendingMark}
+                {!summary && notification.read_at === null && <button type="button" className="btn btn-ghost btn-sm" disabled={!!pendingMark}
                   aria-label={`Mark as read: ${[notification.student_name, notification.title, date].filter(Boolean).join(", ")}`}
                   onClick={(event) => void markRead({ kind: "single", notification }, event.currentTarget)}>
                   {pendingMark?.kind === "single" && pendingMark.notification.kind === notification.kind && pendingMark.notification.id === notification.id ? "Saving…" : "Mark as read"}
@@ -172,6 +173,28 @@ function OwnFamilyNotificationInbox({ userId, role, summary = false }: Props) {
       {inbox.next_cursor && <button type="button" className={control} disabled={!!pendingMark} onClick={() => { setCursor(inbox.next_cursor); heading.current?.focus(); }}>Older notifications</button>}
     </footer>}
     {summary && !sessionChanged && <footer className="border-t border-[var(--border)] px-4 py-2"><Link href={familyNotificationsHref(role)}
-      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline">View all notifications</Link></footer>}
-  </section></div>;
+      className="btn btn-ghost">View all notifications</Link></footer>}
+  </section>;
+
+  const activeTab = sessionChanged ? "inbox" : tab;
+  const showGateTabs = role === "parent" && !summary;
+  return <div className="space-y-5">
+    {!summary && <header className="page-header">
+      <div>
+        <h1 id={headingId} ref={heading} tabIndex={-1} className="page-title">Notifications</h1>
+        <p className="page-description">{description}</p>
+        {activeTab === "inbox" && count}
+      </div>
+      {activeTab === "inbox" && <div className="flex flex-wrap gap-2">
+        {refreshButton}
+        {!sessionChanged && <button type="button" className="btn btn-primary" disabled={!inbox?.unread_count || !!pendingMark}
+          onClick={(event) => void markRead({ kind: "all" }, event.currentTarget)}>{pendingMark?.kind === "all" ? "Marking all as read…" : "Mark all as read"}</button>}
+      </div>}
+    </header>}
+    {showGateTabs ? <>
+      <WorkspaceTabs id={headingId} label="Notification sections" tabs={tabs} value={activeTab} onChange={setTab} disabled={sessionChanged || !!pendingMark} />
+      <WorkspaceTabPanel group={headingId} tab="inbox" activeTab={activeTab}>{inboxPanel}</WorkspaceTabPanel>
+      <WorkspaceTabPanel group={headingId} tab="gate" activeTab={activeTab}><GateAlertPreferences userId={userId} /></WorkspaceTabPanel>
+    </> : inboxPanel}
+  </div>;
 }

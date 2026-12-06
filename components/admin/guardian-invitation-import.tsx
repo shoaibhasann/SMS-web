@@ -19,7 +19,7 @@ type Preview = {
 
 type Notice = { message: string; error?: boolean };
 
-const button = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-60";
+const button = "btn btn-secondary";
 const expiryFormat = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
 });
@@ -140,12 +140,12 @@ export function GuardianInvitationImport({ client, schoolId, busy, onBusyChange,
             <p>Upload up to {maxGuardianImportRows} invitations for the selected school. Check the admission number and guardian email against the school’s records before confirming.</p>
             <p>Each guardian must sign in with the verified email on their invitation to link the student.</p>
           </div>
-          <a className="text-sm font-semibold text-blue-600 underline-offset-4 hover:underline dark:text-blue-400"
+          <a className="btn btn-ghost btn-sm"
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(guardianCsvTemplate)}`}
             download="guardian-invitations-template.csv">Download guardian CSV template</a>
         </div>
 
-        {!links && <label className={`inline-flex items-center ${button} focus-within:ring-2 focus-within:ring-blue-500 ${busy || reading ? "opacity-60" : "cursor-pointer"}`}>
+        {!links && <label className={`inline-flex items-center ${button} focus-within:ring-2 focus-within:ring-[var(--primary)] ${busy || reading ? "opacity-60" : "cursor-pointer"}`}>
           <span>Choose guardian CSV file</span>
           <input type="file" accept=".csv,text/csv" disabled={busy || reading} aria-label="Guardian CSV file"
             className="sr-only" onChange={(event) => void selectFile(event)} />
@@ -154,13 +154,13 @@ export function GuardianInvitationImport({ client, schoolId, busy, onBusyChange,
         {preview && !links && (
           <div className="space-y-3">
             <p className="break-words text-sm font-semibold">{preview.fileName} · {matched.length} of {preview.rows.length} ready</p>
-            {!ready && <p role="alert" className="text-sm text-red-700 dark:text-red-400">Correct the rows below and upload the file again. The entire batch must be ready before invitations can be created.</p>}
-            <div className="max-h-72 overflow-auto rounded-xl border border-[var(--border)]"
+            {!ready && <p role="alert" className="text-sm text-danger">Correct the rows below and upload the file again. The entire batch must be ready before invitations can be created.</p>}
+            <div className="table-scroll rounded-[var(--radius-sm)] border border-[var(--border)]"
               tabIndex={0} role="region" aria-label="Guardian CSV preview">
               <table className="w-full min-w-[32rem] text-left text-sm">
-                <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-2)]">
+                <thead className="border-b border-[var(--border)]">
                   <tr>
-                    <th scope="col" className="px-3 py-2">Data row</th>
+                    <th scope="col" className="numeric px-3 py-2">Data row</th>
                     <th scope="col" className="px-3 py-2">Admission number</th>
                     <th scope="col" className="px-3 py-2">Matched student</th>
                     <th scope="col" className="px-3 py-2">Guardian email</th>
@@ -170,11 +170,11 @@ export function GuardianInvitationImport({ client, schoolId, busy, onBusyChange,
                 <tbody className="divide-y divide-[var(--border)]">
                   {preview.rows.map((row) => (
                     <tr key={row.rowNumber}>
-                      <th scope="row" className="px-3 py-2 font-medium">{row.rowNumber}</th>
-                      <td className="break-all px-3 py-2">{row.admissionNumber || "—"}</td>
-                      <td className="break-words px-3 py-2">{row.studentName || "—"}</td>
-                      <td className="break-all px-3 py-2">{row.email || "—"}</td>
-                      <td className={`px-3 py-2 ${row.error ? "text-red-700 dark:text-red-400" : "muted"}`}>
+                      <th scope="row" className="numeric px-3 py-2 font-medium">{row.rowNumber}</th>
+                      <td className="break-all px-3 py-2">{row.admissionNumber || "Not recorded"}</td>
+                      <td className="break-words px-3 py-2">{row.studentName || "Not recorded"}</td>
+                      <td className="break-all px-3 py-2">{row.email || "Not recorded"}</td>
+                      <td className={`px-3 py-2 ${row.error ? "text-danger" : "muted"}`}>
                         {row.error || (row.studentId ? "Ready" : "Match pending corrections to the CSV")}
                       </td>
                     </tr>
@@ -183,7 +183,7 @@ export function GuardianInvitationImport({ client, schoolId, busy, onBusyChange,
               </table>
             </div>
             <button type="button" disabled={busy || reading || importing || !ready} onClick={() => void submit()}
-              className={`${button} bg-blue-700 text-white`}>
+              className="btn btn-primary">
               {importing ? "Creating invitations…" : `Create ${preview.rows.length} guardian invitation${preview.rows.length === 1 ? "" : "s"}`}
             </button>
           </div>
@@ -216,7 +216,7 @@ export function GuardianInvitationImport({ client, schoolId, busy, onBusyChange,
           </div>
         )}
         {notice && <p role={notice.error ? "alert" : "status"}
-          className={notice.error ? "text-sm text-red-700 dark:text-red-400" : "text-sm"}>{notice.message}</p>}
+          className={notice.error ? "text-sm text-danger" : "text-sm"}>{notice.message}</p>}
       </div>
     </details>
   );

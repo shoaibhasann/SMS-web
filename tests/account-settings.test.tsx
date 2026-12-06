@@ -124,7 +124,9 @@ describe("own account settings", () => {
   it("keeps wrong-current-password feedback actionable without calling primary signout", async () => {
     change.mockRejectedValueOnce(new PasswordChangeError("Current password could not be verified. Check it and try again.", "verification_failed"));
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
-    await screen.findByText(owner.email); fill();
+    await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    fill();
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Current password could not be verified");
     expect(screen.getByLabelText("Current password")).toHaveValue("");
@@ -135,6 +137,7 @@ describe("own account settings", () => {
   it("says 8 characters, refuses 7 before Auth and accepts 8", async () => {
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
     await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
     const form = within(screen.getByRole("form", { name: "Change your password" }));
     expect(form.getByText(/Use at least 8 characters\./)).toBeVisible();
     expect(form.queryByText(/12 characters/)).not.toBeInTheDocument();
@@ -154,7 +157,9 @@ describe("own account settings", () => {
   it("validates mismatch before Auth and prevents parallel submit clicks", async () => {
     const pending = deferred<{ changed: true; temporarySessionClosed: boolean }>(); change.mockReturnValueOnce(pending.promise);
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
-    await screen.findByText(owner.email); fill();
+    await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    fill();
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "Mismatch password12" } });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("do not match"); expect(change).not.toHaveBeenCalled();
@@ -169,6 +174,7 @@ describe("own account settings", () => {
   it("confirms the change inline, clears the fields and keeps the settings mounted", async () => {
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
     await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
     const form = screen.getByRole("form", { name: "Change your password" });
     const authenticator = screen.getByRole("region", { name: "Own authenticator settings" });
     fill(); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
@@ -189,7 +195,9 @@ describe("own account settings", () => {
   it("does not report a confirmed password change as failed when temporary cleanup fails", async () => {
     change.mockResolvedValueOnce({ changed: true, temporarySessionClosed: false });
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
-    await screen.findByText(owner.email); fill(); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    fill(); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await screen.findByRole("heading", { name: "Password changed" });
     expect(await screen.findByText(/temporary session cleanup could not be confirmed/)).toBeInTheDocument();
     expect(screen.getByLabelText("Current password")).toBeDisabled();
@@ -202,7 +210,9 @@ describe("own account settings", () => {
     const cleanup = deferred<{ changed: true; temporarySessionClosed: boolean }>();
     change.mockReturnValueOnce(cleanup.promise);
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
-    await screen.findByText(owner.email); fill();
+    await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    fill();
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(screen.getByRole("button", { name: "Changing password…" })).toBeDisabled();
     expect(screen.queryByText(/temporary session cleanup could not be confirmed/)).not.toBeInTheDocument();
@@ -211,6 +221,7 @@ describe("own account settings", () => {
     await act(async () => { cleanup.resolve({ changed: true, temporarySessionClosed: false }); });
     expect(screen.getByRole("heading", { name: "Password changed" })).toBeInTheDocument();
     expect(screen.getByText(/temporary session cleanup could not be confirmed/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Account" }));
     expect(screen.getByRole("heading", { name: "Account details" })).toBeInTheDocument();
     expect(signOut).not.toHaveBeenCalled();
   });
@@ -218,7 +229,9 @@ describe("own account settings", () => {
   it("aborts a pending password request on account change, clears inputs and ignores its completion", async () => {
     const pending = deferred<{ changed: true; temporarySessionClosed: boolean }>(); change.mockReturnValueOnce(pending.promise);
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
-    await screen.findByText(owner.email); fill(); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    fill(); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     const signal = change.mock.calls[0][3] as AbortSignal;
     act(() => subscribe.mock.calls[0][0]("SIGNED_IN", { user: { id: "new-owner" } }));
     expect(signal.aborted).toBe(true);
@@ -234,7 +247,9 @@ describe("own account settings", () => {
     signOut.mockImplementation(async () => { activeUser = null; return { error: null }; });
     change.mockImplementationOnce(async () => { await updated.promise; return cleanup.promise; });
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
-    await screen.findByText(owner.email); fill();
+    await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    fill();
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await act(async () => { updated.resolve(); });
     act(() => { activeUser = "new-owner"; subscribe.mock.calls[0][0]("SIGNED_IN", { user: { id: "new-owner" } }); });
@@ -249,7 +264,9 @@ describe("own account settings", () => {
 
   it("hides account A's completed password confirmation when account B becomes active", async () => {
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
-    await screen.findByText(owner.email); fill(); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    fill(); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await screen.findByRole("heading", { name: "Password changed" });
     act(() => subscribe.mock.calls[0][0]("SIGNED_IN", { user: { id: "account-b" } }));
     expect(screen.getByRole("alert")).toHaveTextContent("account changed or signed out");
@@ -261,7 +278,8 @@ describe("own account settings", () => {
   it("gives Google-only accounts a recovery path without pretending a local password exists", async () => {
     authUser.mockResolvedValue({ data: { user: { ...owner, identities: [{ provider: "google" }] } }, error: null });
     render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
-    expect(await screen.findByText(/If you have not set a school password/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("tab", { name: "Security" }));
+    expect(await screen.findByText(/If you have not set a school password/)).toBeVisible();
     expect(screen.getByText(/The SMS Android app signs in with this email and a password/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveAttribute("href", "/forgot-password");
@@ -278,7 +296,9 @@ describe("own account settings", () => {
   it("aborts a pending change when unmounted", async () => {
     const pending = deferred<{ changed: true; temporarySessionClosed: boolean }>(); change.mockReturnValueOnce(pending.promise);
     const view = render(<AccountSettings userId="owner" role="student" hasGuardianRole={false} />);
-    await screen.findByText(owner.email); fill(); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByText(owner.email);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    fill(); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     const signal = change.mock.calls[0][3] as AbortSignal; view.unmount();
     expect(signal.aborted).toBe(true);
     await act(async () => { pending.resolve({ changed: true, temporarySessionClosed: true }); });

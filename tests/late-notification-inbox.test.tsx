@@ -23,7 +23,9 @@ describe("Guardian Late attendance inbox", () => {
     render(<FamilyNotificationInbox userId={userId} role="parent" />); const link = await screen.findByRole("link", { name: "Marked Late Late QA pupil" }); const row = within(link.closest("li")!);
     expect(row.getByText("Late attendance")).toBeInTheDocument(); expect(row.queryByText("Leave")).not.toBeInTheDocument(); expect(link).toHaveAttribute("href", `/modules/attendance?child=${id(3)}&view=guardian`);
     expect(row.getByText("8 Nov 2026")).toHaveAttribute("datetime", "2026-11-08"); expect(row.queryByText("Delayed update")).not.toBeInTheDocument(); expect(screen.getByText("37 unread")).toBeInTheDocument();
-    expect(load).toHaveBeenCalledWith(client, { userId, role: "parent", unreadOnly: false, cursor: null, limit: 30 }, expect.any(AbortSignal)); expect(screen.getByRole("complementary", { name: "Existing gate preferences" })).toBeInTheDocument();
+    expect(load).toHaveBeenCalledWith(client, { userId, role: "parent", unreadOnly: false, cursor: null, limit: 30 }, expect.any(AbortSignal));
+    fireEvent.click(screen.getByRole("tab", { name: "Gate alerts" }));
+    expect(screen.getByRole("complementary", { name: "Existing gate preferences" })).toBeInTheDocument();
   });
   it("uses the Late kind for a guarded read write and waits for authoritative unread/read state", async () => {
     const response = pending<string | null>(); mark.mockReturnValue(response.promise); load.mockResolvedValueOnce(inbox([late()], 37)).mockResolvedValueOnce(inbox([late()], 37)).mockResolvedValueOnce(inbox([late({ read_at: readAt })], 34));

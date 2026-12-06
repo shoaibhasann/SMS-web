@@ -41,7 +41,7 @@ export function PhoneSecurityCheck({ siteKey, onToken }: { siteKey: string; onTo
   return <div className="min-w-0 space-y-2">
     <Script id="guardian-phone-security" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
       onReady={() => setReady(true)} onError={() => { onTokenRef.current(""); setFailed(true); }} />
-    <div ref={container} aria-label="Mobile sign-in security check" />
+    <div ref={container} role="group" aria-label="Mobile sign-in security check" className="min-w-0 max-w-full" />
     {failed && <p role="alert" className="login-error">The security check could not load. Refresh and try again.</p>}
   </div>;
 }

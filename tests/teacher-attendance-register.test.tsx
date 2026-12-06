@@ -113,7 +113,7 @@ async function openRegistration(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole("region", { name: "Attendance editor boundary" });
   await user.click(screen.getByRole("button", { name: "Load saved register" }));
   await user.click(screen.getByRole("button", { name: "Register Student" }));
-  return screen.getByRole("textbox", { name: "Student name" });
+  return within(screen.getByRole("tabpanel", { name: "Student registration" })).getByRole("textbox", { name: "Student name" });
 }
 
 describe("TeacherAttendanceRegister wiring", () => {
@@ -296,14 +296,18 @@ describe("TeacherAttendanceRegister wiring", () => {
     render(<TeacherAttendanceRegister />);
     const name = await openRegistration(user);
     await user.type(name, "Reyansh Verma");
+    await user.click(screen.getByRole("tab", { name: "Register" }));
     await user.click(screen.getByRole("button", { name: "Edit attendance" }));
+    await user.click(screen.getByRole("tab", { name: "Student registration" }));
     expect(name).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel registration" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Register Student" })).toBeDisabled();
     fireEvent.submit(name.closest("form")!);
     expect(rpc).not.toHaveBeenCalled();
 
+    await user.click(screen.getByRole("tab", { name: "Register" }));
     await user.click(screen.getByRole("button", { name: "Discard attendance edits" }));
+    await user.click(screen.getByRole("tab", { name: "Student registration" }));
     expect(name).toBeEnabled();
     expect(name).toHaveValue("Reyansh Verma");
     expect(screen.getByRole("button", { name: "Register Student" })).toBeEnabled();
@@ -315,7 +319,9 @@ describe("TeacherAttendanceRegister wiring", () => {
     rpc.mockReturnValueOnce(pending.promise);
     render(<TeacherAttendanceRegister />);
     const name = await openRegistration(user);
+    await user.click(screen.getByRole("tab", { name: "Register" }));
     fireEvent.change(screen.getByLabelText("Selected register date"), { target: { value: "2026-10-01" } });
+    await user.click(screen.getByRole("tab", { name: "Student registration" }));
     await user.type(name, "  Reyansh Verma  ");
     const form = name.closest("form")!;
     act(() => {
@@ -341,7 +347,9 @@ describe("TeacherAttendanceRegister wiring", () => {
     rpc.mockResolvedValueOnce({ error: new Error("Registration rejected. Check admission details.") });
     render(<TeacherAttendanceRegister />);
     const name = await openRegistration(user);
+    await user.click(screen.getByRole("tab", { name: "Register" }));
     fireEvent.change(screen.getByLabelText("Selected register date"), { target: { value: "2026-10-01" } });
+    await user.click(screen.getByRole("tab", { name: "Student registration" }));
     await user.type(name, "Reyansh Verma");
     await user.click(screen.getByRole("button", { name: "Register Student" }));
     await screen.findByText("Registration rejected. Check admission details.");

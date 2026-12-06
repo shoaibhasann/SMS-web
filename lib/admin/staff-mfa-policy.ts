@@ -25,7 +25,7 @@ function failure(error: { code?: string } | null) {
   if (!error) return;
   if (["42501", "PGRST301", "PGRST302"].includes(error.code ?? "")) throw new StaffMfaPolicyError("Current authenticator verification and School Admin access are required. Reopen account security before trying again.", "access");
   if (["PT409", "40001"].includes(error.code ?? "")) throw new StaffMfaPolicyError("This policy changed elsewhere. Reload its saved status before starting a new change.", "conflict");
-  if (error.code === "22023") throw new StaffMfaPolicyError("This change was rejected. Check staff enrollment and use a 5–300 character reason.", "validation");
+  if (error.code === "22023") throw new StaffMfaPolicyError("This change was rejected. Check staff enrollment and use a 5 to 300 character reason.", "validation");
   throw new StaffMfaPolicyError("The policy change could not be confirmed. Retry the same request to check its outcome.");
 }
 export function parseStaffMfaPolicy(value: unknown, schoolId: string): StaffMfaPolicy {
@@ -63,7 +63,7 @@ export async function loadStaffMfaPolicy(client: SupabaseClient, userId: string,
 export async function saveStaffMfaPolicy(client: SupabaseClient, userId: string, intent: StaffMfaPolicyIntent, signal?: AbortSignal) {
   if (!uuid.test(intent.schoolId) || !uuid.test(intent.requestId) || !count(intent.revision) || typeof intent.required !== "boolean"
     || intent.reason.trim().length < 5 || intent.reason.trim().length > 300 || /[\u0000-\u001f\u007f]/.test(intent.reason)) {
-    throw new StaffMfaPolicyError("Use a 5–300 character reason and a valid saved revision.", "validation");
+    throw new StaffMfaPolicyError("Use a 5 to 300 character reason and a valid saved revision.", "validation");
   }
   const status = await readStaffMfaStatus(client, userId, signal);
   if (!status?.allowed || status.current_aal !== "aal2" || status.verified_totp_count < 1) throw new StaffMfaPolicyError("Verify your authenticator before changing this policy.", "access");

@@ -50,14 +50,14 @@ export function schoolDetails(record: SchoolDetails): SchoolDetails {
 }
 
 export function validateSchoolDetails(input: SchoolDetails): string | null {
-  if (!text(input.name, 160) || input.name.trim().length < 2) return "Use 2–160 characters for the school name.";
+  if (!text(input.name, 160) || input.name.trim().length < 2) return "Use 2 to 160 characters for the school name.";
   if (input.board !== null && !schoolBoards.includes(input.board)) return "Choose a supported board or leave it unconfigured.";
   if (input.address !== null && (typeof input.address !== "string" || input.address.length > 1000 || addressControls.test(input.address))) return "Use up to 1,000 characters for the school address.";
   for (const [key, maximum] of [["affiliation_no", 100], ["city", 100], ["state", 100], ["phone", 24], ["email", 254], ["website", 300]] as const) {
     if (!optional(input[key], maximum)) return `Check the ${key.replaceAll("_", " ")} field and its length.`;
   }
   if (input.pincode !== null && !/^\d{6}$/.test(input.pincode)) return "Use a six-digit PIN code or leave it empty.";
-  if (input.phone !== null && (!/^(\+[0-9]|[0-9(])[0-9 ()-]*$/.test(input.phone) || input.phone.replace(/\D/g, "").length < 7 || input.phone.replace(/\D/g, "").length > 15)) return "Use a phone number with 7–15 digits, with optional spaces, parentheses or hyphens.";
+  if (input.phone !== null && (!/^(\+[0-9]|[0-9(])[0-9 ()-]*$/.test(input.phone) || input.phone.replace(/\D/g, "").length < 7 || input.phone.replace(/\D/g, "").length > 15)) return "Use a phone number with 7 to 15 digits, with optional spaces, parentheses or hyphens.";
   if (input.email !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) return "Enter a valid school email or leave it empty.";
   if (input.website !== null) {
     try {
@@ -127,7 +127,7 @@ export async function saveSchoolSettings(client: SupabaseClient, userId: string,
   const invalid = validateSchoolDetails(intent.details);
   if (invalid || !uuid.test(intent.schoolId) || !uuid.test(intent.requestId) || !revision(intent.expectedRevision)
     || intent.reason.trim().length < 5 || intent.reason.trim().length > 300 || controls.test(intent.reason)) {
-    throw new SchoolSettingsError(invalid ?? "Use a 5–300 character change reason and a valid saved revision.", "validation");
+    throw new SchoolSettingsError(invalid ?? "Use a 5 to 300 character change reason and a valid saved revision.", "validation");
   }
   const token = await boundToken(client, userId, signal);
   // Pin this request to its verified token; shared browser Auth may change while fetch prepares the request.

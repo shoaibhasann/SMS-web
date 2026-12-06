@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FileDown, FileUp } from "lucide-react";
+import { FileDown, FileUp } from "lucide-react";
 import { academicCsvTemplates } from "@/lib/admin/academic-setup-csv";
 import { assignmentCsvTemplate } from "@/lib/assignments/csv";
 import { historicalCalendarCsvHeader } from "@/lib/attendance/historical-calendar-csv";
@@ -25,14 +25,14 @@ export function SchoolDataImport({ school }: { school: { id: string; name: strin
     { name: "Guardian invitations", href: "/modules/guardian-invitations",
       detail: "Match each guardian email to a saved admission number. Guardian access begins after the invitation is accepted.",
       templates: [{ name: "Guardian invitations", filename: "guardian-invitations-template.csv", csv: guardianCsvTemplate }] },
-    { name: "Historical calendar", href: "#attendance-calendar",
+    { name: "Historical calendar", href: "#historical-calendar-import",
       detail: "Open the historical calendar import to fill missing past working days and holidays for a saved academic year.",
       templates: [{ name: "Historical calendar", filename: "historical-school-calendar-template.csv", csv: `${historicalCalendarCsvHeader}\n` }] },
-    { name: "Opening fee balances", href: `/modules/fees?school=${encodeURIComponent(school.id)}`,
+    { name: "Opening fee balances", href: `/modules/fees?school=${encodeURIComponent(school.id)}&tab=issue-demands`,
       detail: "Choose Opening balances under bulk demands. Reconcile outstanding debt against the school ledger before posting. Payment and receipt history needs a separate migration.",
       templates: [{ name: "Opening balances", filename: "opening-balances-template.csv", csv: openingBalanceCsvTemplate }] },
   ];
-  const action = "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--surface-2)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
+  const action = "btn btn-ghost btn-sm";
   return (
     <details className="card min-w-0" aria-labelledby="school-data-import-heading">
       <summary className="cursor-pointer px-5 py-4 focus-visible:outline-2 focus-visible:outline-offset-2">
@@ -42,15 +42,16 @@ export function SchoolDataImport({ school }: { school: { id: string; name: strin
         <p className="break-words px-5 py-4 text-sm leading-6 muted">
           Prepare UTF-8 CSV files for <strong>{school.name}</strong> using the templates below. Keep admission numbers, employee IDs and calendar dates as text in your spreadsheet. Check the school and preview in each import before confirming.
         </p>
-        <ol className="divide-y divide-[var(--border)] px-5">
-          {steps.map((step, index) => (
-            <li key={step.name} className="flex items-start gap-3 py-3">
-              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--surface-2)] text-xs font-semibold" aria-hidden="true">{index + 1}</span>
+        <ol className="list-decimal divide-y divide-[var(--border)] pl-10 pr-5 marker:text-[var(--muted)]">
+          {steps.map((step) => (
+            <li key={step.name} className="py-3 pl-1">
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-semibold">{step.name}</h3>
                 <p className="mt-1 text-sm leading-5 muted">{step.detail}</p>
                 <div className="mt-1 flex flex-wrap gap-x-1">
-                  <Link href={step.href} prefetch={false} className={action}>Open {step.name.toLowerCase()}<ArrowUpRight size={14} aria-hidden="true" /></Link>
+                  {step.href.startsWith("#")
+                    ? <a href={step.href} className={action}>Open {step.name.toLowerCase()}</a>
+                    : <Link href={step.href} prefetch={false} className={action}>Open {step.name.toLowerCase()}</Link>}
                   {step.templates.map(({ name, filename, csv }) => (
                     <a className={action} key={filename} download={filename} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>
                       <FileDown size={14} aria-hidden="true" />{name} CSV template

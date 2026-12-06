@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AdminAssessmentWorkspace } from "../components/admin/admin-assessment-workspace";
 
@@ -29,6 +29,9 @@ afterEach(() => vi.useRealTimers());
 
 it("defaults a new admin assessment to the IST school date, not the UTC date", async () => {
   render(<AdminAssessmentWorkspace mode="exams" />);
-  await screen.findByRole("heading", { name: "Create assessment" });
+  const openEditor = screen.getByRole("button", { name: "New assessment" });
+  await waitFor(() => expect(openEditor).toBeEnabled());
+  fireEvent.click(openEditor);
+  expect(screen.getByRole("dialog", { name: "Create assessment" })).toBeVisible();
   expect(screen.getByLabelText("Date")).toHaveValue("2026-11-12");
 });

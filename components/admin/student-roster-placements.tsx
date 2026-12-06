@@ -7,13 +7,14 @@ import {
   changeRosterPlacement, listRosterPlacementChanges, type PlacementYear, type RosterPlacementChange,
 } from "@/lib/students/placements";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 
 type NamedOption = { id: string; name: string };
 type SectionOption = NamedOption & { class_id: string };
 type PlacementKind = RosterPlacementChange["change_kind"];
 
 const label = "block space-y-2 text-sm font-semibold";
-const button = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-60";
+const button = "btn btn-secondary";
 const historyDate = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
 });
@@ -32,7 +33,7 @@ export function StudentPlacementDialog({
   onBusyChange: (busy: boolean) => void;
   onPlaced: (kind: PlacementKind) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(true);
   const pending = useRef(false);
   const request = useRef<{ draft: string; id: string } | null>(null);
   const today = schoolDate();
@@ -44,10 +45,6 @@ export function StudentPlacementDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-  }, []);
   const promotionYears = years.filter((year) => !year.is_current && year.start_date > currentYear.end_date);
   const isPromotion = Boolean(academicYearId && academicYearId !== currentYear.id);
   const kind = isPromotion ? "promotion" : "move";
@@ -58,6 +55,11 @@ export function StudentPlacementDialog({
   const destinationClass = classes.find((entry) => entry.id === classId);
   const destinationSection = availableSections.find((entry) => entry.id === sectionId);
   const canSave = Boolean(destinationYear && destinationClass && destinationSection && reason.trim().length >= 5);
+
+  function close() {
+    setOpen(false);
+    onClose();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,7 +73,7 @@ export function StudentPlacementDialog({
       if (request.current?.draft !== draft) request.current = { draft, id: crypto.randomUUID() };
       await changeRosterPlacement(client, source, student.enrollment_id, { academicYearId, classId, sectionId }, reason, request.current.id);
       onPlaced(kind);
-      dialog.current?.close();
+      close();
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : "The placement could not be confirmed.");
     } finally {
@@ -82,14 +84,9 @@ export function StudentPlacementDialog({
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="placement-title" aria-describedby="placement-description" onClose={onClose}
-      onCancel={(event) => { if (pending.current) event.preventDefault(); }}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--text)] shadow-xl backdrop:bg-slate-950/60 sm:p-6">
+    <WorkspaceDialog open={open} titleId="placement-title" title={`Change placement for ${studentName(student)}`}
+      descriptionId="placement-description" description="Transfer the student to another class or section, or prepare a promotion to a later academic year." wide locked={saving} onClose={() => { if (!pending.current) close(); }}>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-        <div className="space-y-1">
-          <h2 id="placement-title" className="text-lg font-bold">Change placement for {studentName(student)}</h2>
-          <p id="placement-description" className="text-sm muted">Transfer the student to another class or section, or prepare a promotion to a later academic year.</p>
-        </div>
         <div className="rounded-xl border border-[var(--border)] p-3 text-sm">
           <p className="font-semibold">Current placement</p>
           <p className="mt-1 break-words">{currentYear.name} · {classes.find((entry) => entry.id === source.classId)?.name} · {sections.find((entry) => entry.id === source.sectionId)?.name}</p>
@@ -152,15 +149,15 @@ export function StudentPlacementDialog({
           <textarea className="field min-h-20" value={reason} onChange={(event) => setReason(event.target.value)}
             minLength={5} maxLength={300} required disabled={saving} />
         </label>
-        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={button} onClick={() => dialog.current?.close()} disabled={saving}>Cancel</button>
+          <button type="button" className={button} onClick={() => close()} disabled={saving}>Cancel</button>
           <button type="submit" disabled={saving || !canSave} className="btn btn-primary">
             {saving ? "Saving placement…" : isPromotion ? "Confirm staged promotion" : "Confirm move"}
           </button>
         </div>
       </form>
-    </dialog>
+    </WorkspaceDialog>
   );
 }
 
@@ -201,10 +198,10 @@ export function StudentPlacementHistory({ client, context, years, revision }: {
         </label>
         {!history ? <LoadingState variant="table" className="text-sm muted">Loading placement history…</LoadingState>
           : history.error ? <>
-              <p role="alert" className="text-sm text-red-700 dark:text-red-400">{history.error}</p>
+              <p role="alert" className="text-sm text-danger">{history.error}</p>
               <button type="button" className={button} onClick={() => setAttempt((value) => value + 1)}>Retry placement history</button>
             </>
-          : !history.changes?.length ? <p className="text-sm muted">No moves or promotions recorded from this section.</p>
+          : !history.changes?.length ? <p className="empty-state">No moves or promotions recorded from this section.</p>
           : <ul className="divide-y divide-[var(--border)]">
               {history.changes.map((record) => (
                 <li key={record.request_id} className="space-y-1 break-words py-3 text-sm">

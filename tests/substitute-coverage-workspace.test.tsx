@@ -25,7 +25,10 @@ const setup = {
   coverages: [coverage],
 };
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { promise, resolve }; }
+const openAssignmentForm = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(await screen.findByRole("tab", { name: "Assign coverage" }));
 async function fill(user: ReturnType<typeof userEvent.setup>) {
+  await openAssignmentForm(user);
   await user.selectOptions(await screen.findByRole("combobox", { name: "Class-teacher assignment" }), "source");
   await user.selectOptions(screen.getByRole("combobox", { name: "Substitute teacher" }), "substitute");
   fireEvent.change(screen.getByLabelText("Coverage start date"), { target: { value: "2026-11-05" } });
@@ -49,6 +52,7 @@ beforeEach(() => {
 describe("substitute attendance management", () => {
   it("uses manager-authorized school setup and excludes covering one's own assignment", async () => {
     const user = userEvent.setup(); render(<SubstituteCoverageWorkspace userId="admin" />);
+    await openAssignmentForm(user);
     await user.selectOptions(await screen.findByLabelText("Class-teacher assignment"), "source");
     expect(loadAccess).toHaveBeenCalledWith(expect.anything(), "substitute attendance coverage", ["school_admin", "principal"]);
     expect(rpc).toHaveBeenCalledWith("get_substitute_attendance_setup", { p_school_id: "school" });
@@ -143,6 +147,7 @@ describe("substitute attendance management", () => {
     view.rerender(<SubstituteCoverageWorkspace userId="admin" assignmentRevision={1} />);
     expect(await screen.findByText("Invalid")).not.toHaveClass("text-success");
     expect(setupReply).toHaveBeenCalledTimes(2);
+    await openAssignmentForm(userEvent.setup());
     expect(screen.getByRole("option", { name: "Class 6 / A · New Class Teacher" })).toBeInTheDocument();
   });
   it.each([
@@ -161,6 +166,10 @@ describe("substitute attendance management", () => {
     const refresh = screen.getByRole("button", { name: "Refresh coverage" });
     expect(refresh).toBeEnabled();
     await user.click(refresh);
+    await screen.findByRole("tab", { name: "Coverage history" });
+    await user.click(screen.getByRole("tab", { name: "Coverage history" }));
+    expect(screen.queryByRole("form", { name: "Revoke substitute coverage" })).not.toBeInTheDocument();
+    await openAssignmentForm(user);
     expect(await screen.findByRole("form", { name: "Assign substitute attendance coverage" })).toBeInTheDocument();
     expect(setupReply).toHaveBeenCalledTimes(3);
     expect(screen.getByRole("combobox", { name: "Class-teacher assignment" })).toHaveValue("");
@@ -176,6 +185,7 @@ describe("substitute attendance management", () => {
     view.rerender(<SubstituteCoverageWorkspace userId="admin" assignmentRevision={1} />);
     expect(await screen.findByText("The coverage you were revoking changed or is no longer listed. Review the current coverage history.")).toBeInTheDocument();
     expect(screen.queryByRole("form", { name: "Revoke substitute coverage" })).not.toBeInTheDocument();
+    await openAssignmentForm(user);
     expect(screen.getByRole("combobox", { name: "Class-teacher assignment" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Cancel coverage draft" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Refresh coverage" })).toBeEnabled();

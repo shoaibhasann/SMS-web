@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Boxes } from "lucide-react";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { loadSchoolManagementAccess } from "@/lib/attendance/repository";
 import { createClient } from "@/lib/supabase/client";
 
@@ -33,20 +33,19 @@ export function InventoryWorkspace({ userId }: { userId: string }) {
 
   const schoolId = schools?.find(({ id }) => id === selected)?.id ?? (schools?.length === 1 ? schools[0].id : "");
   return <div className="space-y-5">
-    <header className="flex items-start gap-3">
-      <Boxes className="mt-1 shrink-0 text-[var(--primary)]" aria-hidden="true" />
-      <div><h1 className="text-2xl font-bold sm:text-3xl">Inventory</h1>
-        <p className="mt-2 text-sm muted">Track supplies, stock levels and movement history.</p></div>
+    <header className="page-header">
+      <div><h1 className="page-title">Inventory</h1>
+        <p className="page-description">Track supplies, stock levels and movement history.</p></div>
     </header>
     {problem ? <div className="card space-y-3 p-5"><p role="alert">{problem}</p>
       <button type="button" className="btn btn-secondary" onClick={() => { setProblem(""); setRetry((n) => n + 1); }}>Retry</button></div>
       : !schools ? <LoadingState variant="form">Checking school access…</LoadingState> : <>
-        <label className="card block p-4 text-sm font-semibold">School
-          <select className="field" disabled={locked || schools.length === 1} value={schoolId} onChange={(event) => setSelected(event.target.value)}>
+        {schools.length !== 1 && <label className="block max-w-sm text-sm font-semibold">School
+          <select className="field" disabled={locked} value={schoolId} onChange={(event) => setSelected(event.target.value)}>
             <option value="">Choose a school</option>
             {schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
           </select>
-        </label>
+        </label>}
         {schoolId && <Stock key={schoolId} client={client} schoolId={schoolId} setLocked={setLocked} />}
       </>}
   </div>;
@@ -121,24 +120,24 @@ function Stock({ client, schoolId, setLocked }: { client: Client; schoolId: stri
     }
   }
 
-  return <section className="card space-y-4 p-5" aria-label="Inventory">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-lg font-semibold">{history ? history.name + " · movement history" : "Stock items"}</h2>
+  const dismiss = () => { if (!busy) { setEditor(undefined); setIntent(undefined); setError(""); } };
+  return <section className="card min-w-0 overflow-hidden" aria-label="Inventory">
+    <header className="panel-header">
+      <div><h2 className="section-title">{history ? history.name + " · movement history" : "Stock items"}</h2>
         {history && <p className="text-sm muted">{(page?.stock ?? history).quantity} {history.unit ?? ""} on hand</p>}</div>
       <div className="flex flex-wrap gap-2">
         {history && <button type="button" className="btn btn-secondary" disabled={Boolean(editor)} onClick={() => {
           setHistory(undefined); load(0);
         }}>Back to stock items</button>}
-        <button type="button" className="btn btn-secondary" disabled={Boolean(editor)} onClick={() => load()}>Refresh</button>
-        <button type="button" className="btn btn-primary" disabled={Boolean(editor) || !page} onClick={() => {
+        <button type="button" className="btn btn-ghost" disabled={Boolean(editor)} onClick={() => load()}>Refresh</button>
+        <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={Boolean(editor) || !page} onClick={() => {
           setError(""); setEditor(history ? { kind: "movement", itemId: history.id } : { kind: "item" });
         }}>{history ? "Record movement" : "Add stock item"}</button>
       </div>
-    </div>
-    {notice && <p role="status" className="text-sm">{notice}</p>}
-    {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
-    {editor && <form className="space-y-4 rounded-xl border border-[var(--border)] p-4" onSubmit={(event) => void save(event)}>
-      <h3 className="font-semibold">{editor.kind === "item" ? "New stock item" : "Stock movement"}</h3>
+    </header>
+    {notice && <p role="status" className="notice notice-success mx-4 mb-4">{notice}</p>}
+    {editor && <WorkspaceDialog open locked={busy} title={editor.kind === "item" ? "New stock item" : "Stock movement"} onClose={dismiss}>
+    <form className="space-y-4" onSubmit={(event) => void save(event)}>
       <fieldset className="grid gap-3 sm:grid-cols-2" disabled={busy || Boolean(intent)}>
         {editor.kind === "item" ? <>
           <label>Name<input className="field" name="name" maxLength={120} required /></label>
@@ -150,27 +149,30 @@ function Stock({ client, schoolId, setLocked }: { client: Client; schoolId: stri
           <label className="sm:col-span-2">Reference or note<input className="field" name="reference" maxLength={200} /></label>
         </>}
       </fieldset>
+      {error && <p role="alert" className="notice notice-error">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : intent ? "Retry same save" : "Save"}</button>
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setEditor(undefined); setIntent(undefined); setError(""); }}>Close</button>
       </div>
-    </form>}
-    {loadError ? <p role="alert" className="text-sm">Inventory could not be loaded. Refresh or reopen the item.</p>
-      : !page ? <LoadingState variant="list">Loading {history ? "history" : "stock"}…</LoadingState>
-        : page.rows.length === 0 ? <p className="muted">{history ? "No movements recorded yet." : "No stock items yet."}</p>
-          : <ul className="divide-y divide-[var(--border)]">
-            {page.rows.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div>{"item_id" in row ? <>
-                <p className="font-medium">{row.transaction_type === "in" ? "Stock in" : row.transaction_type === "out" ? "Stock out" : row.transaction_type} · {row.quantity} {history?.unit}</p>
-                <p className="text-sm muted">{date.format(new Date(row.created_at))}{row.reference ? " · " + row.reference : ""}</p>
+    </form></WorkspaceDialog>}
+    {loadError ? <p role="alert" className="notice notice-error mx-4 mb-4">Inventory could not be loaded. Refresh or reopen the item.</p>
+      : !page ? <LoadingState variant="list" className="p-4">Loading {history ? "history" : "stock"}…</LoadingState>
+        : page.rows.length === 0 ? <p className="empty-state mx-4 mb-4">{history ? "No movements recorded yet." : "No stock items yet."}</p>
+          : <div className="table-scroll" tabIndex={0}><table className="w-full min-w-[26rem] text-left text-sm [&_td]:px-4 [&_th]:px-4">
+            <thead><tr><th scope="col">{history ? "Movement" : "Item"}</th><th scope="col" className="numeric">{history ? "Quantity" : "On hand"}</th><th scope="col">{history ? "Reference or note" : "Actions"}</th></tr></thead>
+            <tbody className="divide-y divide-[var(--border)]">{page.rows.map((row) => <tr key={row.id}>
+              {"item_id" in row ? <>
+                <td><p className="font-semibold">{row.transaction_type === "in" ? "Stock in" : row.transaction_type === "out" ? "Stock out" : row.transaction_type}</p>
+                  <p className="text-xs muted">{date.format(new Date(row.created_at))}</p></td>
+                <td className="numeric">{row.quantity} {history?.unit}</td>
+                <td className="max-w-xs break-words">{row.reference ?? "None"}</td>
               </> : <>
-                <p className="font-medium">{row.name}</p><p className="text-sm muted">{row.quantity} {row.unit ?? ""} on hand
-                  {row.quantity <= row.reorder_level ? " · At or below reorder level" : ""}</p>
-              </>}</div>
-              {"school_id" in row && <button type="button" className="btn btn-secondary" disabled={Boolean(editor)} onClick={() => { setHistory(row); load(0); }}>Open stock item<span className="sr-only"> {row.name}</span></button>}
-            </li>)}
-          </ul>}
-    {(offset > 0 || page?.has_more) && <div className="flex gap-2">
+                <td><p className="font-semibold">{row.name}</p>{row.quantity <= row.reorder_level && <span className="badge text-warning">At or below reorder level</span>}</td>
+                <td className="numeric">{row.quantity} {row.unit ?? ""}</td>
+                <td><button type="button" className="btn btn-ghost btn-sm" disabled={Boolean(editor)} onClick={() => { setHistory(row); load(0); }}>Open stock item<span className="sr-only"> {row.name}</span></button></td>
+              </>}
+            </tr>)}</tbody>
+          </table></div>}
+    {(offset > 0 || page?.has_more) && <div className="flex gap-2 border-t border-[var(--border)] p-4">
       <button type="button" className="btn btn-secondary" disabled={offset === 0 || Boolean(editor) || !page} onClick={() => load(offset - 25)}>Previous</button>
       <button type="button" className="btn btn-secondary" disabled={!page?.has_more || Boolean(editor)} onClick={() => load(offset + 25)}>Next</button>
     </div>}

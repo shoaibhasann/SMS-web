@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Loader2, Mail, Send } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 export function RequestPasswordResetForm() {
   const [email, setEmail] = useState("");
@@ -33,25 +33,22 @@ export function RequestPasswordResetForm() {
 
   if (sent) {
     return (
-      <div role="status" className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+      <div role="status" className="notice notice-success mt-6">
         If an account exists for that email, look for a password reset link. Open the latest link in this browser.
       </div>
     );
   }
   return (
-    <form onSubmit={(event) => void submit(event)} className="mt-7 space-y-4">
-      <label className="block">
-        <span className="mb-2 block text-xs font-semibold">Email</span>
-        <span className="relative block">
-          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 muted" size={18} aria-hidden="true" />
-          <input required type="email" autoComplete="email" maxLength={254} value={email}
-            onChange={(event) => setEmail(event.target.value)} className="field w-full pl-11" placeholder="name@school.com" />
-        </span>
+    <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-4">
+      <label className="block text-sm font-semibold">
+        <span>Email</span>
+        <input required type="email" autoComplete="email" maxLength={254} value={email}
+          onChange={(event) => setEmail(event.target.value)} className="field" placeholder="name@school.com" />
       </label>
-      {error && <p role="alert" className="login-error">{error}</p>}
+      {error && <p role="alert" className="notice notice-error">{error}</p>}
       <button type="submit" disabled={loading}
-        className="login-submit">
-        {loading ? <Loader2 className="animate-spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
+        className="btn btn-primary min-h-11 w-full">
+        {loading && <Loader2 className="motion-safe:animate-spin" size={17} aria-hidden="true" />}
         {loading ? "Sending…" : "Send reset link"}
       </button>
     </form>

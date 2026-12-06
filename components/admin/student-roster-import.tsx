@@ -129,19 +129,18 @@ function RosterImport({ client, ownerUserId, context, disabled, onBusyChange, on
 
   return (
     <div className="space-y-4">
-      {sessionChanged && <p role="alert" className="text-sm">Your account changed. Reopen this page before importing students.</p>}
+      {sessionChanged && <p role="alert" className="notice notice-error">Your account changed. Reopen this page before importing students.</p>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-xl text-sm muted">
           Upload up to {maxRosterImportStudents} students for the selected class and section.
-          Review the names and admission numbers before importing. Last name, date of birth (YYYY-MM-DD or DD-MM-YYYY, shown as YYYY-MM-DD) and registered mobile can be blank,
-          but a pupil needs both to activate a Student account.
+          Review the names and admission numbers before importing. Last name, date of birth and registered mobile are optional. Enter dates as YYYY-MM-DD or DD-MM-YYYY. Students need a date of birth and registered mobile to activate an account.
         </p>
-        <a className="text-sm font-semibold text-blue-600 underline-offset-4 hover:underline dark:text-blue-400"
+        <a className="btn btn-ghost btn-sm"
           href={`data:text/csv;charset=utf-8,${encodeURIComponent(rosterCsvTemplate)}`}
           download="students-template.csv">Download CSV template</a>
       </div>
 
-      <label className={`inline-flex min-h-11 items-center rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-within:ring-2 focus-within:ring-blue-500 ${disabled || importing ? "opacity-60" : "cursor-pointer"}`}>
+      <label className={`inline-flex min-h-11 items-center rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-within:ring-2 focus-within:ring-[var(--primary)] ${disabled || importing ? "opacity-60" : "cursor-pointer"}`}>
         <span>Choose student CSV file</span>
         <input type="file" accept=".csv,text/csv" disabled={disabled || importing || uncertain || sessionChanged}
           aria-label="Student CSV file" className="sr-only" onChange={(event) => void selectFile(event)} />
@@ -151,10 +150,10 @@ function RosterImport({ client, ownerUserId, context, disabled, onBusyChange, on
       {preview && (
         <div className="space-y-3">
           <p className="break-words text-sm font-semibold">{preview.fileName} · {preview.students.length} student{preview.students.length === 1 ? "" : "s"}</p>
-          <div className="max-h-72 overflow-auto rounded-xl border border-[var(--border)]"
+          <div className="table-scroll rounded-[var(--radius-sm)] border border-[var(--border)]"
             tabIndex={0} role="region" aria-label="Student CSV preview">
             <table className="w-full min-w-80 text-left text-sm">
-              <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-2)]">
+              <thead className="border-b border-[var(--border)]">
                 <tr>
                   <th scope="col" className="px-3 py-2">Admission number</th>
                   <th scope="col" className="px-3 py-2">First name</th>
@@ -168,9 +167,9 @@ function RosterImport({ client, ownerUserId, context, disabled, onBusyChange, on
                   <tr key={student.admissionNumber}>
                     <td className="break-all px-3 py-2 font-medium">{student.admissionNumber}</td>
                     <td className="break-words px-3 py-2">{student.firstName}</td>
-                    <td className="break-words px-3 py-2">{student.lastName || "—"}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{student.dateOfBirth || "—"}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{student.registeredMobile || "—"}</td>
+                    <td className="break-words px-3 py-2">{student.lastName || "Not recorded"}</td>
+                    <td className="whitespace-nowrap px-3 py-2">{student.dateOfBirth || "Not recorded"}</td>
+                    <td className="whitespace-nowrap px-3 py-2">{student.registeredMobile || "Not recorded"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -184,13 +183,13 @@ function RosterImport({ client, ownerUserId, context, disabled, onBusyChange, on
         </div>
       )}
       {notice && <p role={notice.error ? "alert" : "status"}
-        className={notice.error ? "text-sm text-red-700 dark:text-red-400" : "text-sm"}>{notice.message}</p>}
+        className={notice.error ? "text-sm text-danger" : "text-sm"}>{notice.message}</p>}
 
       <section aria-labelledby="student-csv-history" className="space-y-2 border-t border-[var(--border)] pt-4">
         <h3 id="student-csv-history" className="text-sm font-bold">Recent CSV imports</h3>
         {currentHistory?.error ? <p className="text-sm muted">Import history could not be loaded. Reopen this page to retry.</p>
           : !currentHistory?.items ? <p className="text-sm muted">Loading import history…</p>
-          : currentHistory.items.length === 0 ? <p className="text-sm muted">No student CSV imports for this school.</p>
+          : currentHistory.items.length === 0 ? <p className="empty-state">No student CSV imports for this school.</p>
           : <ul className="divide-y divide-[var(--border)]">
             {currentHistory.items.map((item) => (
               <li key={item.request_id} className="flex flex-wrap justify-between gap-1 py-2 text-sm">

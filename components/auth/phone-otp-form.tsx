@@ -87,7 +87,7 @@ export function GuardianPhoneOtpForm({ purpose, onVerified, disabled = false, on
   if (!status) return <div className="mt-5 space-y-3">{error ? <><p role="alert" className="login-error">{error}</p>
     <button type="button" className="login-google" onClick={() => { setError(""); setVersion((value) => value + 1); }}>Retry mobile availability</button></>
     : <LoadingState variant="form">Checking mobile sign-in…</LoadingState>}</div>;
-  if (!status.enabled) return <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4 text-sm leading-6 muted">
+  if (!status.enabled) return <div className="notice notice-warning mt-5">
     Mobile sign-in is not available yet. Existing guardians can use email sign-in. Ask your school office about activating mobile access.
   </div>;
 
@@ -104,12 +104,12 @@ export function GuardianPhoneOtpForm({ purpose, onVerified, disabled = false, on
       </div>
       <PhoneSecurityCheck key={challengeVersion} siteKey={status.captchaSiteKey!} onToken={setCaptcha} />
       <button type="submit" className="login-submit" disabled={busy || disabled || !captcha || remaining > 0}>
-        {busy ? <><Loader2 className="animate-spin" size={18} aria-hidden="true" /> Requesting code…</>
+        {busy ? <><Loader2 className="motion-safe:animate-spin" size={18} aria-hidden="true" /> Requesting code…</>
           : remaining > 0 ? `Try again in ${remaining}s` : <>Send code <ArrowRight size={18} aria-hidden="true" /></>}
       </button>
     </form> : <>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>Code for <strong>{target}</strong></span>
-        <button type="button" className="min-h-11 font-semibold text-[var(--primary)]" disabled={busy || disabled} onClick={() => {
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-3 text-sm"><span>Code for <strong>{target}</strong></span>
+        <button type="button" className="btn btn-ghost" disabled={busy || disabled} onClick={() => {
           setTarget(""); setCode(""); setError(""); setNotice(""); setCaptcha(""); setChallengeVersion((value) => value + 1);
         }}>Change number</button></div>
       <form onSubmit={verify} className="space-y-4" aria-label="Verify guardian SMS code">
@@ -121,14 +121,14 @@ export function GuardianPhoneOtpForm({ purpose, onVerified, disabled = false, on
               onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></div>
         </div>
         <button type="submit" className="login-submit" disabled={busy || disabled || !/^\d{6}$/.test(code)}>
-          {busy ? <><Loader2 className="animate-spin" size={18} aria-hidden="true" /> Verifying code…</> : "Verify and continue"}
+          {busy ? <><Loader2 className="motion-safe:animate-spin" size={18} aria-hidden="true" /> Verifying code…</> : "Verify and continue"}
         </button>
       </form>
       <PhoneSecurityCheck key={challengeVersion} siteKey={status.captchaSiteKey!} onToken={setCaptcha} />
-      <button type="button" className="min-h-11 text-sm font-semibold text-[var(--primary)]" disabled={busy || disabled || remaining > 0 || !captcha}
+      <button type="button" className="btn btn-ghost" disabled={busy || disabled || remaining > 0 || !captcha}
         onClick={() => void send()}>{remaining > 0 ? `Resend available in ${remaining}s` : "Resend code"}</button>
     </>}
-    {notice && <p role="status" className="text-sm leading-6 muted">{notice}</p>}
+    {notice && <p role="status" className="notice notice-success">{notice}</p>}
     {error && <p role="alert" className="login-error">{error}</p>}
   </div>;
 }

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { GateAlertPreferencesError, loadGateAlertPreferences, saveGateAlertPreferences, type GateAlertPreference } from "@/lib/notifications/gate-preferences";
 import { notifyFamilyNotificationsChanged } from "@/lib/notifications/family";
 
-const control = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-50";
+const control = "btn btn-secondary";
 type Result = { children: GateAlertPreference[] } | { error: string };
 const same = (a: GateAlertPreference, b: GateAlertPreference) => a.arrival === b.arrival && a.exit === b.exit;
 
@@ -85,9 +85,9 @@ function OwnGateAlertPreferences({ userId }: { userId: string }) {
   }
 
   return <section className="card overflow-hidden" aria-labelledby={`${id}-title`} aria-busy={!result && !sessionChanged}>
-    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] p-4 sm:p-5">
-      <div className="min-w-0 flex-1"><h2 id={`${id}-title`} className="flex items-center gap-2 font-bold"><LogIn size={18} aria-hidden="true" />Gate alerts</h2>
-        <p className="mt-1 text-sm leading-6 muted">Get an alert when your child enters or leaves the school gate. Both are off until you turn them on, and only affect your account. Turning one off also hides its past gate alerts.</p></div>
+    <header className="panel-header border-b border-[var(--border)]">
+      <div className="min-w-0 flex-1"><h2 id={`${id}-title`} className="section-title flex items-center gap-2"><LogIn size={18} aria-hidden="true" />Gate alerts</h2>
+        <p className="page-description">Get an alert when your child enters or leaves the school gate. Both are off until you turn them on, and only affect your account. Turning one off also hides its past gate alerts.</p></div>
       <button type="button" className={control} aria-label="Refresh gate preferences" disabled={!!saving || sessionChanged}
         onClick={() => {
           if (dirty && !window.confirm("Reload saved gate preferences? Your unsaved selections will be replaced.")) return;
@@ -98,11 +98,11 @@ function OwnGateAlertPreferences({ userId }: { userId: string }) {
       <p className="flex items-start gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-2.5 text-xs leading-5 muted"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" />Absence alerts always stay on. Gate alerts show here in Notifications only (not SMS or phone push) and start once the school sets up gate scanning.</p>
       {sessionChanged ? <p role="alert" className="text-sm muted">Your sign-in changed. Reopen Notifications to manage gate alerts.</p>
         : !result ? <LoadingState variant="list">Loading gate preferences…</LoadingState>
-          : "error" in result ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">{result.error}</p>
-            : children?.length === 0 ? <p className="text-sm muted">No linked children are available for gate preferences.</p>
+          : "error" in result ? <p role="alert" className="notice notice-error">{result.error}</p>
+            : children?.length === 0 ? <p className="empty-state">No linked children are available for gate preferences.</p>
               : <div className="grid gap-3 lg:grid-cols-2">{draft.map(child => {
                 const saved = savedById.get(child.student_id), dirty = !!saved && !same(saved, child);
-                return <form key={child.student_id} aria-label={`Gate alerts for ${child.student_name}`} onSubmit={event => void save(event, child)} className="min-w-0 rounded-xl border border-[var(--border)] p-3.5">
+                return <form key={child.student_id} aria-label={`Gate alerts for ${child.student_name}`} onSubmit={event => void save(event, child)} className="min-w-0 rounded-[var(--radius)] border border-[var(--border)] p-4">
                   <h3 className="break-words text-sm font-semibold">{child.student_name}</h3>
                   <fieldset disabled={!!saving || needsRefresh} className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1"><legend className="sr-only">{child.student_name} gate alerts</legend>
                     {(["arrival", "exit"] as const).map(kind => <label key={kind} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
@@ -110,11 +110,11 @@ function OwnGateAlertPreferences({ userId }: { userId: string }) {
                         onChange={event => setDraft(rows => rows.map(row => row.student_id === child.student_id ? { ...row, [kind]: event.target.checked } : row))} />
                       {kind === "arrival" ? <LogIn size={15} aria-hidden="true" /> : <LogOut size={15} aria-hidden="true" />}{kind === "arrival" ? "Arrival" : "Exit"}
                     </label>)}
-                    <button type="submit" className={`${control} ml-auto`} disabled={!dirty}>{saving === child.student_id ? "Saving…" : "Save"}</button>
+                    <button type="submit" className="btn btn-primary ml-auto" disabled={!dirty}>{saving === child.student_id ? "Saving…" : "Save"}</button>
                   </fieldset>
                 </form>;
               })}</div>}
-      {!sessionChanged && notice && !(result && "error" in result) && <p role={notice.error ? "alert" : "status"} className={`text-sm ${notice.error ? "text-red-700 dark:text-red-300" : "text-emerald-800 dark:text-emerald-300"}`}>{notice.text}</p>}
+      {!sessionChanged && notice && !(result && "error" in result) && <p role={notice.error ? "alert" : "status"} className={`notice ${notice.error ? "notice-error" : "notice-success"}`}>{notice.text}</p>}
       {!sessionChanged && needsRefresh && children && <p className="text-xs leading-5 muted">Refresh gate preferences to confirm current child access and saved choices before another change.</p>}
     </div>
   </section>;

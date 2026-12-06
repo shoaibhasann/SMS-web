@@ -77,7 +77,7 @@ describe("admin assessment load scope", () => {
     expect(loadAssessments).toHaveBeenCalledWith(expect.anything(), "school", { academicYear: "current-year" });
     expect(loadAssessmentMarks).toHaveBeenCalledExactlyOnceWith(expect.anything(), ["exam-0"]);
     expect(within(table).getAllByRole("row")).toHaveLength(101);
-    expect(screen.getByText("Marks Recorded").nextSibling).toHaveTextContent("150");
+    expect(screen.getByText("Marks recorded").nextSibling).toHaveTextContent("150");
     await user.click(screen.getByRole("button", { name: "Next results page" }));
     expect(within(table).getAllByRole("row")).toHaveLength(51);
     expect(within(table).getByText("Pupil149")).toBeInTheDocument();

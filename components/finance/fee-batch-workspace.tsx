@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CheckCircle2, FileSpreadsheet, Layers3, RefreshCw, ShieldCheck } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, Plus, RefreshCw } from "lucide-react";
 import { readPages } from "@/lib/attendance/repository";
 import { schoolDate } from "@/lib/attendance/types";
 import {
   feeMoney, formatFeeMoney, listFeeBatches, maxOpeningBalanceCsvBytes, openingBalanceCsvTemplate, parseOpeningBalanceCsv, postFeeBatch, previewFeeBatch,
   type FeeBatchKind, type FeeBatchPayload, type FeeBatchPreview, type FeeBatchReceipt,
 } from "@/lib/finance/fee-batches";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { LoadingState } from "@/components/ui/skeleton";
 import { SlidingIndicator } from "@/components/ui/sliding-indicator";
 
@@ -38,11 +39,12 @@ type Props = {
 };
 
 const pageSize = 40;
-const buttonClass = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50";
-const primaryClass = "min-h-11 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50";
+const buttonClass = "btn btn-secondary";
+const primaryClass = "btn btn-primary";
+const tabs = [{ id: "history", label: "Posted batches" }, { id: "prepare", label: "Prepare batch" }] as const;
 const postedDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const openingBalanceGuidance = "Import only outstanding debt not already recorded in this ERP. Reconcile this file against the existing ledger before posting.";
+const openingBalanceGuidance = "Import only unpaid balances that are missing from the fee ledger. Check the file against the ledger before posting.";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -99,6 +101,7 @@ export function FeeBatchWorkspace(props: Props) {
 function ScopedFeeBatchWorkspace({ client, schoolId, academicYearId, userId, structures, disabled = false, onPosted }: Props) {
   const id = useId();
   const storageKey = `kids-corner-fee-batch:v1:${userId}:${schoolId}:${academicYearId}`;
+  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("history");
   const [kind, setKind] = useState<FeeBatchKind>("monthly");
   const [classId, setClassId] = useState("");
   const [sectionId, setSectionId] = useState("");
@@ -295,7 +298,7 @@ function ScopedFeeBatchWorkspace({ client, schoolId, academicYearId, userId, str
           : error instanceof Error ? error.message : "This batch was rejected. Check the inputs and load a fresh preview." });
       } else {
         if (frozen) setAttempt(frozen);
-        setFeedback({ kind: "retry", text: "The posting result could not be confirmed. Retry the same frozen batch to recover its result. Do not create another batch." });
+        setFeedback({ kind: "retry", text: "The posting result could not be confirmed. Retry the same batch to check its result before creating another batch." });
       }
     } finally {
       inFlight.current = false;
@@ -311,92 +314,103 @@ function ScopedFeeBatchWorkspace({ client, schoolId, academicYearId, userId, str
   const summary = reviewed?.result.summary;
 
   return (
-    <section aria-label="Bulk fee posting" className="card overflow-hidden">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] p-5 sm:p-6">
+    <section aria-label="Bulk fee posting" className="card min-w-0 overflow-hidden">
+      <header className="panel-header border-b border-[var(--border)]">
         <div className="max-w-2xl">
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300"><Layers3 size={15} aria-hidden="true" /> Fee preparation</div>
-          <h2 className="text-xl font-bold">Bulk demands &amp; opening balances</h2>
-          <p className="mt-2 text-sm muted">Preview the complete batch, check existing records, then confirm the new debt to post.</p>
+          <h2 className="section-title">Bulk demands &amp; opening balances</h2>
+          <p className="page-description">Review posted batches and prepare new fee charges.</p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-800 dark:text-blue-200"><ShieldCheck size={14} aria-hidden="true" /> Review before posting</span>
+        {tab === "history" && !sessionChanged && (
+          <button type="button" disabled={locked || !academicYearId} onClick={(event) => {
+            setTab("prepare");
+            event.currentTarget.ownerDocument.getElementById(`${id}-tab-prepare`)?.focus();
+          }} className={primaryClass}>
+            <Plus size={16} aria-hidden="true" /> New batch
+          </button>
+        )}
       </header>
-      <div className="space-y-5 p-5 sm:p-6">
-        {sessionChanged ? <p role="alert" className="rounded-xl border border-red-500/30 p-4 text-sm text-red-700 dark:text-red-300">Your sign-in changed. Reload Fees to verify your school access before continuing.</p> : <>
-        {!academicYearId && <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">A current academic year is required before preparing fee batches.</p>}
+      <div className="space-y-4 p-4 sm:p-5">
+        {sessionChanged ? <p role="alert" className="notice notice-error">Your sign-in changed. Reload Fees to verify your school access before continuing.</p> : <>
+        {!academicYearId && <p role="alert" className="notice notice-warning">A current academic year is required before preparing fee batches.</p>}
         {!storageReady && <LoadingState variant="list" className="text-sm muted">Checking unfinished fee posting…</LoadingState>}
-        {damagedRecovery && <div role="alert" className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+        {damagedRecovery && <div role="alert" className="notice notice-warning space-y-3">
           <p>Saved recovery details could not be read. Review recent batches and the ledger before preparing another batch.</p>
           <button type="button" className={buttonClass} onClick={() => { writePending(storageKey); setDamagedRecovery(false); }}>I checked the history; clear unreadable recovery details</button>
         </div>}
-        {attempt && <div className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
+        {attempt && <div className="notice notice-warning space-y-3">
           <h3 className="font-bold">Unconfirmed {attempt.kind === "monthly" ? "monthly demand" : "opening balance"} batch</h3>
           <p className="text-sm">{attempt.readyCount} new records · {formatFeeMoney(attempt.amount)}. The original request and reviewed values are kept for a safe retry.</p>
-          <p className="text-xs muted">{attempt.existingCount} existing records were excluded. New batch controls stay locked until this result is resolved.</p>
+          <p className="text-[13px] muted">{attempt.existingCount} existing records were excluded. New batch controls stay locked until this result is resolved.</p>
           <button ref={retryButton} type="button" className={primaryClass} disabled={posting || disabled} onClick={() => void post()}>{posting ? "Recovering batch…" : "Retry same batch"}</button>
         </div>}
-        {!attempt && <>
-        <div role="group" aria-label="Fee batch type" className="flex flex-wrap gap-2"><SlidingIndicator className="rounded-xl border border-blue-600 bg-blue-500/10 [--slider-disabled-opacity:.5]" />
-          {([["monthly", "Monthly demands"], ["opening", "Opening balances"]] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={kind === value} disabled={locked}
-            onClick={() => { setKind(value); clearPreview(); }} className={`${buttonClass} ${kind === value ? "border-blue-600 bg-blue-500/10 text-blue-800 dark:text-blue-200" : ""}`}>{label}</button>)}
-        </div>
-        <form onSubmit={(event) => void preview(event)} className="space-y-4">
-          <fieldset disabled={locked || !academicYearId} className="space-y-4">
-            {kind === "monthly" ? <>
-              <div><h3 className="font-bold">Prepare monthly demands</h3><p className="mt-1 text-sm muted">Use a monthly structure for {yearNames[academicYearId] || "the current academic year"}. Class-specific structures include only their assigned class. An existing pupil/structure/month charge is kept unchanged.</p></div>
-              {setupError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">Class and section options could not be loaded. Reload Fees to try again.</p>}
-              {!setupLoaded && !setupError && <LoadingState variant="form" className="text-sm muted">Loading class and section options…</LoadingState>}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <label htmlFor={`${id}-class`} className="space-y-1.5 text-sm font-semibold"><span>Batch class</span><select id={`${id}-class`} className="field" disabled={!setupLoaded} value={classId} onChange={(event) => { setClassId(event.target.value); setSectionId(""); setStructureId(""); clearPreview(); }}><option value="">All eligible classes</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-                <label htmlFor={`${id}-section`} className="space-y-1.5 text-sm font-semibold"><span>Batch section</span><select id={`${id}-section`} className="field" disabled={!classId || !setupLoaded} value={sectionId} onChange={(event) => { setSectionId(event.target.value); clearPreview(); }}><option value="">All eligible sections</option>{sections.filter((item) => item.class_id === classId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-                <label htmlFor={`${id}-structure`} className="space-y-1.5 text-sm font-semibold"><span>Monthly fee structure</span><select id={`${id}-structure`} required className="field" value={structureId} onChange={(event) => { setStructureId(event.target.value); clearPreview(); }}><option value="">Choose monthly structure</option>{monthlyStructures.map((item) => <option key={item.id} value={item.id}>{item.name} · {formatFeeMoney(item.amount)} · {item.class_id ? classes.find((option) => option.id === item.class_id)?.name || "Assigned class" : "All classes"}</option>)}</select></label>
-                <label htmlFor={`${id}-month`} className="space-y-1.5 text-sm font-semibold"><span>Batch billing month</span><input id={`${id}-month`} required type="month" className="field" value={month} onChange={(event) => { setMonth(event.target.value); clearPreview(); }} /></label>
-                <label htmlFor={`${id}-due`} className="space-y-1.5 text-sm font-semibold"><span>Batch due date</span><input id={`${id}-due`} required type="date" className="field" value={dueDate} onChange={(event) => { setDueDate(event.target.value); clearPreview(); }} /></label>
-              </div>
-              {!monthlyStructures.length && setupLoaded && <p className="text-sm muted">Add a positive monthly fee structure above, or choose a matching class.</p>}
-            </> : <>
-              <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4"><h3 className="font-bold">Bring forward outstanding debt</h3><p className="mt-1 text-sm muted">Enter only the unpaid balance from the school’s approved source. Posting creates a fee demand; it does not record cash or create a payment receipt. One opening balance is allowed per pupil and academic year. Opening amounts are entered per pupil and appear in fee demands and the ledger.</p><p className="mt-3 text-sm font-semibold text-amber-900 dark:text-amber-200">{openingBalanceGuidance}</p></div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label htmlFor={`${id}-asof`} className="space-y-1.5 text-sm font-semibold"><span>Balance as of (IST)</span><input id={`${id}-asof`} required type="date" max={schoolDate()} value={asOfDate} onChange={(event) => { setAsOfDate(event.target.value); clearPreview(); }} className="field" /></label>
-                <label htmlFor={`${id}-source`} className="space-y-1.5 text-sm font-semibold"><span>Source reference</span><input id={`${id}-source`} required maxLength={120} value={source} onChange={(event) => { setSource(event.target.value); clearPreview(); }} className="field" placeholder="Approved opening balance register" /></label>
-              </div>
-              <div className="space-y-1.5"><label htmlFor={`${id}-reason`} className="block text-sm font-semibold">Review reason</label><textarea id={`${id}-reason`} required rows={2} maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); clearPreview(); }} className="field" placeholder="Explain the source and reconciliation checked by the office" /></div>
-              <div className="flex flex-wrap items-center gap-3">
-                <label className={`${buttonClass} inline-flex cursor-pointer items-center gap-2 focus-within:ring-2 focus-within:ring-blue-500`}><FileSpreadsheet size={16} aria-hidden="true" /><span>Choose opening balance CSV</span><input aria-label="Opening balance CSV file" type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => void selectFile(event)} /></label>
-                <a className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300" href={`data:text/csv;charset=utf-8,${encodeURIComponent(openingBalanceCsvTemplate)}`} download="opening-balances-template.csv">Download CSV template</a>
-              </div>
-              {fileName && <p className="break-all text-sm muted">Selected file · {fileName}</p>}
-              <div className="space-y-1.5"><label htmlFor={`${id}-csv`} className="block text-sm font-semibold">Opening balance CSV</label><textarea id={`${id}-csv`} required rows={5} className="field font-mono text-sm" spellCheck={false} value={csv} onChange={(event) => { fileRead.current += 1; setCsv(event.target.value); setFileName(""); clearPreview(); }} placeholder={openingBalanceCsvTemplate} /></div>
-              <p className="text-xs muted">Headers: admission_no,amount. Use the exact school admission number and an unpaid INR amount with up to two decimal places. Duplicate and invalid rows are shown in the server preview.</p>
-            </>}
-          </fieldset>
-          {reading && <p role="status" className="text-sm muted">Reading opening balance CSV…</p>}
-          <button type="submit" disabled={locked || !academicYearId || (kind === "monthly" && (!structureId || !month || !dueDate || !setupLoaded))} className={primaryClass}>{previewing ? "Checking complete batch…" : "Preview complete batch"}</button>
-        </form>
-        </>}
-        {feedback && <p role={feedback.kind === "success" ? "status" : "alert"} className={`break-words rounded-xl p-3 text-sm ${feedback.kind === "success" ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200" : "bg-amber-500/10 text-amber-900 dark:text-amber-200"}`}>{feedback.text}</p>}
-        {receipt && <div className="flex flex-wrap items-start gap-2 rounded-xl border border-emerald-500/25 p-4 text-sm"><CheckCircle2 size={18} className="mt-0.5 text-emerald-700 dark:text-emerald-300" aria-hidden="true" /><div><p className="font-bold">Batch recorded</p>{receipt.kind === "monthly" && <p className="mt-1 text-sm">Billing month · {receipt.billing_period || "Unavailable"}</p>}<p className="mt-1 break-all muted">{receipt.batch_id}</p><p className="mt-1 muted">{postedDate.format(new Date(receipt.posted_at))} IST · {receipt.posted_by_name}</p></div></div>}
-        {reviewed && summary && <section aria-label="Fee batch preview" className="space-y-4 border-t border-[var(--border)] pt-5">
-          <div><h3 ref={previewHeading} tabIndex={-1} className="scroll-mt-24 rounded font-bold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">Complete server preview</h3><p className="mt-1 text-sm muted">All {reviewed.result.rows.length} rows were checked. Existing records will stay unchanged.</p></div>
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[["Ready to create", summary.ready_count], ["Already exists", summary.existing_count], ["Needs correction", summary.error_count], ["New debt to post", formatFeeMoney(summary.ready_amount)]].map(([label, value]) => <div key={String(label)} className="min-w-0 rounded-xl bg-[var(--surface-2)] p-3"><dt className="text-xs font-medium muted">{label}</dt><dd className="mt-1 break-words text-lg font-bold tabular-nums">{value}</dd></div>)}</dl>
-          {summary.error_count > 0 && <p role="alert" className="text-sm text-red-700 dark:text-red-300">Fix every invalid row and preview again. This batch cannot be posted with row errors.</p>}
-          {summary.ready_count === 0 && summary.error_count === 0 && <p className="text-sm muted">Nothing new to post. All matching charges already exist.</p>}
-          {summary.error_count > 0 && <label className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={onlyIssues} onChange={(event) => { setOnlyIssues(event.target.checked); setPreviewPage(0); }} />Show rows needing correction only</label>}
-          <div role="region" aria-label="Reviewed fee rows" tabIndex={0} className="max-h-96 overflow-y-auto rounded-xl border border-[var(--border)]">
-            <ul className="divide-y divide-[var(--border)]">{visibleRows.map((row) => <li key={row.row_number} className="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="min-w-0"><p className="break-words text-sm font-semibold">{row.student_name || "Unmatched student"}</p><p className="mt-1 break-words text-xs muted">Row {row.row_number} · {row.admission_no || "No admission number"}{row.class_name && ` · ${row.class_name}`}{row.section_name && ` / ${row.section_name}`}</p>{row.message && <p className={`mt-1 break-words text-sm ${row.status === "error" ? "text-red-700 dark:text-red-300" : "muted"}`}>{row.message}</p>}</div>
-              <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:justify-start sm:flex-col"><p className="text-sm font-bold tabular-nums">{row.amount === null ? "Invalid amount" : formatFeeMoney(row.amount)}</p><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.status === "ready" ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200" : row.status === "existing" ? "bg-blue-500/10 text-blue-800 dark:text-blue-200" : "bg-red-500/10 text-red-800 dark:text-red-200"}`}>{row.status === "ready" ? "Ready" : row.status === "existing" ? "Already issued" : "Needs correction"}</span></div>
-            </li>)}</ul>
+        <WorkspaceTabs id={id} label="Bulk fee posting views" tabs={tabs} value={tab} onChange={setTab} />
+        {feedback && <p role={feedback.kind === "success" ? "status" : "alert"} className={`notice break-words ${feedback.kind === "success" ? "notice-success" : feedback.kind === "retry" ? "notice-warning" : "notice-error"}`}>{feedback.text}</p>}
+        {receipt && <div className="notice notice-success flex flex-wrap items-start gap-2"><CheckCircle2 size={18} className="mt-0.5 text-success" aria-hidden="true" /><div><p className="font-bold">Batch recorded</p>{receipt.kind === "monthly" && <p className="mt-1 text-sm">Billing month · {receipt.billing_period || "Unavailable"}</p>}<p className="mt-1 break-all muted">{receipt.batch_id}</p><p className="mt-1 muted">{postedDate.format(new Date(receipt.posted_at))} IST · {receipt.posted_by_name}</p></div></div>}
+        <WorkspaceTabPanel group={id} tab="prepare" activeTab={tab} className="space-y-4">
+          {!attempt && <>
+          <div role="group" aria-label="Fee batch type" className="flex flex-wrap gap-2"><SlidingIndicator className="" />
+            {([["monthly", "Monthly demands"], ["opening", "Opening balances"]] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={kind === value} disabled={locked}
+              onClick={() => { setKind(value); clearPreview(); }} className="shrink-0 whitespace-nowrap font-semibold focus-visible:-outline-offset-2 disabled:opacity-50">{label}</button>)}
           </div>
-          {rows.length > pageSize && <div className="flex flex-wrap items-center gap-2 text-sm"><button type="button" disabled={previewPage === 0} className={buttonClass} onClick={() => setPreviewPage((value) => value - 1)}>Previous preview rows</button><span className="muted">Rows {previewPage * pageSize + 1}–{Math.min((previewPage + 1) * pageSize, rows.length)} of {rows.length}</span><button type="button" disabled={(previewPage + 1) * pageSize >= rows.length} className={buttonClass} onClick={() => setPreviewPage((value) => value + 1)}>Next preview rows</button></div>}
-          {!attempt && !confirming && <button type="button" disabled={locked || !reviewed.result.can_post || summary.ready_count === 0} className={primaryClass} onClick={() => { setConfirming(true); setChecked(false); }}>Review posting</button>}
-          {!attempt && confirming && <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p className="text-sm font-semibold">Post {summary.ready_count} new {reviewed.kind === "opening" ? "opening balances" : "fee demands"} totalling {formatFeeMoney(summary.ready_amount)}?</p><p className="text-sm muted">This records outstanding debt. Payments remain a separate office action. Existing charges will not be replaced.</p>{reviewed.kind === "opening" && <p className="text-sm font-semibold">{openingBalanceGuidance}</p>}<label className="flex min-h-11 items-start gap-2 text-sm"><input ref={confirmCheckbox} type="checkbox" className="mt-1" checked={checked} onChange={(event) => setChecked(event.target.checked)} /><span>I checked the complete preview and the source amounts.</span></label><div className="flex flex-wrap gap-2"><button type="button" disabled={locked || !checked} className={primaryClass} onClick={() => void post()}>{posting ? "Posting batch…" : "Confirm fee batch posting"}</button><button type="button" disabled={posting} className={buttonClass} onClick={() => { setConfirming(false); setChecked(false); }}>Back to preview</button></div></div>}
-        </section>}
-        <section aria-label="Posted fee batches" className="space-y-3 border-t border-[var(--border)] pt-5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Posted batch history</h3><button type="button" disabled={posting} className={`${buttonClass} inline-flex items-center gap-2`} onClick={() => { setHistory(undefined); setHistoryVersion((value) => value + 1); }}><RefreshCw size={14} aria-hidden="true" />Refresh batch history</button></div>
-          <p className="text-xs muted">School-wide history across academic years. Posting amounts represent new debt, not collections.</p>
-          {historyError ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">Batch history could not be loaded. Refresh batch history to retry.</p> : !history ? <LoadingState variant="list" className="text-sm muted">Loading posted batches…</LoadingState> : !history.length ? <p className="text-sm muted">No posted batches on this page.</p> : <ul className="divide-y divide-[var(--border)]">{history.map((item) => <li key={item.batch_id} className="space-y-1 py-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{item.kind === "opening" ? "Opening balances" : "Monthly demands"} · {item.created_count} new</span><strong className="tabular-nums">{formatFeeMoney(item.total_amount)}</strong></div>{item.kind === "monthly" && <p className="text-sm">Billing month · {item.billing_period || "Unavailable"}</p>}<p className="break-words text-xs muted">{yearNames[item.academic_year_id] || "Academic year unavailable"} · {postedDate.format(new Date(item.posted_at))} IST · {item.posted_by_name} · {item.existing_count} existing kept</p>{item.source_reference && <p className="break-words text-sm muted">Source · {item.source_reference}</p>}{item.reason && <p className="break-words text-sm muted">Review · {item.reason}</p>}<p className="break-all text-xs muted">Batch · {item.batch_id}</p></li>)}</ul>}
-          {(historyPage > 0 || historyHasMore) && <div className="flex flex-wrap gap-2"><button type="button" className={buttonClass} disabled={posting || historyPage === 0} onClick={() => { setHistory(undefined); setHistoryPage((value) => value - 1); }}>Previous batches</button><button type="button" className={buttonClass} disabled={posting || !historyHasMore} onClick={() => { setHistory(undefined); setHistoryPage((value) => value + 1); }}>Next batches</button></div>}
-        </section>
+          <form onSubmit={(event) => void preview(event)} className="space-y-4">
+            <fieldset disabled={locked || !academicYearId} className="space-y-4">
+              {kind === "monthly" ? <>
+                <div><h3 className="font-bold">Prepare monthly demands</h3><p className="mt-1 text-sm muted">Use a monthly structure for {yearNames[academicYearId] || "the current academic year"}. Class-specific structures include only their assigned class. An existing pupil/structure/month charge is kept unchanged.</p></div>
+                {setupError && <p role="alert" className="text-sm text-danger">Class and section options could not be loaded. Reload Fees to try again.</p>}
+                {!setupLoaded && !setupError && <LoadingState variant="form" className="text-sm muted">Loading class and section options…</LoadingState>}
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <label htmlFor={`${id}-class`} className="space-y-1.5 text-sm font-semibold"><span>Batch class</span><select id={`${id}-class`} className="field" disabled={!setupLoaded} value={classId} onChange={(event) => { setClassId(event.target.value); setSectionId(""); setStructureId(""); clearPreview(); }}><option value="">All eligible classes</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                  <label htmlFor={`${id}-section`} className="space-y-1.5 text-sm font-semibold"><span>Batch section</span><select id={`${id}-section`} className="field" disabled={!classId || !setupLoaded} value={sectionId} onChange={(event) => { setSectionId(event.target.value); clearPreview(); }}><option value="">All eligible sections</option>{sections.filter((item) => item.class_id === classId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                  <label htmlFor={`${id}-structure`} className="space-y-1.5 text-sm font-semibold"><span>Monthly fee structure</span><select id={`${id}-structure`} required className="field" value={structureId} onChange={(event) => { setStructureId(event.target.value); clearPreview(); }}><option value="">Choose monthly structure</option>{monthlyStructures.map((item) => <option key={item.id} value={item.id}>{item.name} · {formatFeeMoney(item.amount)} · {item.class_id ? classes.find((option) => option.id === item.class_id)?.name || "Assigned class" : "All classes"}</option>)}</select></label>
+                  <label htmlFor={`${id}-month`} className="space-y-1.5 text-sm font-semibold"><span>Batch billing month</span><input id={`${id}-month`} required type="month" className="field" value={month} onChange={(event) => { setMonth(event.target.value); clearPreview(); }} /></label>
+                  <label htmlFor={`${id}-due`} className="space-y-1.5 text-sm font-semibold"><span>Batch due date</span><input id={`${id}-due`} required type="date" className="field" value={dueDate} onChange={(event) => { setDueDate(event.target.value); clearPreview(); }} /></label>
+                </div>
+                {!monthlyStructures.length && setupLoaded && <p className="text-sm muted">Add a positive monthly fee structure above, or choose a matching class.</p>}
+              </> : <>
+                <div className="rounded-xl border border-[color-mix(in_srgb,var(--primary)_20%,var(--surface))] bg-[var(--primary-soft)] p-4"><h3 className="font-bold">Bring forward outstanding debt</h3><p className="mt-1 text-sm muted">Enter only the unpaid balance from the school’s approved source. Posting creates a fee demand; it does not record cash or create a payment receipt. One opening balance is allowed per pupil and academic year. Opening amounts are entered per pupil and appear in fee demands and the ledger.</p><p className="mt-3 text-sm font-semibold text-warning">{openingBalanceGuidance}</p></div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label htmlFor={`${id}-asof`} className="space-y-1.5 text-sm font-semibold"><span>Balance as of (IST)</span><input id={`${id}-asof`} required type="date" max={schoolDate()} value={asOfDate} onChange={(event) => { setAsOfDate(event.target.value); clearPreview(); }} className="field" /></label>
+                  <label htmlFor={`${id}-source`} className="space-y-1.5 text-sm font-semibold"><span>Source reference</span><input id={`${id}-source`} required maxLength={120} value={source} onChange={(event) => { setSource(event.target.value); clearPreview(); }} className="field" placeholder="Approved opening balance register" /></label>
+                </div>
+                <div className="space-y-1.5"><label htmlFor={`${id}-reason`} className="block text-sm font-semibold">Review reason</label><textarea id={`${id}-reason`} required rows={2} maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); clearPreview(); }} className="field" placeholder="Explain the source and reconciliation checked by the office" /></div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className={`${buttonClass} inline-flex cursor-pointer items-center gap-2 focus-within:ring-2 focus-within:ring-[var(--primary)]`}><FileSpreadsheet size={16} aria-hidden="true" /><span>Choose opening balance CSV</span><input aria-label="Opening balance CSV file" type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => void selectFile(event)} /></label>
+                  <a className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] underline underline-offset-4" href={`data:text/csv;charset=utf-8,${encodeURIComponent(openingBalanceCsvTemplate)}`} download="opening-balances-template.csv">Download CSV template</a>
+                </div>
+                {fileName && <p className="break-all text-sm muted">Selected file · {fileName}</p>}
+                <div className="space-y-1.5"><label htmlFor={`${id}-csv`} className="block text-sm font-semibold">Opening balance CSV</label><textarea id={`${id}-csv`} required rows={5} className="field font-mono text-sm" spellCheck={false} value={csv} onChange={(event) => { fileRead.current += 1; setCsv(event.target.value); setFileName(""); clearPreview(); }} placeholder={openingBalanceCsvTemplate} /></div>
+                <p className="text-[13px] muted">Headers: admission_no,amount. Use the exact school admission number and an unpaid INR amount with up to two decimal places. Duplicate and invalid rows are shown in the server preview.</p>
+              </>}
+            </fieldset>
+            {reading && <p role="status" className="text-sm muted">Reading opening balance CSV…</p>}
+            <div className="flex justify-end"><button type="submit" disabled={locked || !academicYearId || (kind === "monthly" && (!structureId || !month || !dueDate || !setupLoaded))} className={reviewed ? buttonClass : primaryClass}>{previewing ? "Checking complete batch…" : "Preview complete batch"}</button></div>
+          </form>
+          </>}
+          {reviewed && summary && <section aria-label="Fee batch preview" className="space-y-4 border-t border-[var(--border)] pt-5">
+            <div><h3 ref={previewHeading} tabIndex={-1} className="scroll-mt-24 rounded font-bold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--primary)]">Complete server preview</h3><p className="mt-1 text-sm muted">All {reviewed.result.rows.length} rows were checked. Existing records will stay unchanged.</p></div>
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[["Ready to create", summary.ready_count], ["Already exists", summary.existing_count], ["Needs correction", summary.error_count], ["New debt to post", formatFeeMoney(summary.ready_amount)]].map(([label, value]) => <div key={String(label)} className="min-w-0 rounded-xl bg-[var(--surface-2)] p-3"><dt className="text-xs font-medium muted">{label}</dt><dd className="mt-1 break-words text-lg font-bold tabular-nums">{value}</dd></div>)}</dl>
+            {summary.error_count > 0 && <p role="alert" className="text-sm text-danger">Fix every invalid row and preview again. This batch cannot be posted with row errors.</p>}
+            {summary.ready_count === 0 && summary.error_count === 0 && <p className="text-sm muted">Nothing new to post. All matching charges already exist.</p>}
+            {summary.error_count > 0 && <label className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={onlyIssues} onChange={(event) => { setOnlyIssues(event.target.checked); setPreviewPage(0); }} />Show rows needing correction only</label>}
+            <div role="region" aria-label="Reviewed fee rows" tabIndex={0} className="max-h-96 overflow-y-auto rounded-xl border border-[var(--border)]">
+              <ul className="divide-y divide-[var(--border)]">{visibleRows.map((row) => <li key={row.row_number} className="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div className="min-w-0"><p className="break-words text-sm font-semibold">{row.student_name || "Unmatched student"}</p><p className="mt-1 break-words text-xs muted">Row {row.row_number} · {row.admission_no || "No admission number"}{row.class_name && ` · ${row.class_name}`}{row.section_name && ` / ${row.section_name}`}</p>{row.message && <p className={`mt-1 break-words text-sm ${row.status === "error" ? "text-danger text-danger" : "muted"}`}>{row.message}</p>}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:justify-start sm:flex-col"><p className="text-sm font-bold tabular-nums">{row.amount === null ? "Invalid amount" : formatFeeMoney(row.amount)}</p><span className={`badge ${row.status === "ready" ? "text-success" : row.status === "existing" ? "" : "text-danger"}`}>{row.status === "ready" ? "Ready" : row.status === "existing" ? "Already issued" : "Needs correction"}</span></div>
+              </li>)}</ul>
+            </div>
+            {rows.length > pageSize && <div className="flex flex-wrap items-center gap-2 text-sm"><button type="button" disabled={previewPage === 0} className={buttonClass} onClick={() => setPreviewPage((value) => value - 1)}>Previous preview rows</button><span className="muted">Rows {previewPage * pageSize + 1} to {Math.min((previewPage + 1) * pageSize, rows.length)} of {rows.length}</span><button type="button" disabled={(previewPage + 1) * pageSize >= rows.length} className={buttonClass} onClick={() => setPreviewPage((value) => value + 1)}>Next preview rows</button></div>}
+            {!attempt && !confirming && <button type="button" disabled={locked || !reviewed.result.can_post || summary.ready_count === 0} className={primaryClass} onClick={() => { setConfirming(true); setChecked(false); }}>Review posting</button>}
+            {!attempt && confirming && <div className="notice notice-warning space-y-3"><p className="text-sm font-semibold">Post {summary.ready_count} new {reviewed.kind === "opening" ? "opening balances" : "fee demands"} totalling {formatFeeMoney(summary.ready_amount)}?</p><p className="text-sm muted">This records outstanding debt. Payments remain a separate office action. Existing charges will not be replaced.</p>{reviewed.kind === "opening" && <p className="text-sm font-semibold">{openingBalanceGuidance}</p>}<label className="flex min-h-11 items-start gap-2 text-sm"><input ref={confirmCheckbox} type="checkbox" className="mt-1" checked={checked} onChange={(event) => setChecked(event.target.checked)} /><span>I checked the complete preview and the source amounts.</span></label><div className="flex flex-wrap gap-2"><button type="button" disabled={locked || !checked} className={primaryClass} onClick={() => void post()}>{posting ? "Posting batch…" : "Confirm fee batch posting"}</button><button type="button" disabled={posting} className={buttonClass} onClick={() => { setConfirming(false); setChecked(false); }}>Back to preview</button></div></div>}
+          </section>}
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel group={id} tab="history" activeTab={tab}>
+          <section aria-label="Posted fee batches" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Posted batch history</h3><button type="button" disabled={posting} className={buttonClass} onClick={() => { setHistory(undefined); setHistoryVersion((value) => value + 1); }}><RefreshCw size={14} aria-hidden="true" />Refresh batch history</button></div>
+            <p className="text-[13px] muted">Each batch shows the new charges posted for its academic year.</p>
+            {historyError ? <p role="alert" className="text-sm text-danger">Batch history could not be loaded. Refresh batch history to retry.</p> : !history ? <LoadingState variant="list" className="text-sm muted">Loading posted batches…</LoadingState> : !history.length ? <p className="empty-state">No posted batches on this page.</p> : <ul className="divide-y divide-[var(--border)]">{history.map((item) => <li key={item.batch_id} className="space-y-1 py-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{item.kind === "opening" ? "Opening balances" : "Monthly demands"} · {item.created_count} new</span><strong className="tabular-nums">{formatFeeMoney(item.total_amount)}</strong></div>{item.kind === "monthly" && <p className="text-sm">Billing month · {item.billing_period || "Unavailable"}</p>}<p className="break-words text-xs muted">{yearNames[item.academic_year_id] || "Academic year unavailable"} · {postedDate.format(new Date(item.posted_at))} IST · {item.posted_by_name} · {item.existing_count} existing kept</p>{item.source_reference && <p className="break-words text-sm muted">Source · {item.source_reference}</p>}{item.reason && <p className="break-words text-sm muted">Review · {item.reason}</p>}<p className="break-all text-xs muted">Batch · {item.batch_id}</p></li>)}</ul>}
+            {(historyPage > 0 || historyHasMore) && <div className="flex flex-wrap gap-2"><button type="button" className={buttonClass} disabled={posting || historyPage === 0} onClick={() => { setHistory(undefined); setHistoryPage((value) => value - 1); }}>Previous batches</button><button type="button" className={buttonClass} disabled={posting || !historyHasMore} onClick={() => { setHistory(undefined); setHistoryPage((value) => value + 1); }}>Next batches</button></div>}
+          </section>
+        </WorkspaceTabPanel>
         </>}
       </div>
     </section>

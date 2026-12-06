@@ -68,6 +68,10 @@ describe("advance-credit cash and allocation boundaries", () => {
   it("keeps new receipts disabled on a closed day while stored-credit application remains available", async () => {
     mocks.rpc.mockResolvedValue({ data: { business_date: schoolDate(), closed_at: "2026-11-05T12:00:00Z", invalid_count: 0 }, error: null });
     render(<AdvanceCreditAccount {...baseProps} />); await ready();
+    expect(screen.getByRole("button", { name: "Activity" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("list", { name: "Credit activity history" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Record advance" }));
+    expect(screen.getByRole("button", { name: "Receive" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Review advance receipt" })).toBeDisabled();
     expect(screen.getByRole("alert")).toHaveTextContent("A new advance receipt cannot be recorded");
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
@@ -82,6 +86,7 @@ describe("advance-credit cash and allocation boundaries", () => {
   it("requires review and explicit confirmation, submits once, and retains the same unknown receipt across reload", async () => {
     mocks.receive.mockRejectedValueOnce(new AdvanceCreditError("Network result unknown"));
     const view = render(<AdvanceCreditAccount {...baseProps} />); await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Receive" }));
     const form = fill("Receive advance form", "1000");
     fireEvent.change(form.getByLabelText("Unique receipt / transaction reference"), { target: { value: "QA-RECEIVE" } });
     fireEvent.click(form.getByRole("button", { name: "Review advance receipt" }));
@@ -229,14 +234,16 @@ describe("reviewed offline refunds and credit corrections", () => {
     expect(screen.getByRole("button", { name: "Review offline payout record" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /I verified the open cashier day/ })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Refund cancellation reason"), { target: { value: "No payout made; release reservation" } });
-    fireEvent.click(screen.getByRole("button", { name: "Review refund cancellation" })); await confirm("Confirm refund cancellation");
+    fireEvent.click(screen.getByRole("button", { name: "Review refund cancellation" }));
+    expect(screen.getByRole("button", { name: "Confirm refund cancellation" })).toHaveClass("btn-danger-solid");
+    await confirm("Confirm refund cancellation");
     await waitFor(() => expect(mocks.cancel).toHaveBeenCalledWith(client, "request", "No payout made; release reservation"));
     expect(await screen.findByText(/reserved credit has been released/)).toBeInTheDocument();
     expect(mocks.payout).not.toHaveBeenCalled();
   });
 
   it("requests a partial allocation return with the fee token and no new cash movement", async () => {
-    render(<AdvanceCreditAccount {...baseProps} />); await ready(); fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    render(<AdvanceCreditAccount {...baseProps} />); await ready(); fireEvent.click(screen.getByRole("button", { name: "Corrections" }));
     const form = fill("Request credit correction form", "100");
     fireEvent.change(form.getByLabelText("Original credit entry"), { target: { value: "allocation" } });
     fireEvent.click(form.getByRole("button", { name: "Review credit correction request" })); await confirm("Confirm return applied credit request");
@@ -246,7 +253,7 @@ describe("reviewed offline refunds and credit corrections", () => {
   });
 
   it("requests only the full original receipt reversal and keeps it distinct from an actual refund", async () => {
-    render(<AdvanceCreditAccount {...baseProps} />); await ready(); fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    render(<AdvanceCreditAccount {...baseProps} />); await ready(); fireEvent.click(screen.getByRole("button", { name: "Corrections" }));
     fireEvent.change(screen.getByLabelText("Credit correction type"), { target: { value: "receipt_reversal" } });
     const form = fill("Request credit correction form");
     fireEvent.change(form.getByLabelText("Original credit entry"), { target: { value: "original" } });
@@ -276,9 +283,11 @@ describe("advance-credit account isolation", () => {
     render(<AdvanceCreditAccount {...baseProps} />); await ready();
     expect(screen.getByRole("region", { name: "Unreadable saved credit operation" })).toHaveTextContent("New financial actions are blocked");
     expect(screen.queryByRole("button", { name: "Retry saved operation" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Receive" }));
     expect(screen.getByRole("button", { name: "Review advance receipt" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Activity" }));
     expect(screen.getByRole("list", { name: "Credit activity history" })).toHaveTextContent("CASH-ORIGINAL");
+    fireEvent.click(screen.getByRole("button", { name: "Corrections" }));
     expect(screen.getByRole("button", { name: "Review credit correction request" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Refunds" }));
     expect(screen.getByRole("button", { name: "Review refund request" })).toBeDisabled();
@@ -304,16 +313,19 @@ describe("advance-credit account isolation", () => {
 
   it("clears the old draft when the student scope changes and ignores the previous private account", async () => {
     const view = render(<AdvanceCreditAccount {...baseProps} />); await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Receive" }));
     fill("Receive advance form", "999", "Private old reason");
     view.rerender(<AdvanceCreditAccount {...baseProps} studentId="other-student" />);
     await screen.findByRole("heading", { name: "Other Child" });
     expect(screen.queryByRole("heading", { name: "QA Child" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Receive" }));
     expect(screen.getByLabelText("Amount (INR)")).toHaveValue("");
     expect(screen.getByLabelText("Reason")).toHaveValue("");
   });
 
   it("hides prior credit information immediately after the signed-in account changes", async () => {
     render(<AdvanceCreditAccount {...baseProps} />); await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Receive" }));
     act(() => authChanged("SIGNED_IN", { user: { id: "different-actor" } }));
     expect(screen.getByRole("alert")).toHaveTextContent("Your sign-in changed");
     expect(screen.queryByRole("heading", { name: "QA Child" })).not.toBeInTheDocument();

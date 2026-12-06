@@ -1,10 +1,11 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Megaphone, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { schoolDate } from "@/lib/attendance/types";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type Notice = {
   id: string;
@@ -19,6 +20,7 @@ type Choice = { id: string; name: string };
 type SectionChoice = Choice & { class_id: string };
 const audienceChoices = ["Everyone", "Students", "Guardians", "Teachers", "Staff", "Specific Class", "Specific Section"] as const;
 type AudienceKind = (typeof audienceChoices)[number] | "Existing audience";
+const noticeTabs = [{ id: "list", label: "All notices" }, { id: "compose", label: "Write notice" }] as const;
 class NoticeVersionUnavailable extends Error {}
 const audienceForRole = new Map<string, AudienceKind>([
   ["student", "Students"], ["parent", "Guardians"], ["teacher", "Teachers"], ["staff", "Staff"],
@@ -54,6 +56,7 @@ function logError(context: string, error: unknown) {
 
 export function AdminNoticesWorkspace() {
   const [supabase] = useState(createClient);
+  const [tab, setTab] = useState<"list" | "compose">("list");
   const latestRequest = useRef(0);
   const mounted = useRef(true);
   const mutationPending = useRef(false);
@@ -157,7 +160,13 @@ export function AdminNoticesWorkspace() {
     return () => { mounted.current = false; latestRequest.current += 1; };
   }, [load]);
 
+  function showTab(next: typeof tab) {
+    setTab(next);
+    document.getElementById(`school-notices-tab-${next}`)?.focus();
+  }
+
   function beginEdit(notice: Notice) {
+    showTab("compose");
     // A list refresh must not silently rebase an existing editor's snapshot.
     setEditingNotice(structuredClone(notice));
     setConflictedId("");
@@ -265,6 +274,7 @@ export function AdminNoticesWorkspace() {
       setMessage(editingId ? "Notice updated." : !publishedAt ? "Draft saved."
         : Date.parse(publishedAt) > Date.now() ? "Notice scheduled." : "Notice published.");
       reset();
+      showTab("list");
       await load();
     } catch (saveError) {
       logError("Admin notice save failed", saveError);
@@ -382,22 +392,23 @@ export function AdminNoticesWorkspace() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-blue-600">School Administration</p>
-        <h1 className="mt-1 text-3xl font-black">Notices &amp; Circulars</h1>
-        <p className="mt-2 text-sm muted">Publish announcements for a school audience, class, or section. Eligible students and linked guardians receive them in Notifications at the publish time.</p>
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Notices &amp; Circulars</h1>
+          <p className="page-description">Publish or schedule announcements for the school, a class, or a section.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={saving} onClick={() => void load()} className="btn btn-ghost"><RefreshCw size={15} aria-hidden="true" /> Refresh</button>
+          {tab === "list" && <button type="button" className="btn btn-primary" disabled={loading || saving || !schoolId} onClick={() => { reset(); showTab("compose"); }}><Plus size={16} aria-hidden="true" />New notice</button>}
+        </div>
       </header>
 
-      {error && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
-      {message && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">{message}</div>}
+      {error && <div role="alert" className="notice notice-error">{error}</div>}
+      {message && <div role="status" className="notice notice-success">{message}</div>}
 
-      <section className="card p-5 sm:p-6">
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-lg font-bold"><Megaphone size={19} />{editingId ? "Edit notice" : "Publish a notice"}</h2>
-          <button type="button" disabled={saving} onClick={() => void load()} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-2)] disabled:opacity-60">
-            <RefreshCw size={15} /> Refresh
-          </button>
-        </div>
+      <WorkspaceTabs id="school-notices" label="Notice workspace" tabs={noticeTabs} value={tab} onChange={setTab} />
+      <WorkspaceTabPanel group="school-notices" tab="compose" activeTab={tab} className="card p-4 sm:p-6">
+        <h2 className="section-title mb-4">{editingId ? "Edit notice" : "Publish a notice"}</h2>
         <form onSubmit={save}>
           <fieldset disabled={loading || saving} className="grid min-w-0 gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm font-medium">Title
@@ -425,40 +436,40 @@ export function AdminNoticesWorkspace() {
             <textarea required rows={5} value={content} onChange={(event) => setContent(event.target.value)} className="field w-full resize-y" />
           </label>
           <div className="flex flex-wrap gap-3 sm:col-span-2">
-            <button disabled={loading || saving || !schoolId || (!!editingId && conflictedId === editingId)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60">
+            <button disabled={loading || saving || !schoolId || (!!editingId && conflictedId === editingId)} className="btn btn-primary">
               {editingId ? <Pencil size={16} /> : <Plus size={16} />}{saving ? "Saving…" : editingId ? "Save changes" : publishStatus === "Draft" ? "Save draft" : "Publish notice"}
             </button>
-            {editingId && <button type="button" onClick={reset} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold">Cancel</button>}
-            {editingId && conflictedId === editingId && <button type="button" onClick={() => void reloadEditingNotice()} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold">Discard draft and reload</button>}
+            {editingId && <button type="button" onClick={reset} className="btn btn-secondary">Cancel</button>}
+            {editingId && conflictedId === editingId && <button type="button" onClick={() => void reloadEditingNotice()} className="btn btn-secondary">Discard draft and reload</button>}
           </div>
-          {editingId && conflictedId === editingId && <p className="text-sm text-amber-700 dark:text-amber-300 sm:col-span-2">Your draft is kept. Reload the current notice before saving again.</p>}
+          {editingId && conflictedId === editingId && <p className="text-xs text-warning sm:col-span-2">Your draft is kept. Reload the current notice before saving again.</p>}
           </fieldset>
         </form>
-      </section>
+      </WorkspaceTabPanel>
 
-      <section className="card overflow-hidden">
-        <div className="border-b border-[var(--border)] px-5 py-4"><h2 className="text-lg font-bold">School notices</h2></div>
+      <WorkspaceTabPanel group="school-notices" tab="list" activeTab={tab} className="card overflow-hidden">
+        <div className="panel-header border-b border-[var(--border)]"><h2 className="section-title">School notices</h2></div>
         {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading notices…</LoadingState> : notices.length === 0 ? (
-          <p className="p-5 text-sm muted">No notices have been created for this school.</p>
+          <div className="empty-state m-4">No notices have been created for this school.</div>
         ) : <div className="divide-y divide-[var(--border)]">
           {notices.map((notice) => (
             <article key={notice.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h3 className="font-bold">{notice.title}</h3>
-                <p className="mt-1 whitespace-pre-wrap text-sm muted">{notice.content}</p>
-                <p className="mt-2 text-xs muted">{audienceLabel(notice.audience)} · {notice.published_at
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm muted">{notice.content}</p>
+                <p className="mt-2 text-xs muted"><span className={`badge ${!notice.published_at ? "" : Date.parse(notice.published_at) > loadedAt ? "text-warning" : "text-success"}`}>{audienceLabel(notice.audience)} · {notice.published_at
                   ? `${Date.parse(notice.published_at) > loadedAt ? "Scheduled" : "Published"} ${schoolDateTime.format(new Date(notice.published_at))} IST`
-                  : "Draft"}</p>
+                  : "Draft"}</span></p>
               </div>
               <div className="flex shrink-0 gap-2">
-                <button type="button" disabled={saving} onClick={() => beginEdit(notice)} aria-label={`Edit ${notice.title}`} className="rounded-lg border border-[var(--border)] p-2 hover:bg-[var(--surface-2)]"><Pencil size={16} /></button>
-                <button type="button" disabled={saving} onClick={() => void togglePublished(notice)} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-semibold">{notice.published_at ? "Unpublish" : "Publish"}</button>
-                <button type="button" disabled={saving} onClick={() => void remove(notice)} aria-label={`Delete ${notice.title}`} className="rounded-lg border border-red-300/50 p-2 text-red-600 hover:bg-red-500/10"><Trash2 size={16} /></button>
+                <button type="button" disabled={saving} onClick={() => beginEdit(notice)} aria-label={`Edit ${notice.title}`} className="btn btn-ghost btn-sm"><Pencil size={16} /></button>
+                <button type="button" disabled={saving} onClick={() => void togglePublished(notice)} className="btn btn-ghost btn-sm">{notice.published_at ? "Unpublish" : "Publish"}</button>
+                <button type="button" disabled={saving} onClick={() => void remove(notice)} aria-label={`Delete ${notice.title}`} className="btn btn-danger btn-sm"><Trash2 size={16} /></button>
               </div>
             </article>
           ))}
         </div>}
-      </section>
+      </WorkspaceTabPanel>
     </div>
   );
 }

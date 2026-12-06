@@ -12,7 +12,7 @@ import type { AssignmentOption, TeachingAssignmentRepository } from "@/lib/assig
 type Preview = { fileName: string; requestId: string; rows: AssignmentImportRow[] };
 type Feedback = { message: string; retryable?: boolean };
 
-const action = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50";
+const action = "btn btn-secondary";
 
 export function TeachingAssignmentImport({
   repository, schoolId, year, disabled, onBusyChange, onImported,
@@ -108,7 +108,7 @@ export function TeachingAssignmentImport({
 
   return (
     <details className="card p-4 sm:p-6">
-      <summary className="cursor-pointer text-lg font-semibold">Import teaching assignments from CSV</summary>
+      <summary className="section-title cursor-pointer">Import teaching assignments from CSV</summary>
       <div className="mt-4 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-xl space-y-1 text-sm muted">
@@ -130,24 +130,24 @@ export function TeachingAssignmentImport({
             <p className="break-words text-sm font-semibold">{preview.fileName} · {matches.length} of {preview.rows.length} ready</p>
             {!ready && <p role="alert" className="text-sm text-danger">Correct the rows below and upload the file again. All rows must be ready before importing.</p>}
             <div tabIndex={0} role="region" aria-label="Teaching assignment CSV preview"
-              className="max-h-72 overflow-auto rounded-xl border border-[var(--border)]">
+              className="table-scroll max-h-72 rounded-[var(--radius)] border border-[var(--border)]">
               <table className="w-full min-w-[44rem] text-left text-sm">
                 <thead className="border-b border-[var(--border)]">
                   <tr>
                     {["Data row", "Employee ID", "Matched teacher", "Class", "Section", "Subject", "Duty", "Check"].map((title) =>
-                      <th key={title} scope="col" className="px-3 py-2">{title}</th>,
+                      <th key={title} scope="col" className={`px-3 py-2 ${title === "Data row" ? "numeric" : ""}`}>{title}</th>,
                     )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
                   {preview.rows.map((row) => (
                     <tr key={row.rowNumber}>
-                      <th scope="row" className="px-3 py-2 font-medium">{row.rowNumber}</th>
-                      <td className="max-w-36 break-words px-3 py-2">{row.employeeId || "—"}</td>
-                      <td className="max-w-40 break-words px-3 py-2 font-medium">{row.teacherName || (row.teacherId ? row.employeeId : "—")}</td>
-                      <td className="max-w-32 break-words px-3 py-2">{row.className || "—"}</td>
-                      <td className="max-w-32 break-words px-3 py-2">{row.sectionName || "—"}</td>
-                      <td className="max-w-36 break-words px-3 py-2">{row.subjectName || "—"}</td>
+                      <th scope="row" className="numeric px-3 py-2 font-medium">{row.rowNumber}</th>
+                      <td className="max-w-36 break-words px-3 py-2">{row.employeeId || "Not recorded"}</td>
+                      <td className="max-w-40 break-words px-3 py-2 font-medium">{row.teacherName || (row.teacherId ? row.employeeId : "Not recorded")}</td>
+                      <td className="max-w-32 break-words px-3 py-2">{row.className || "Not recorded"}</td>
+                      <td className="max-w-32 break-words px-3 py-2">{row.sectionName || "Not recorded"}</td>
+                      <td className="max-w-36 break-words px-3 py-2">{row.subjectName || "Not recorded"}</td>
                       <td className="px-3 py-2">{row.isClassTeacher ? "Class teacher" : "Subject teacher"}</td>
                       <td className={`px-3 py-2 ${row.issue ? "text-danger" : "muted"}`}>
                         {row.issue || (row.teacherId ? "Ready" : "Match pending CSV corrections")}
@@ -163,7 +163,7 @@ export function TeachingAssignmentImport({
             </button>
           </div>
         )}
-        {feedback && <p role="alert" className="text-sm text-danger">{feedback.message}</p>}
+        {feedback && <p role="alert" className="notice notice-error">{feedback.message}</p>}
       </div>
     </details>
   );

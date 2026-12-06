@@ -31,6 +31,7 @@ function props(db: ReturnType<typeof client>, actor = "requester-a", canReview =
   return { client: db.client, schoolId: "school-a", userId: actor, canReview, demands: [fee], payments: [payment], onChanged: vi.fn() };
 }
 async function prepareReduction(user: ReturnType<typeof userEvent.setup>, amount = "100.00") {
+  await user.click(screen.getByRole("tab", { name: "Prepare request" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Reduce fee" })).toBeEnabled());
   await user.selectOptions(screen.getByLabelText("Fee record to change"), "fee-a");
   await user.type(screen.getByLabelText("Reduction amount"), amount);
@@ -57,10 +58,15 @@ describe("governed fee change UI", () => {
   it("shows a nonbinding exact-decimal proposal and submits only a pending request after explicit checking", async () => {
     const user = userEvent.setup(), db = client(), inputProps = props(db);
     render(<FeeChangeWorkspace {...inputProps} />);
+    expect(screen.getByRole("tabpanel", { name: "Requests" })).toBeVisible();
+    const newRequest = screen.getByRole("button", { name: "New fee change request" });
+    await waitFor(() => expect(newRequest).toBeEnabled());
+    await user.click(newRequest);
+    expect(screen.getByRole("tabpanel", { name: "Prepare request" })).toBeVisible();
     await prepareReduction(user);
     const proposal = within(await screen.findByRole("region", { name: "Proposed fee change" }));
     expect(proposal.getByText("₹900.00")).toBeVisible(); expect(proposal.getByText("₹500.00")).toBeVisible();
-    expect(proposal.getByText(/server rechecks the financial snapshot/)).toBeVisible();
+    expect(proposal.getByText(/system checks for changes to the fee or receipt before accepting a request/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Submit fee change request" })).toBeDisabled();
     expect(api.request).not.toHaveBeenCalled(); expect(api.review).not.toHaveBeenCalled();
     await submitPrepared(user);
@@ -80,6 +86,7 @@ describe("governed fee change UI", () => {
   it("proposes a full reversal with a current-day counter-entry and no editable partial amount or bank-refund promise", async () => {
     const user = userEvent.setup(), db = client();
     render(<FeeChangeWorkspace {...props(db)} />);
+    await user.click(screen.getByRole("tab", { name: "Prepare request" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Reverse payment entry" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Reverse payment entry" }));
     await user.selectOptions(screen.getByLabelText("Paid receipt to correct"), "payment-a");
@@ -149,7 +156,7 @@ describe("governed fee change UI", () => {
     await screen.findByRole("button", { name: "Retry same fee review" });
     view.unmount(); render(<FeeChangeWorkspace {...inputProps} />);
     await user.click(await screen.findByRole("button", { name: "Retry same fee review" }));
-    await screen.findByText("Change approved and posted. The original records and review history are retained.");
+    await screen.findByText("Change approved and posted. The original records and review history are kept.");
     expect(api.review.mock.calls).toEqual([[db.client, "request-a", "approved", "Approved against checked source"], [db.client, "request-a", "approved", "Approved against checked source"]]);
   });
 
@@ -179,6 +186,7 @@ describe("governed fee change UI", () => {
   it("rejects a reversal proposal when receipt and ledger came from different financial snapshots", async () => {
     const user = userEvent.setup(), db = client();
     render(<FeeChangeWorkspace {...props(db)} payments={[{ ...payment, financial_token: "different-receipt-token" }]} />);
+    await user.click(screen.getByRole("tab", { name: "Prepare request" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Reverse payment entry" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Reverse payment entry" }));
     await user.selectOptions(screen.getByLabelText("Paid receipt to correct"), "payment-a");
@@ -191,14 +199,16 @@ describe("governed fee change UI", () => {
   it("requires a printable single-line reason before previewing or reviewing", async () => {
     const user = userEvent.setup(), db = client("reviewer-a"); rows = [change()];
     render(<FeeChangeWorkspace {...props(db, "reviewer-a", true)} />);
+    await user.click(screen.getByRole("tab", { name: "Prepare request" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Reduce fee" })).toBeEnabled());
     await user.selectOptions(screen.getByLabelText("Fee record to change"), "fee-a");
     await user.type(screen.getByLabelText("Reduction amount"), "100.00");
     fireEvent.change(screen.getByLabelText("Request reason"), { target: { value: "Line one\nLine two" } });
     expect(screen.getByRole("button", { name: "Preview requested change" })).toBeDisabled();
     fireEvent.submit(screen.getByLabelText("Request reason").closest("form")!);
-    await screen.findByText("Use a request reason of 5–500 printable characters on one line.");
+    await screen.findByText("Use a request reason of 5 to 500 printable characters on one line.");
     expect(api.request).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("tab", { name: "Requests" }));
     await user.click(await screen.findByRole("button", { name: "Review fee request" }));
     fireEvent.change(screen.getByLabelText("Review reason"), { target: { value: "Tiny" } });
     expect(screen.getByRole("button", { name: "Approve fee change" })).toBeDisabled();

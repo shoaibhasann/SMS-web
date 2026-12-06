@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminAssessmentWorkspace } from "../components/admin/admin-assessment-workspace";
@@ -36,6 +36,9 @@ describe("admin assessment teacher scope", () => {
   it("lists only teachers assigned to the chosen scope and blocks an unreachable whole-class exam", async () => {
     const user = userEvent.setup();
     render(<AdminAssessmentWorkspace mode="exams" />);
+    const openEditor = screen.getByRole("button", { name: "New assessment" });
+    await waitFor(() => expect(openEditor).toBeEnabled());
+    await userEvent.click(openEditor);
     const teacher = await screen.findByRole("combobox", { name: "Teacher" });
     await within(screen.getByRole("combobox", { name: "Academic Year" })).findByRole("option", { name: "2026–27" });
     await user.type(screen.getByRole("textbox", { name: "Exam / Test Name" }), "Unit test 1");
@@ -61,6 +64,9 @@ describe("admin assessment teacher scope", () => {
 
   it("reads teaching assignments by the school's teacher ids, not an embedded teacher filter", async () => {
     render(<AdminAssessmentWorkspace mode="exams" />);
+    const openEditor = screen.getByRole("button", { name: "New assessment" });
+    await waitFor(() => expect(openEditor).toBeEnabled());
+    await userEvent.click(openEditor);
     await within(await screen.findByRole("combobox", { name: "Teacher" })).findByRole("option", { name: "Class teacher" });
     const assignmentCalls = filters.mock.calls.filter(([table]) => table === "teacher_subject_assignments");
     expect(assignmentCalls).toContainEqual(["teacher_subject_assignments", "in", "teacher_id", ["section-teacher", "class-teacher"]]);

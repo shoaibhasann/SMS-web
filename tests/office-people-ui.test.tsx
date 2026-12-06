@@ -176,15 +176,19 @@ describe("dedicated real admissions view", () => {
     expect(screen.queryByRole("textbox", { name: "Admission number" })).not.toBeInTheDocument();
   });
 
-  it("opens admission and CSV import as modal dialogs from links and holds the import dialog while its save is unresolved", async () => {
+  it("opens Add student from the page header and holds the CSV import dialog while its save is unresolved", async () => {
     render(<StudentRosterWorkspace userId={userId} />);
     expect(await screen.findByText("Existing pupil")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Admit a student" }));
+    const header = screen.getByRole("heading", { name: "Students" }).closest("header")!;
+    const add = within(header).getByRole("button", { name: "Add student" });
+    fireEvent.click(add);
     const admit = screen.getByRole("dialog", { name: "Admit a student" });
+    expect(admit).toHaveAttribute("aria-modal", "true");
     expect(within(admit).getByRole("textbox", { name: "First name" })).toBeEnabled();
     fireEvent.click(within(admit).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(add).toHaveFocus();
 
     fireEvent.click(screen.getByRole("button", { name: "Import students from CSV" }));
     const upload = screen.getByRole("dialog", { name: "Import students from CSV" });
@@ -193,12 +197,32 @@ describe("dedicated real admissions view", () => {
     act(() => onBusyChange(true));
     expect(within(upload).getByRole("button", { name: "Close" })).toBeDisabled();
     expect(fireEvent(upload, new Event("cancel", { cancelable: true }))).toBe(false);
-    expect(screen.getByRole("button", { name: "Admit a student" })).toBeDisabled();
+    expect(add).toBeDisabled();
     expect(screen.getByRole("button", { name: "Import students from CSV" })).toBeEnabled();
     expect((api.import.mock.lastCall?.[0] as { onBusyChange: unknown }).onBusyChange).toBe(onBusyChange);
     act(() => onBusyChange(false));
     fireEvent.click(within(upload).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens the first loaded active class and section and offers guidance when the section is cleared", async () => {
+    const year = { id: yearId, name: "Current year", start_date: "2026-04-01", end_date: "2027-03-31", is_current: true };
+    api.setup.mockResolvedValue({ year, years: [year], classes: [{ id: classId, name: "Grade 6" }, { id: id(7), name: "Grade 7" }],
+      sections: [{ id: sectionId, name: "A", class_id: classId }, { id: id(8), name: "B", class_id: classId }] });
+    render(<StudentRosterWorkspace userId={userId} />);
+    await screen.findByText("Existing pupil");
+    expect(screen.queryByRole("combobox", { name: "School" })).not.toBeInTheDocument();
+    expect(screen.getByText("Current year")).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Class" })).toHaveValue(classId);
+    const section = screen.getByRole("combobox", { name: "Section" });
+    expect(section).toHaveValue(sectionId);
+    expect(api.enrolled).toHaveBeenCalledOnce();
+    expect(api.enrolled).toHaveBeenCalledWith(expect.anything(), { schoolId, academicYearId: yearId, classId, sectionId },
+      { activeStudentsOnly: true, enrollmentRollOnly: true });
+    fireEvent.change(section, { target: { value: "" } });
+    const empty = screen.getByRole("region", { name: "Choose an active class and section to continue." });
+    expect(within(empty).getByText("Use the filters above to open a class roster.")).toBeVisible();
+    expect(api.enrolled).toHaveBeenCalledOnce();
   });
 
   it("preserves full placement/withdrawal controls in the existing Students view", async () => {
@@ -215,6 +239,7 @@ describe("dedicated real admissions view", () => {
       classes: [{ id: classId, name: "Grade 6" }], sections: [{ id: sectionId, name: "A", class_id: classId }] });
     render(<StudentRosterWorkspace userId={userId} />);
     expect(await screen.findByRole("button", { name: "Change placement for Existing pupil" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Placements" }));
     expect(screen.getByRole("button", { name: "Promote this section" })).toBeEnabled();
   });
   it("retries failed access and class setup reads in place without a page reload", async () => {

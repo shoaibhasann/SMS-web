@@ -43,6 +43,7 @@ it("shows the office decision when an unconfirmed submit is retried after the re
   });
   const user = userEvent.setup();
   render(<StudentLeaveWorkspace role="parent" userId="guardian-a" />);
+  await user.click(await screen.findByRole("tab", { name: "Request leave" }));
   await screen.findByLabelText("Leave reason");
   fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-11-15" } });
   fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2026-11-17" } });

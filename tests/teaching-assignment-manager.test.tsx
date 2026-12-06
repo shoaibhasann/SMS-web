@@ -12,6 +12,7 @@ const data: AssignmentData = { year: { id: "year", name: "2026" }, teachers: [{ 
   subjects: [{ id: "subject", name: "Mathematics" }], rows: [row],
 };
 const access: AssignmentAccess = { userId: "user", schools: [{ id: "a", name: "School A", canManage: true, teacherId: null }] };
+const twoSchools = { ...access, schools: [...access.schools, { ...access.schools[0], id: "b", name: "School B" }] };
 function repository(value: AssignmentAccess = access): TeachingAssignmentRepository {
   return {
     access: vi.fn().mockResolvedValue(value), load: vi.fn().mockResolvedValue(data),
@@ -22,6 +23,7 @@ function repository(value: AssignmentAccess = access): TeachingAssignmentReposit
 }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { promise, resolve }; }
 async function fill(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Add teaching assignment" }));
   await user.selectOptions(await screen.findByRole("combobox", { name: "Teacher" }), "teacher");
   await user.selectOptions(screen.getByRole("combobox", { name: "Class" }), "class");
   await user.selectOptions(screen.getByRole("combobox", { name: "Section" }), "section");
@@ -34,7 +36,8 @@ describe("teacher assignments are read-only", () => {
     render(<TeachingAssignmentManager repository={repo} />);
     await screen.findByRole("cell", { name: "Mathematics" });
     expect(screen.queryByRole("form")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Add Assignment|Edit|Remove/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add (teaching )?assignment|Edit|Remove/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "School" })).not.toBeInTheDocument();
     expect(screen.getByText(/administrator or principal manages/)).toBeInTheDocument();
     expect(repo.save).not.toHaveBeenCalled(); expect(repo.remove).not.toHaveBeenCalled();
     expect(screen.queryByText("Import teaching assignments from CSV")).not.toBeInTheDocument();
@@ -58,8 +61,10 @@ describe("administrator and principal assignment workflow", () => {
     await waitFor(() => expect(repo.load).toHaveBeenCalledTimes(2));
   });
   it("keeps failed draft values and focuses an announced error without a success message", async () => {
-    const user = userEvent.setup(); const repo = repository(); vi.mocked(repo.save).mockRejectedValue(new Error("No successful save was confirmed. Refresh before retrying."));
-    render(<TeachingAssignmentManager repository={repo} />); await fill(user);
+    const user = userEvent.setup(); const repo = repository(twoSchools); vi.mocked(repo.save).mockRejectedValue(new Error("No successful save was confirmed. Refresh before retrying."));
+    render(<TeachingAssignmentManager repository={repo} />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "School" }), "a");
+    await fill(user);
     await user.click(screen.getByRole("button", { name: "Add Assignment" }));
     expect(await screen.findByRole("alert")).toHaveFocus();
     expect(screen.getByRole("combobox", { name: "Teacher" })).toHaveValue("teacher");
@@ -69,8 +74,10 @@ describe("administrator and principal assignment workflow", () => {
     expect(screen.getByRole("combobox", { name: "School" })).toBeEnabled();
   });
   it("guards immediate duplicate submission and locks form/school while saving", async () => {
-    const user = userEvent.setup(); const repo = repository(); const pending = deferred<void>(); vi.mocked(repo.save).mockReturnValue(pending.promise);
-    render(<TeachingAssignmentManager repository={repo} />); await fill(user);
+    const user = userEvent.setup(); const repo = repository(twoSchools); const pending = deferred<void>(); vi.mocked(repo.save).mockReturnValue(pending.promise);
+    render(<TeachingAssignmentManager repository={repo} />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "School" }), "a");
+    await fill(user);
     const form = screen.getByRole("form", { name: "Teaching assignment" }); fireEvent.submit(form); fireEvent.submit(form);
     expect(repo.save).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("combobox", { name: "Teacher" })).toBeDisabled();
@@ -108,7 +115,7 @@ describe("administrator and principal assignment workflow", () => {
     render(<TeachingAssignmentManager repository={repo} />);
     await user.click(await screen.findByRole("button", { name: "Remove" }));
     const dialog = screen.getByRole("group", { name: "Confirm assignment removal" });
-    expect(await within(dialog).findByText("Monday · Period 2 · 08:00–09:00 · Class 1 / Section A")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Monday · Period 2 · 08:00 to 09:00 · Class 1 / Section A")).toBeInTheDocument();
     expect(within(dialog).getByText(/timetable periods use this assignment and are removed with it/)).toBeInTheDocument();
     expect(repo.timetablePeriods).toHaveBeenCalledWith("a", "assignment");
   });
@@ -120,10 +127,10 @@ describe("administrator and principal assignment workflow", () => {
     await waitFor(() => expect(repo.timetablePeriods).toHaveBeenCalledWith("a", "assignment"));
     // A class-teacher-only edit keeps the periods, so no removal warning is shown.
     await user.click(screen.getByRole("checkbox", { name: "Mark as class teacher" }));
-    expect(screen.queryByText("Wednesday · Period 1 · 10:00–10:40 · Class 1 (whole class)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Wednesday · Period 1 · 10:00 to 10:40 · Class 1 (whole class)")).not.toBeInTheDocument();
     expect(screen.queryByText(/removes these timetable periods/)).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole("combobox", { name: "Class" }), "class-2");
-    expect(await screen.findByText("Wednesday · Period 1 · 10:00–10:40 · Class 1 (whole class)")).toBeInTheDocument();
+    expect(await screen.findByText("Wednesday · Period 1 · 10:00 to 10:40 · Class 1 (whole class)")).toBeInTheDocument();
     expect(screen.getByText(/Changing the teacher, class, section or subject removes these timetable periods/)).toBeInTheDocument();
     await user.selectOptions(screen.getByRole("combobox", { name: "Class" }), "class");
     await user.selectOptions(screen.getByRole("combobox", { name: "Section" }), "section");
@@ -162,7 +169,9 @@ describe("access and request lifecycle", () => {
   });
   it("identifies missing real school masters instead of offering browser demo records", async () => {
     const repo = repository(); vi.mocked(repo.load).mockResolvedValue({ ...data, teachers: [], rows: [] });
-    render(<TeachingAssignmentManager repository={repo} />); expect(await screen.findByText(/School setup is incomplete/)).toBeInTheDocument(); expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    render(<TeachingAssignmentManager repository={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add teaching assignment" }));
+    expect(await within(screen.getByRole("dialog")).findByText(/School setup is incomplete/)).toBeInTheDocument(); expect(screen.queryByRole("form")).not.toBeInTheDocument();
   });
   it("does not refresh or update an unmounted manager after its pending save completes", async () => {
     const user = userEvent.setup(); const repo = repository(); const pending = deferred<void>(); vi.mocked(repo.save).mockReturnValue(pending.promise);

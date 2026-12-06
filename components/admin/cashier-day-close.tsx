@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { CalendarDays, CircleCheck, LockKeyhole, RefreshCw } from "lucide-react";
+import { CircleCheck, LockKeyhole, RefreshCw } from "lucide-react";
 import { schoolDate } from "@/lib/attendance/types";
 import type { createClient } from "@/lib/supabase/client";
 import { feeMoney, formatFeeMoney } from "@/lib/finance/fee-batches";
@@ -138,22 +138,17 @@ export function CashierDayClose({ schoolId, client }: { schoolId: string; client
 
   return (
     <section aria-labelledby="cashier-day-title" className="card overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] p-5 sm:p-6">
+      <header className="panel-header border-b border-[var(--border)]">
         <div>
-          <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">
-            <CalendarDays size={15} aria-hidden="true" /> Daily reconciliation
-          </div>
-          <h2 id="cashier-day-title" className="text-xl font-bold">Cashier day close</h2>
-          <p className="mt-1 max-w-xl text-sm muted">Review fee and advance receipts, recorded offline refunds and entry corrections. Compare net recorded cash with cash on hand. Applying credit and reserving refunds do not move money. Business dates use IST.</p>
+          <h2 id="cashier-day-title" className="section-title">Cashier day close</h2>
+          <p className="page-description">Review the day’s payments and compare recorded cash with cash on hand.</p>
         </div>
         {snapshot && (
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${snapshot.closed_at
-            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-            : "bg-blue-500/10 text-blue-700 dark:text-blue-300"}`}>
+          <span className={`badge ${snapshot.closed_at ? "text-success" : ""}`}>
             {snapshot.closed_at ? <><LockKeyhole size={13} aria-hidden="true" /> Closed</> : "Open for collection"}
           </span>
         )}
-      </div>
+      </header>
 
       <div className="space-y-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-end gap-3">
@@ -165,29 +160,31 @@ export function CashierDayClose({ schoolId, client }: { schoolId: string; client
               refreshReview();
             }} />
           </label>
-          <button type="button" disabled={!day || saving} onClick={refreshReview} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm font-semibold disabled:opacity-50">
+          <button type="button" disabled={!day || saving} onClick={refreshReview} className="btn btn-ghost">
             <RefreshCw size={14} aria-hidden="true" /> Refresh day
           </button>
         </div>
 
-        {(activeReview?.error || error) && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{activeReview?.error || error}</p>}
-        {!day && <p className="text-sm muted">Choose a business date to review.</p>}
+        {(activeReview?.error || error) && <p role="alert" className="notice notice-error">{activeReview?.error || error}</p>}
+        {!day && <p className="empty-state">Choose a business date to review.</p>}
         {day && !activeReview && <LoadingState variant="table" className="text-sm muted">Loading the day’s receipts…</LoadingState>}
 
         {snapshot && <>
-          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface-2)] p-3 sm:p-4">
+            <div><dt className="text-xs muted">Net day collections</dt><dd className="mt-1 break-words text-xl font-bold tabular-nums sm:text-2xl">{formatFeeMoney(snapshot.recorded_total)}</dd></div>
+            <div><dt className="text-xs muted">Net recorded cash</dt><dd className="mt-1 break-words text-xl font-bold tabular-nums sm:text-2xl">{formatFeeMoney(snapshot.recorded_cash)}</dd></div>
+          </dl>
+          <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             {[
               ["Gross money received", formatFeeMoney(snapshot.gross_total ?? snapshot.recorded_total)],
               ["Advance receipts included", formatFeeMoney(snapshot.advance_total ?? 0)],
               ["Reversal entries", formatFeeMoney(snapshot.reversed_total ?? 0)],
               ["Offline refunds paid", formatFeeMoney(snapshot.refunded_total ?? 0)],
-              ["Net day collections", formatFeeMoney(snapshot.recorded_total)],
-              ["Net recorded cash", formatFeeMoney(snapshot.recorded_cash)],
-            ].map(([label, value]) => <div key={label} className="rounded-xl bg-[var(--surface-2)] p-4">
-              <dt className="text-xs font-medium muted">{label}</dt><dd className="mt-1 text-lg font-bold tabular-nums">{value}</dd>
+            ].map(([label, value]) => <div key={label} className="min-w-0">
+              <dt className="text-xs muted">{label}</dt><dd className="mt-1 break-words text-lg font-semibold tabular-nums">{value}</dd>
             </div>)}
           </dl>
-          <p className="text-xs muted">{snapshot.receipt_count} paid {snapshot.receipt_count === 1 ? "receipt" : "receipts"} ({snapshot.advance_count ?? 0} advance) · {snapshot.reversal_count ?? 0} {(snapshot.reversal_count ?? 0) === 1 ? "reversal" : "reversals"} · {snapshot.refund_count ?? 0} offline {(snapshot.refund_count ?? 0) === 1 ? "refund" : "refunds"}. Earlier closed days retain their original saved totals.</p>
+          <p className="text-xs muted">{snapshot.receipt_count} paid {snapshot.receipt_count === 1 ? "receipt" : "receipts"} ({snapshot.advance_count ?? 0} advance) · {snapshot.reversal_count ?? 0} {(snapshot.reversal_count ?? 0) === 1 ? "reversal" : "reversals"} · {snapshot.refund_count ?? 0} offline {(snapshot.refund_count ?? 0) === 1 ? "refund" : "refunds"}. Previously closed days keep the totals saved at closing.</p>
 
           {snapshot.methods.length > 0 ? (
             <ul aria-label="Collections by method" className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
@@ -199,12 +196,12 @@ export function CashierDayClose({ schoolId, client }: { schoolId: string; client
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm muted">There are no receipts, offline refunds or reversal entries for this date.</p>}
+          ) : <p className="empty-state">There are no receipts, offline refunds or reversal entries for this date.</p>}
 
           {snapshot.closed_at ? (
-            <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+            <div className="space-y-3 rounded-xl border border-[var(--success)]/30 bg-[var(--success-soft)] p-4">
               <div className="flex items-start gap-2">
-                <CircleCheck size={18} aria-hidden="true" className="mt-0.5 text-emerald-600" />
+                <CircleCheck size={18} aria-hidden="true" className="mt-0.5 text-success" />
                 <div><h3 className="font-semibold">Close recorded</h3>
                   <p className="text-sm muted">{closedTime.format(new Date(snapshot.closed_at))} IST{snapshot.closed_by_name && ` · ${snapshot.closed_by_name}`}</p>
                 </div>
@@ -216,9 +213,10 @@ export function CashierDayClose({ schoolId, client }: { schoolId: string; client
               {snapshot.variance_note && <p className="break-words text-sm muted">{snapshot.variance_note}</p>}
             </div>
           ) : snapshot.invalid_count > 0 ? (
-            <p role="alert" className="text-sm text-red-700 dark:text-red-300">Review invalid payment amounts before closing this date.</p>
+            <p role="alert" className="text-sm text-danger">Review invalid payment amounts before closing this date.</p>
           ) : (
-            <form className="space-y-3" onSubmit={closeDay}>
+            <form className="space-y-3 border-t border-[var(--border)] pt-4" onSubmit={closeDay}>
+              <h3 className="section-title">Reconcile cash</h3>
               <fieldset disabled={saving || confirming} className="grid gap-3 sm:grid-cols-2">
                 <label className="space-y-1.5 text-sm font-medium">Counted cash
                   <input required type="number" min="0" max="999999999999.99" step="0.01" inputMode="decimal" value={counted} onChange={(event) => setCounted(event.target.value)} className="field" placeholder="0.00" />
@@ -229,14 +227,14 @@ export function CashierDayClose({ schoolId, client }: { schoolId: string; client
                 </label>
               </fieldset>
               {difference !== null && <p className="text-sm muted">Cash variance <strong className="tabular-nums">{formatFeeMoney(difference)}</strong>{hasVariance && <VarianceCue value={difference} />}</p>}
-              {confirming && <p role="status" className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+              {confirming && <p role="status" className="notice notice-warning">
                 Closing locks receipts, offline payouts and reversal entries for this date. New entries for this date will be refused. Credit applications and refund reservations are not cash movements.
               </p>}
               <div className="flex flex-wrap gap-2">
-                <button type="submit" disabled={saving || !canClose} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+                <button type="submit" disabled={saving || !canClose} className="btn btn-primary">
                   <LockKeyhole size={15} aria-hidden="true" /> {saving ? "Closing day…" : confirming ? "Confirm day close" : "Review and close day"}
                 </button>
-                {confirming && <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">Edit cash count</button>}
+                {confirming && <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="btn btn-secondary">Edit cash count</button>}
               </div>
             </form>
           )}
