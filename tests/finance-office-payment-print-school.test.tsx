@@ -138,9 +138,10 @@ describe("single receipt and invoice documents", () => {
     const row = (await screen.findByText("RCPT-0001")).closest("tr")!;
     expect(within(row).getByText("Transport fee · 2026-10")).toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "View RCPT-0001" }));
-    const detail = screen.getByRole("heading", { name: "Receipt RCPT-0001" }).closest("section")!;
+    const detail = screen.getByRole("dialog", { name: "Receipt RCPT-0001" });
     expect(within(detail).getByText("Fee").nextElementSibling).toHaveTextContent("Transport fee");
     expect(within(detail).getByText("Billing period").nextElementSibling).toHaveTextContent("2026-10");
+    await user.click(within(detail).getByRole("button", { name: "Close" }));
     await user.click(within(row).getByRole("button", { name: "Print RCPT-0001" }));
     const text = print.doc.body.textContent ?? "";
     for (const value of ["Transport fee", "2026-10", "2 Nov 2026", "IST"]) expect(text).toContain(value);
@@ -202,7 +203,9 @@ describe("office finance layout and accessibility", () => {
     expect(screen.getByRole("combobox", { name: "Filter by student" })).toBeInTheDocument();
     expect(screen.queryByText("Payment month")).not.toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "View invoice" }));
-    expect(screen.getByRole("heading", { name: "Invoice detail" })).toHaveFocus();
+    const invoiceDetail = screen.getByRole("dialog", { name: "Invoice detail" });
+    expect(within(invoiceDetail).getByRole("heading", { name: "Invoice detail" })).toHaveFocus();
+    await user.click(within(invoiceDetail).getByRole("button", { name: "Close" }));
     await user.click(group.getByRole("button", { name: "Receipts" }));
     expect(group.getByRole("button", { name: "Receipts" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Payment month")).toBeInTheDocument();
@@ -217,6 +220,7 @@ describe("multi-school finance users", () => {
     roles = [{ role: "accountant", school_id: "school-b" }, { role: "accountant", school_id: "school-a" }];
     const db = database(); render(<AdminFinanceWorkspace mode="reports" />);
     expect(await screen.findByText("Day close for school-a")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Day close" })).toHaveAttribute("aria-selected", "true");
     expect(api.summary).toHaveBeenCalledWith(db.client, "school-a");
     const picker = screen.getByRole("combobox", { name: "Finance school" });
     expect(picker).toHaveValue("school-a");

@@ -56,6 +56,7 @@ it("schedules a future guardian notice at the start of the school day in IST and
   const { insert } = principalClient();
   render(<AdminNoticesWorkspace />);
   await screen.findByText("Class reminder");
+  fireEvent.click(screen.getByRole("button", { name: "New notice" }));
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Parent briefing" } });
   fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Meeting details" } });
   const options = [...(screen.getByLabelText("Audience") as HTMLSelectElement).options].map((option) => option.text);
@@ -97,6 +98,7 @@ it("does not backdate a notice when the composer was opened before midnight IST"
   const { insert } = principalClient();
   render(<AdminNoticesWorkspace />);
   await screen.findByText("Class reminder");
+  fireEvent.click(screen.getByRole("button", { name: "New notice" }));
   expect(screen.getByLabelText("Publish date (IST)")).toHaveValue("2026-11-10");
 
   vi.setSystemTime(new Date("2026-11-11T05:30:00Z")); // 11:00 IST, 11 Nov

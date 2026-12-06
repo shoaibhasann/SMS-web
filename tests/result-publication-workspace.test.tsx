@@ -127,13 +127,13 @@ describe("independent result publication UI", () => {
   });
   it("publishes an independently reviewed snapshot and reloads the terminal decision", async () => {
     const saved = store([resultDetail()]); render(<ResultPublicationWorkspace role="principal" userId="admin" />); const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Open result snapshot" }));
-    const snapshot = within(screen.getByRole("dialog", { name: "Saved result snapshot" }));
+    await user.click(await screen.findByRole("button", { name: "View saved result" }));
+    const snapshot = within(screen.getByRole("dialog", { name: "Saved result" }));
     await user.type(await snapshot.findByLabelText("Review reason", { exact: true }), "Every pupil score reviewed");
     expect(snapshot.getByLabelText("Review reason", { exact: true })).toHaveAccessibleName("Review reason");
     expect(screen.queryByLabelText("School")).not.toBeInTheDocument();
     expect(mocks.rpc).toHaveBeenCalledWith("list_assessment_result_submissions", expect.objectContaining({ p_school_id: "school-a" }));
-    await user.click(snapshot.getByRole("button", { name: "Publish result snapshot" })); await snapshot.findByText(/Result snapshot published/);
+    await user.click(snapshot.getByRole("button", { name: "Publish result" })); await snapshot.findByText(/Result published/);
     expect(saved.submissions[0]).toMatchObject({ status: "published", reviewed_by: "admin", review_note: "Every pupil score reviewed", revision: 1 });
     await screen.findByText("No publication requests on this page.");
     await user.click(snapshot.getByRole("button", { name: "Close result details" }));
@@ -144,10 +144,10 @@ describe("independent result publication UI", () => {
     store([resultDetail()]);
     render(<ResultPublicationWorkspace role="principal" userId="admin" />);
     const user = userEvent.setup();
-    const trigger = await screen.findByRole("button", { name: "Open result snapshot" });
+    const trigger = await screen.findByRole("button", { name: "View saved result" });
     await user.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "Saved result snapshot" });
-    expect(within(dialog).getByRole("heading", { name: "Saved result snapshot" })).toHaveFocus();
+    const dialog = screen.getByRole("dialog", { name: "Saved result" });
+    expect(within(dialog).getByRole("heading", { name: "Saved result" })).toHaveFocus();
     const reason = await within(dialog).findByLabelText("Review reason");
     await user.type(reason, "Unsaved review");
 
@@ -165,32 +165,32 @@ describe("independent result publication UI", () => {
   });
   it("keeps the review reason after an unknown acknowledgement and retries the same decision", async () => {
     const saved = store([resultDetail()]); saved.loseReview(); render(<ResultPublicationWorkspace role="admin" userId="admin" />); const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Open result snapshot" })); await user.type(await screen.findByLabelText("Review reason"), "Reviewed independently");
-    await user.click(screen.getByRole("button", { name: "Publish result snapshot" })); expect(await screen.findByRole("alert")).toHaveTextContent("could not be confirmed");
-    expect(screen.getByLabelText("Review reason")).toHaveValue("Reviewed independently"); await user.click(screen.getByRole("button", { name: "Publish result snapshot" })); await screen.findByText(/Result snapshot published/);
+    await user.click(await screen.findByRole("button", { name: "View saved result" })); await user.type(await screen.findByLabelText("Review reason"), "Reviewed independently");
+    await user.click(screen.getByRole("button", { name: "Publish result" })); expect(await screen.findByRole("alert")).toHaveTextContent("could not be confirmed");
+    expect(screen.getByLabelText("Review reason")).toHaveValue("Reviewed independently"); await user.click(screen.getByRole("button", { name: "Publish result" })); await screen.findByText(/Result published/);
     const calls = mocks.rpc.mock.calls.filter(([name]) => name === "review_assessment_publication"); expect(calls[0][1]).toEqual(calls[1][1]);
   });
   it("hides self-review and prevents publication of an outdated source while allowing rejection", async () => {
     store([resultDetail({ requested_by: "admin" })]); const first = render(<ResultPublicationWorkspace role="admin" userId="admin" />); const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Open result snapshot" })); await screen.findByText(/independent reviewer must decide/); expect(screen.queryByRole("button", { name: "Publish result snapshot" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "View saved result" })); await screen.findByText(/independent reviewer must decide/); expect(screen.queryByRole("button", { name: "Publish result" })).not.toBeInTheDocument();
     first.unmount(); store([resultDetail({ source_matches: false })]); render(<ResultPublicationWorkspace role="admin" userId="admin" />);
-    await user.click(await screen.findByRole("button", { name: "Open result snapshot" })); expect(await screen.findByRole("button", { name: "Publish result snapshot" })).toBeDisabled(); expect(screen.getByRole("button", { name: "Reject publication" })).toBeEnabled();
+    await user.click(await screen.findByRole("button", { name: "View saved result" })); expect(await screen.findByRole("button", { name: "Publish result" })).toBeDisabled(); expect(screen.getByRole("button", { name: "Reject publication" })).toBeEnabled();
   });
   it("hides review from an office user the server reports as the score author after a teacher remark edit", async () => {
     store([resultDetail({ viewer_entered_marks: true })]); render(<ResultPublicationWorkspace role="admin" userId="admin" />); const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Open result snapshot" })); await screen.findByText(/independent reviewer must decide/);
-    expect(screen.queryByRole("button", { name: "Publish result snapshot" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "View saved result" })); await screen.findByText(/independent reviewer must decide/);
+    expect(screen.queryByRole("button", { name: "Publish result" })).not.toBeInTheDocument();
   });
   it("cancels an own pending submission without altering marks and permits a fresh source preview", async () => {
     const saved = store([resultDetail()]); render(<ResultPublicationWorkspace role="teacher" userId="teacher" />); const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Open result snapshot" })); await user.type(await screen.findByLabelText("Cancellation reason"), "Refresh the changed source");
+    await user.click(await screen.findByRole("button", { name: "View saved result" })); await user.type(await screen.findByLabelText("Cancellation reason"), "Refresh the changed source");
     await user.click(screen.getByRole("button", { name: "Cancel publication request" })); await screen.findByText(/Request cancelled/); expect(saved.submissions[0].status).toBe("cancelled");
     expect(await screen.findByRole("button", { name: "Request publication" })).toBeEnabled();
   });
   it("shows only the selected child's published result, persists choice and offers safe print", async () => {
     store([published()]); const user = userEvent.setup(), view = render(<ResultPublicationWorkspace role="parent" userId="guardian" />);
     const first = await screen.findByRole("article", { name: "November science assessment published result" }); expect(first).toHaveTextContent("QA Anya"); expect(first).not.toHaveTextContent("QA Kabir");
-    expect(screen.queryByRole("button", { name: "Publish result snapshot" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Publish result" })).not.toBeInTheDocument();
     const childPicker = screen.getByLabelText("Select child", { exact: true });
     childPicker.focus();
     await user.selectOptions(childPicker, "child-b");
@@ -216,7 +216,7 @@ describe("independent result publication UI", () => {
   });
   it("does not expose unpublished results or an unverified/mismapped family response", async () => {
     store([resultDetail()]); mocks.getUser.mockResolvedValue({ data: { user: { id: "student" } }, error: null }); render(<ResultPublicationWorkspace role="student" userId="student" />);
-    expect(await screen.findByText(/No school-published results/)).toBeInTheDocument(); expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(await screen.findByText(/No published results/)).toBeInTheDocument(); expect(screen.queryByRole("article")).not.toBeInTheDocument();
     mocks.rpc.mockResolvedValue({ data: { student_id: "child-b", school_id: "school-a", rows: [familyResult({ student_id: "child-b" })], total_count: 1, offset: 0 }, error: null });
     await userEvent.click(screen.getByRole("button", { name: "Refresh published results" })); expect(await screen.findByRole("alert")).toHaveTextContent("could not be verified");
   });

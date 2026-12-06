@@ -6,7 +6,7 @@ import { downloadHomeworkFile } from "@/lib/homework/files";
 import { gradeHomework, homeworkError, loadHomeworkRoster, type HomeworkRoster, type HomeworkSubmission } from "@/lib/homework/submissions";
 import { LoadingState } from "@/components/ui/skeleton";
 
-const action = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
+const rowAction = "btn btn-ghost btn-sm";
 
 export function TeacherHomeworkGrading({ activityId, userId }: { activityId: string; userId: string }) {
   const [client] = useState(createClient);
@@ -124,32 +124,32 @@ export function TeacherHomeworkGrading({ activityId, userId }: { activityId: str
   const submittedCount = roster?.students.filter((row) => row.submission?.status === "submitted").length ?? 0;
   const gradedCount = roster?.students.filter((row) => row.submission?.status === "graded").length ?? 0;
   return <section className="mt-4 min-w-0 space-y-3 border-t border-[var(--border)] pt-4" aria-label="Homework submissions and grading">
-    <button type="button" className={action} aria-expanded={open} aria-controls={panelId} disabled={saving} onClick={() => { if (open) { downloadController.current?.abort(); setDownloadingId(""); } else if (!sessionChanged) void load(); setOpen((value) => !value); }}>{open ? "Hide submissions" : "View submissions"}</button>
+    <button type="button" className="btn btn-secondary" aria-expanded={open} aria-controls={panelId} disabled={saving} onClick={() => { if (open) { downloadController.current?.abort(); setDownloadingId(""); } else if (!sessionChanged) void load(); setOpen((value) => !value); }}>{open ? "Hide submissions" : "View submissions"}</button>
     {open && <div id={panelId} className="min-w-0 space-y-3">
-      {sessionChanged ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">Your sign-in changed. Reopen Homework before grading.</p> : <>
-        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">Student submissions</h4><button type="button" className={action} disabled={loading || saving} onClick={() => { setMessage(""); void load(); }}>Refresh submissions</button></div>
-        {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
-        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {sessionChanged ? <p role="alert" className="notice notice-error text-danger">Your sign-in changed. Reopen Homework before grading.</p> : <>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">Student submissions</h4><button type="button" className="btn btn-ghost" disabled={loading || saving} onClick={() => { setMessage(""); void load(); }}>Refresh submissions</button></div>
+        {message && <p role="status" className="notice notice-success text-success">{message}</p>}
+        {error && <p role="alert" className="notice notice-error text-danger">{error}</p>}
         {loading && <LoadingState variant="table" className="text-sm muted">Checking homework submissions…</LoadingState>}
         {roster && <>
-          <p className="text-sm muted">{roster.students.length} students · {submittedCount} submitted · {gradedCount} graded · {roster.students.length - submittedCount - gradedCount} pending</p>
-          {roster.students.length === 0 ? <p className="text-sm muted">No active pupils are enrolled in this homework section.</p> : <ul className="space-y-3">{roster.students.map((row) => {
+          <p className="text-[13px] tabular-nums muted">{roster.students.length} students · {submittedCount} submitted · {gradedCount} graded · {roster.students.length - submittedCount - gradedCount} pending</p>
+          {roster.students.length === 0 ? <p className="empty-state">No active pupils are enrolled in this homework section.</p> : <ul className="divide-y divide-[var(--border)]">{roster.students.map((row) => {
             const name = [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(" ");
             const submission = row.submission;
-            return <li key={row.student_id} className="min-w-0 space-y-3 rounded-xl border border-[var(--border)] p-3 sm:p-4">
+            return <li key={row.student_id} className="min-w-0 space-y-3 py-4">
               <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold">{name || "Student"}</p><p className="text-xs muted">{row.admission_no ?? "Admission number unavailable"}</p></div>{submission ? submission.status === "graded" ? <span className="badge text-success">Graded</span> : <span className="badge text-warning">Submitted</span> : <span className="badge muted">Not submitted</span>}</div>
               {submission && <>
                 <p className="whitespace-pre-wrap break-words text-sm">{submission.text_response || "Attachment submitted without a text response."}</p>
-                {submission.file_path && <button type="button" className={`${action} max-w-full break-all text-left`} disabled={Boolean(downloadingId)} onClick={() => void download(submission)}>{downloadingId === submission.id ? "Downloading attachment…" : `Download attachment${submission.file_name ? ` · ${submission.file_name}` : ""}`}</button>}
-                {submission.status === "graded" && <div className="space-y-1 text-sm"><p className="font-semibold">Marks: {submission.marks === null ? "Feedback only" : `${submission.marks}${roster.activity.max_marks === null ? "" : ` / ${roster.activity.max_marks}`}`}</p>{submission.feedback && <p className="whitespace-pre-wrap break-words">{submission.feedback}</p>}</div>}
-                <button type="button" className={action} disabled={saving || loading} onClick={() => select(submission)}>{submission.status === "graded" ? "Edit grade" : "Grade submission"}</button>
-                {target?.id === submission.id && <form aria-label={`Grade homework for ${name || row.student_id}`} onSubmit={save} className="space-y-3 rounded-xl bg-[var(--surface-2)] p-3">
-                  <p id={maxHintId} className="text-sm muted">{roster.activity.max_marks === null ? "No maximum marks set. Add feedback now, or set maximum marks in the homework editor for a numeric grade." : `Maximum marks: ${roster.activity.max_marks}`}</p>
+                {submission.file_path && <button type="button" className={`${rowAction} h-auto max-w-full break-all text-left`} disabled={Boolean(downloadingId)} onClick={() => void download(submission)}>{downloadingId === submission.id ? "Downloading attachment…" : `Download attachment${submission.file_name ? ` · ${submission.file_name}` : ""}`}</button>}
+                {submission.status === "graded" && <div className="space-y-1 text-sm"><p className="font-semibold tabular-nums">Marks: {submission.marks === null ? "Feedback only" : `${submission.marks}${roster.activity.max_marks === null ? "" : ` / ${roster.activity.max_marks}`}`}</p>{submission.feedback && <p className="whitespace-pre-wrap break-words">{submission.feedback}</p>}</div>}
+                <button type="button" className={rowAction} disabled={saving || loading} onClick={() => select(submission)}>{submission.status === "graded" ? "Edit grade" : "Grade submission"}</button>
+                {target?.id === submission.id && <form aria-label={`Grade homework for ${name || row.student_id}`} onSubmit={save} className="space-y-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-2)] p-3 sm:p-4">
+                  <p id={maxHintId} className="text-[13px] muted">{roster.activity.max_marks === null ? "No maximum marks set. Add feedback now, or set maximum marks in the homework editor for a numeric grade." : `Maximum marks: ${roster.activity.max_marks}`}</p>
                   <div className="grid gap-3 sm:grid-cols-[minmax(120px,0.35fr)_1fr]">
-                    <label htmlFor={marksId} className="block space-y-2 text-sm font-semibold">Marks<input id={marksId} type="number" min={0} max={roster.activity.max_marks ?? undefined} step="0.01" value={marks} disabled={saving || loading || roster.activity.max_marks === null} aria-describedby={maxHintId} className="field w-full" onChange={(event) => { setMarks(event.target.value); dirty.current = true; request.current = undefined; setMessage(""); }} /></label>
+                    <label htmlFor={marksId} className="block space-y-2 text-sm font-semibold">Marks<input id={marksId} type="number" min={0} max={roster.activity.max_marks ?? undefined} step="0.01" value={marks} disabled={saving || loading || roster.activity.max_marks === null} aria-describedby={maxHintId} className="field numeric" onChange={(event) => { setMarks(event.target.value); dirty.current = true; request.current = undefined; setMessage(""); }} /></label>
                     <label htmlFor={feedbackId} className="block space-y-2 text-sm font-semibold">Feedback<textarea id={feedbackId} maxLength={2000} rows={3} value={feedback} disabled={saving || loading} className="field w-full" onChange={(event) => { setFeedback(event.target.value); dirty.current = true; request.current = undefined; setMessage(""); }} /></label>
                   </div>
-                  <div className="flex flex-wrap gap-2"><button type="submit" className="btn btn-primary" disabled={saving || loading || conflict || (!marks.trim() && !feedback.trim())}>{saving ? "Saving grade…" : "Save grade"}</button><button type="button" className={action} disabled={saving} onClick={() => { selected.current = undefined; setTarget(undefined); setMarks(""); setFeedback(""); dirty.current = false; request.current = undefined; }}>Cancel grading</button></div>
+                  <div className="flex flex-wrap gap-2"><button type="submit" className="btn btn-primary" disabled={saving || loading || conflict || (!marks.trim() && !feedback.trim())}>{saving ? "Saving grade…" : "Save grade"}</button><button type="button" className="btn btn-secondary" disabled={saving} onClick={() => { selected.current = undefined; setTarget(undefined); setMarks(""); setFeedback(""); dirty.current = false; request.current = undefined; }}>Cancel grading</button></div>
                 </form>}
               </>}
             </li>;

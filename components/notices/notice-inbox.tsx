@@ -65,27 +65,23 @@ export function NoticeInbox({ announcement }: {
       <header className="page-header">
         <div>
           <h1 className="page-title">Notices &amp; Circulars</h1>
-          <p className="page-description">{announcement ? "Announcement from your notifications." : "Recent notices for your school and audience."}</p>
-          {announcement && <Link className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline"
-            href={role === "parent" ? "/modules/notices?view=guardian" : "/modules/notices"}>View all notices</Link>}
+          <p className="page-description">{announcement ? "Read the announcement from your notifications." : "Read the latest notices from your school."}</p>
         </div>
-        <button
-          type="button"
-          disabled={!result}
-          onClick={() => { setResult(null); setVersion((value) => value + 1); }}
-          className="btn btn-secondary disabled:opacity-50"
-        >
-          <RefreshCw size={15} aria-hidden="true" /> Refresh
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!result} onClick={() => { setResult(null); setVersion((value) => value + 1); }} className="btn btn-ghost">
+            <RefreshCw size={15} aria-hidden="true" /> Refresh
+          </button>
+          {announcement && <Link className="btn btn-secondary" href={role === "parent" ? "/modules/notices?view=guardian" : "/modules/notices"}>View all notices</Link>}
+        </div>
       </header>
       <section className="card overflow-hidden" aria-label="Recent school notices">
         {!result ? <LoadingState variant="table" className="p-5 text-sm muted">Loading notices…</LoadingState>
           : "error" in result ? <p role="alert" className="p-5 text-sm text-danger">{result.error}</p>
-          : result.notices.length === 0 ? <p className="p-5 text-sm muted">{announcement ? "This announcement is no longer available." : "No notices are available right now."}</p>
+          : result.notices.length === 0 ? <p className="empty-state m-4">{announcement ? "This announcement is no longer available." : "No notices are available right now."}</p>
           : <div className="divide-y divide-[var(--border)]">
             {result.notices.map((notice) => (
               <article key={notice.id} className="space-y-2 break-words p-5">
-                <h2 className="font-bold">{notice.title}</h2>
+                <h2 className="section-title">{notice.title}</h2>
                 <time className="block text-xs muted" dateTime={notice.published_at}>
                   {publishDate.format(new Date(notice.published_at))}
                 </time>

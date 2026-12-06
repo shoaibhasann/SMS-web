@@ -65,6 +65,7 @@ describe("real school Library and Transport workspaces", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm book issue" }));
     await screen.findByText("Change saved.");
     expect(rpc).toHaveBeenCalledWith("issue_school_library_book", expect.objectContaining({ p_school_id: "school-a", p_book_id: book.id, p_student_id: student.id, p_due_date: "2026-12-20", p_issue_id: expect.any(String) }));
+    fireEvent.click(screen.getByRole("tab", { name: "Issues and returns" }));
     fireEvent.click(await screen.findByRole("button", { name: "Return Science" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("return_school_library_book", { p_school_id: "school-a", p_issue_id: loan.id }));
   });
@@ -74,7 +75,7 @@ describe("real school Library and Transport workspaces", () => {
     sessionStorage.setItem("sms:operations:actor:school-a", JSON.stringify(request));
     rpc.mockImplementation((name: string) => result(name === "get_school_library" ? library : loan));
     render(<SchoolOperationsWorkspace kind="library" role="admin" userId="actor" />);
-    await screen.findByText(/unconfirmed change is retained/);
+    await screen.findByText(/unconfirmed change is saved for retry/);
     expect(screen.getByRole("button", { name: "Add book" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Retry same change" }));
     await screen.findByText("Change saved.");
@@ -89,6 +90,7 @@ describe("real school Library and Transport workspaces", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));
     await screen.findByText("Change saved.");
     expect(rpc).toHaveBeenCalledWith("save_school_transport_route", expect.objectContaining({ p_route_id: route.id, p_expected_revision: 3, p_vehicle_id: vehicle.id, p_stops: ["School", "Central stop", "New stop"] }));
+    fireEvent.click(screen.getByRole("tab", { name: "Pupil assignments" }));
     fireEvent.click(await screen.findByRole("button", { name: "End assignment for Asha Ali" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("end_school_transport_assignment", { p_school_id: "school-a", p_assignment_id: assignment.id, p_source: "allocation" }));
   });

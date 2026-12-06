@@ -2,8 +2,6 @@ import Link from "next/link";
 import { Download, ShieldCheck } from "lucide-react";
 import { mfaPath } from "@/lib/auth/staff-mfa";
 
-const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold transition hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2";
-
 export function SchoolDataExport({ school }: { school: { id: string; name: string } }) {
   return (
     <details className="card min-w-0" aria-labelledby="school-data-export-heading">
@@ -18,10 +16,10 @@ export function SchoolDataExport({ school }: { school: { id: string; name: strin
           School Admin access and an authenticator-verified session are required.
         </p>
         <div className="flex flex-wrap gap-2">
-          <a className={action} href={`/api/school-data/export?school=${encodeURIComponent(school.id)}`} target="_blank" rel="noopener noreferrer">
+          <a className="btn btn-primary" href={`/api/school-data/export?school=${encodeURIComponent(school.id)}`} target="_blank" rel="noopener noreferrer">
             <Download size={16} aria-hidden="true" />Download archive
           </a>
-          <Link href={`${mfaPath("/modules/settings")}&stepup=1`} className={action} prefetch={false}>
+          <Link href={`${mfaPath("/modules/settings")}&stepup=1`} className="btn btn-secondary" prefetch={false}>
             <ShieldCheck size={16} aria-hidden="true" />Verify authenticator
           </Link>
         </div>

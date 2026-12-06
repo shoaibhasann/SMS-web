@@ -73,7 +73,11 @@ describe("family notification inbox", () => {
   });
   it("shows child gate preferences only on full Guardian Notifications", async () => {
     const view = render(<FamilyNotificationInbox userId={uid} role="parent" />); await screen.findByText("0 unread");
+    expect(screen.getByRole("tab", { name: "Inbox" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: "Gate alerts" }));
     expect(screen.getByRole("complementary", { name: "Gate preferences" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Inbox" }));
+    expect(load).toHaveBeenCalledTimes(1);
     view.rerender(<FamilyNotificationInbox userId={uid} role="parent" summary />); await screen.findByText("0 unread");
     expect(screen.queryByRole("complementary", { name: "Gate preferences" })).not.toBeInTheDocument();
     view.rerender(<FamilyNotificationInbox userId={uid} role="student" />); await screen.findByText("0 unread");

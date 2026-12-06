@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+
+import { useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { studentName, type AttendanceContext, type AttendanceStudent } from "@/lib/attendance/types";
 import { stageSectionPromotions, type PlacementYear } from "@/lib/students/placements";
@@ -11,7 +13,7 @@ type PromotionStudent = AttendanceStudent & { enrollment_id: string };
 
 const MAX_PUPILS = 200;
 const label = "block space-y-2 text-sm font-semibold";
-const button = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-60";
+const button = "btn btn-secondary";
 
 export function SectionPromotionDialog({
   client, source, currentYear, years, classes, sections, students, onClose, onBusyChange, onStaged,
@@ -27,7 +29,7 @@ export function SectionPromotionDialog({
   onBusyChange: (busy: boolean) => void;
   onStaged: (result: { staged: number; alreadyStaged: number }) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(true);
   const pending = useRef(false);
   const request = useRef<{ draft: string; id: string } | null>(null);
   const promotionYears = years.filter((year) => !year.is_current && year.start_date > currentYear.end_date);
@@ -39,10 +41,6 @@ export function SectionPromotionDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-  }, []);
 
   const destinationYear = promotionYears.find((year) => year.id === academicYearId);
   const destinationClass = classes.find((entry) => entry.id === classId);
@@ -61,6 +59,11 @@ export function SectionPromotionDialog({
     });
   }
 
+  function close() {
+    setOpen(false);
+    onClose();
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSave || pending.current) return;
@@ -74,7 +77,7 @@ export function SectionPromotionDialog({
       if (request.current?.draft !== draft) request.current = { draft, id: crypto.randomUUID() };
       const result = await stageSectionPromotions(client, source, enrollmentIds, { academicYearId, classId, sectionId }, reason, request.current.id);
       onStaged(result);
-      dialog.current?.close();
+      close();
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : "The promotion could not be confirmed.");
     } finally {
@@ -85,16 +88,11 @@ export function SectionPromotionDialog({
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="promotion-title" aria-describedby="promotion-description" onClose={onClose}
-      onCancel={(event) => { if (pending.current) event.preventDefault(); }}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--text)] shadow-xl backdrop:bg-slate-950/60 sm:p-6">
+    <WorkspaceDialog open={open} titleId="promotion-title" title="Promote this section"
+      descriptionId="promotion-description"
+      description={`Prepare the promotion of ${currentYear.name} · ${classes.find((entry) => entry.id === source.classId)?.name} · ${sections.find((entry) => entry.id === source.sectionId)?.name} to a later academic year. Untick students who should not move with the section.`}
+      locked={saving} wide onClose={() => { if (!pending.current) close(); }}>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-        <div className="space-y-1">
-          <h2 id="promotion-title" className="text-lg font-bold">Promote this section</h2>
-          <p id="promotion-description" className="text-sm muted">
-            Prepare the promotion of {currentYear.name} · {classes.find((entry) => entry.id === source.classId)?.name} · {sections.find((entry) => entry.id === source.sectionId)?.name} to a later academic year. Untick students who should not move with the section.
-          </p>
-        </div>
         <fieldset className="grid gap-3 sm:grid-cols-2" disabled={saving}>
           <legend className="sr-only">Destination placement</legend>
           <label className={`${label} sm:col-span-2`}>
@@ -142,7 +140,7 @@ export function SectionPromotionDialog({
               </li>
             ))}
           </ul>
-          {selected.length > MAX_PUPILS && <p className="text-sm text-red-700 dark:text-red-400">Promote at most {MAX_PUPILS} students at a time.</p>}
+          {selected.length > MAX_PUPILS && <p className="text-sm text-danger">Promote at most {MAX_PUPILS} students at a time.</p>}
         </fieldset>
         {destinationYear && destinationClass && destinationSection && (
           <div className="rounded-xl border border-[var(--border)] p-3 text-sm" aria-live="polite">
@@ -158,14 +156,14 @@ export function SectionPromotionDialog({
           <textarea className="field min-h-20" value={reason} onChange={(event) => setReason(event.target.value)}
             minLength={5} maxLength={300} required disabled={saving} />
         </label>
-        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={button} onClick={() => dialog.current?.close()} disabled={saving}>Cancel</button>
+          <button type="button" className={button} onClick={() => close()} disabled={saving}>Cancel</button>
           <button type="submit" disabled={saving || !canSave} className="btn btn-primary">
             {saving ? "Staging promotion…" : `Stage promotion for ${selected.length} student${selected.length === 1 ? "" : "s"}`}
           </button>
         </div>
       </form>
-    </dialog>
+    </WorkspaceDialog>
   );
 }

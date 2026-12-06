@@ -10,5 +10,5 @@ export function isManualPaymentMethod(value: unknown): value is ManualPaymentMet
 }
 
 export function manualPaymentLabel(value: string | null): string {
-  return manualPaymentMethods.find(([method]) => method === value)?.[1] ?? (value?.replaceAll("_", " ") || "—");
+  return manualPaymentMethods.find(([method]) => method === value)?.[1] ?? (value?.replaceAll("_", " ") || "Not recorded");
 }

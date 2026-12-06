@@ -113,8 +113,8 @@ export function AcademicSetupCsvImport({
 
   const template = `${config.header}\n${config.sample}\n`;
   return (
-    <details className="rounded-xl border border-[var(--border)] p-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer font-bold">Import {kind} from CSV</summary>
+    <details className="card p-4 sm:p-5" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="section-title cursor-pointer">Import {kind} from CSV</summary>
       <div className="mt-4 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-xl space-y-1 text-sm muted">
@@ -123,11 +123,11 @@ export function AcademicSetupCsvImport({
             {kind === "sections" && <p>Copy each class name exactly from the active Classes list.</p>}
             {kind === "subjects" && <p>Subject codes are optional. Leave the code column blank when unused.</p>}
           </div>
-          <a className="text-sm font-semibold text-blue-600 underline-offset-4 hover:underline dark:text-blue-400"
+          <a className="text-sm font-semibold text-[var(--primary)] underline-offset-4 hover:underline"
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(template)}`}
             download={`${kind}-template.csv`}>Download {kind} CSV template</a>
         </div>
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-within:ring-2 focus-within:ring-blue-500 has-[:disabled]:cursor-default has-[:disabled]:opacity-60">
+        <label className="btn btn-secondary cursor-pointer focus-within:outline-2 focus-within:outline-[var(--primary)] has-[:disabled]:cursor-default has-[:disabled]:opacity-60">
           <span>Choose {kind} CSV file</span>
           <input type="file" accept=".csv,text/csv" disabled={disabled || reading || importing || !setup}
             aria-label={`${config.label} CSV file`} className="sr-only" onChange={(event) => void selectFile(event)} />
@@ -137,16 +137,16 @@ export function AcademicSetupCsvImport({
           <div className="space-y-3">
             <p className="break-all text-sm font-semibold">{preview.fileName} · {rows.length} {rows.length === 1 ? "record" : "records"}</p>
             {issueCount > 0 && setup && !importing && !feedback && (
-              <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+              <p role="alert" className="text-sm text-danger">
                 {issueCount} {issueCount === 1 ? "row needs" : "rows need"} review. Fix the CSV and select it again.
               </p>
             )}
             <div tabIndex={0} role="region" aria-label={`${config.label} CSV preview`}
-              className="max-h-72 overflow-auto rounded-xl border border-[var(--border)]">
+              className="table-scroll max-h-72 rounded-[var(--radius)] border border-[var(--border)]">
               <table className="w-full min-w-[32rem] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-2)]">
                   <tr>
-                    <th scope="col" className="px-3 py-2">Data row</th>
+                    <th scope="col" className="numeric px-3 py-2">Data row</th>
                     <th scope="col" className="px-3 py-2">Name</th>
                     <th scope="col" className="px-3 py-2">{config.detailLabel}</th>
                     <th scope="col" className="px-3 py-2">Check</th>
@@ -155,12 +155,12 @@ export function AcademicSetupCsvImport({
                 <tbody className="divide-y divide-[var(--border)]">
                   {rows.map((row) => (
                     <tr key={row.rowNumber}>
-                      <td className="px-3 py-2 tabular-nums">{row.rowNumber}</td>
+                      <td className="numeric px-3 py-2">{row.rowNumber}</td>
                       <td className="max-w-48 break-words px-3 py-2 font-semibold">{row.name || "Not recorded"}</td>
                       <td className="max-w-40 break-words px-3 py-2">{row.detail || "Not recorded"}</td>
                       <td className="px-3 py-2">
-                        {feedback?.kind === "success" ? "Imported" : !setup ? "Checking…"
-                          : row.issue ? <span className="text-red-700 dark:text-red-400">{row.issue}</span> : "Ready"}
+                        {feedback?.kind === "success" ? <span className="badge text-success">Imported</span> : !setup ? "Checking…"
+                          : row.issue ? <span className="text-danger">{row.issue}</span> : <span className="badge text-success">Ready</span>}
                       </td>
                     </tr>
                   ))}
@@ -176,7 +176,7 @@ export function AcademicSetupCsvImport({
         )}
         {feedback && (
           <p role={feedback.kind === "success" ? "status" : "alert"}
-            className={feedback.kind === "success" ? "text-sm" : "text-sm text-red-700 dark:text-red-400"}>{feedback.text}</p>
+            className={`notice ${feedback.kind === "success" ? "notice-success" : "notice-error"}`}>{feedback.text}</p>
         )}
         <section aria-labelledby="academic-csv-history" className="space-y-2 border-t border-[var(--border)] pt-4">
           <h3 id="academic-csv-history" className="text-sm font-bold">Recent CSV imports</h3>

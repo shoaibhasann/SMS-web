@@ -28,7 +28,7 @@ it("lets a requester whose assignment was removed cancel their own pending reque
   });
   const user = userEvent.setup();
   render(<ResultPublicationWorkspace role="teacher" userId="teacher" />);
-  await user.click(await screen.findByRole("button", { name: "Open result snapshot" }));
+  await user.click(await screen.findByRole("button", { name: "View saved result" }));
   expect(await screen.findByText(/You can still cancel your pending request/)).toBeInTheDocument();
   await user.type(screen.getByLabelText("Cancellation reason"), "My assignment moved to another teacher");
   await user.click(screen.getByRole("button", { name: "Cancel publication request" }));
@@ -48,12 +48,12 @@ it("keeps neutral copy and a retry for a transient detail failure on the request
   });
   const user = userEvent.setup();
   render(<ResultPublicationWorkspace role="teacher" userId="teacher" />);
-  await user.click(await screen.findByRole("button", { name: "Open result snapshot" }));
-  expect(await screen.findByText(/The saved snapshot could not be loaded right now/)).toBeInTheDocument();
+  await user.click(await screen.findByRole("button", { name: "View saved result" }));
+  expect(await screen.findByText(/The saved result could not be loaded right now/)).toBeInTheDocument();
   expect(screen.queryByText(/teaching assignment for this assessment changed/)).not.toBeInTheDocument();
   expect(screen.getByLabelText("Cancellation reason")).toBeInTheDocument();
   fail = false;
-  await user.click(screen.getByRole("button", { name: "Retry loading snapshot" }));
+  await user.click(screen.getByRole("button", { name: "Retry loading result" }));
   expect(await screen.findByRole("button", { name: "Cancel publication request" })).toBeInTheDocument();
   expect(screen.queryByText(/could not be loaded right now/)).not.toBeInTheDocument();
 });

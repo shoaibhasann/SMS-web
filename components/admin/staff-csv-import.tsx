@@ -118,11 +118,11 @@ export function StaffCsvImport({
             Review up to {maxStaffImportRows} teaching and non-teaching records for the selected school.
             Use a unique employee ID for each person. Imports create directory entries. Teachers can be invited separately.
           </p>
-          <a className="text-sm font-semibold text-blue-600 underline-offset-4 hover:underline dark:text-blue-400"
+          <a className="btn btn-ghost btn-sm"
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(staffCsvTemplate)}`}
             download="staff-template.csv">Download staff CSV template</a>
         </div>
-        <label className={`inline-flex min-h-11 items-center rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-within:ring-2 focus-within:ring-blue-500 ${disabled || reading || !existingEmployeeIds ? "opacity-60" : "cursor-pointer"}`}>
+        <label className={`inline-flex min-h-11 items-center rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-within:ring-2 focus-within:ring-[var(--primary)] ${disabled || reading || !existingEmployeeIds ? "opacity-60" : "cursor-pointer"}`}>
           <span>Choose staff CSV file</span>
           <input type="file" accept=".csv,text/csv" disabled={disabled || reading || importing || !existingEmployeeIds}
             aria-label="Staff CSV file" className="sr-only" onChange={(event) => void selectFile(event)} />
@@ -133,16 +133,16 @@ export function StaffCsvImport({
           <div className="space-y-3">
             <p className="break-all text-sm font-semibold">{preview.fileName} · {rows.length} {rows.length === 1 ? "record" : "records"}</p>
             {issueCount > 0 && !importing && !feedback && (
-              <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+              <p role="alert" className="text-sm text-danger">
                 {issueCount} {issueCount === 1 ? "row needs" : "rows need"} review. Fix the CSV and select it again.
               </p>
             )}
             <div tabIndex={0} role="region" aria-label="Staff CSV preview"
-              className="max-h-72 overflow-auto rounded-xl border border-[var(--border)]">
+              className="table-scroll rounded-[var(--radius-sm)] border border-[var(--border)]">
               <table className="w-full min-w-[38rem] text-left text-sm">
-                <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-2)]">
+                <thead className="border-b border-[var(--border)]">
                   <tr>
-                    <th scope="col" className="px-3 py-2">Data row</th>
+                    <th scope="col" className="numeric px-3 py-2">Data row</th>
                     <th scope="col" className="px-3 py-2">Employee ID</th>
                     <th scope="col" className="px-3 py-2">Full name</th>
                     <th scope="col" className="px-3 py-2">Staff type</th>
@@ -152,13 +152,13 @@ export function StaffCsvImport({
                 <tbody className="divide-y divide-[var(--border)]">
                   {rows.map((row) => (
                     <tr key={row.rowNumber}>
-                      <td className="px-3 py-2 tabular-nums">{row.rowNumber}</td>
+                      <td className="numeric px-3 py-2">{row.rowNumber}</td>
                       <td className="max-w-40 break-words px-3 py-2 font-semibold">{row.employeeId || "Not recorded"}</td>
                       <td className="max-w-52 break-words px-3 py-2">{row.fullName || "Not recorded"}</td>
                       <td className="max-w-32 break-words px-3 py-2">{row.staffType || "Not recorded"}</td>
                       <td className="px-3 py-2">
                         {feedback?.kind === "success" ? "Imported"
-                          : row.issue ? <span className="text-red-700 dark:text-red-400">{row.issue}</span> : "Ready"}
+                          : row.issue ? <span className="text-danger">{row.issue}</span> : "Ready"}
                       </td>
                     </tr>
                   ))}
@@ -174,14 +174,14 @@ export function StaffCsvImport({
         )}
         {feedback && (
           <p role={feedback.kind === "success" ? "status" : "alert"}
-            className={feedback.kind === "success" ? "text-sm" : "text-sm text-red-700 dark:text-red-400"}>{feedback.text}</p>
+            className={feedback.kind === "success" ? "text-sm" : "text-sm text-danger"}>{feedback.text}</p>
         )}
 
         <section aria-labelledby="staff-csv-history" className="space-y-2 border-t border-[var(--border)] pt-4">
           <h3 id="staff-csv-history" className="text-sm font-bold">Recent CSV imports</h3>
           {historyError ? <p role="alert" className="text-sm muted">Import history could not be loaded. Reopen this panel to retry.</p>
             : !history ? <LoadingState variant="table" className="text-sm muted">Loading import history…</LoadingState>
-            : history.length === 0 ? <p className="text-sm muted">No staff CSV imports for this school.</p>
+            : history.length === 0 ? <p className="empty-state">No staff CSV imports for this school.</p>
             : <ul className="divide-y divide-[var(--border)]">
               {history.map((item) => (
                 <li key={item.request_id} className="flex flex-wrap justify-between gap-1 py-2 text-sm">

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, CheckCircle2, CircleAlert, History, RefreshCw, Save, ShieldCheck } from "lucide-react";
+import { CheckCircle2, CircleAlert, History, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { loadSchoolManagementAccess } from "@/lib/attendance/repository";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { SchoolStaffMfaPolicy } from "@/components/admin/school-staff-mfa-policy";
 import { SchoolAttendanceCalendar } from "@/components/admin/school-attendance-calendar";
 import { SchoolLateAlertSettings } from "@/components/admin/school-late-alert-settings";
@@ -14,8 +15,17 @@ import { SchoolDataExport } from "@/components/admin/school-data-export";
 import { loadSchoolSettings, saveSchoolSettings, schoolBoards, schoolDetails, SchoolSettingsError, validateSchoolDetails,
   type SchoolDetails, type SchoolSettings, type SchoolSettingsIntent } from "@/lib/admin/school-settings";
 
-const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold transition hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+const button = "btn btn-secondary";
 const primary = "btn btn-primary";
+const tabsId = "school-settings";
+const tabs = [
+  { id: "profile", label: "School profile" },
+  { id: "attendance", label: "Attendance" },
+  { id: "security", label: "Staff security" },
+  { id: "data", label: "School data" },
+] as const;
+type SettingsTab = (typeof tabs)[number]["id"];
+const attendanceHashes = ["#attendance-calendar", "#historical-calendar-import"];
 const formatDate = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
 const fieldLabels: Record<keyof SchoolDetails, string> = { name: "School name", board: "Education board", affiliation_no: "Affiliation number",
   address: "School address", city: "City", state: "State", pincode: "PIN code", phone: "School phone", email: "School email", website: "School website" };
@@ -38,6 +48,7 @@ function OwnSchoolSettings({ userId, profileOnly }: { userId: string; profileOnl
   const [policyLocked, setPolicyLocked] = useState(false);
   const [calendarLocked, setCalendarLocked] = useState(false);
   const [lateAlertsLocked, setLateAlertsLocked] = useState(false);
+  const [tab, setTab] = useState<SettingsTab>("profile");
 
   useEffect(() => {
     const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
@@ -58,36 +69,73 @@ function OwnSchoolSettings({ userId, profileOnly }: { userId: string; profileOnl
   }, [attempt, client, sessionChanged, userId]);
 
   const selected = access?.schools.find((school) => school.id === schoolId) ?? (access?.schools.length === 1 ? access.schools[0] : undefined);
+  useEffect(() => {
+    if (profileOnly || !selected) return;
+    let frame: number;
+    const openCalendar = () => {
+      if (!attendanceHashes.includes(window.location.hash)) return;
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => setTab("attendance"));
+    };
+    openCalendar();
+    window.addEventListener("hashchange", openCalendar);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", openCalendar);
+    };
+  }, [profileOnly, selected]);
+
+  useEffect(() => {
+    if (tab === "attendance" && attendanceHashes.includes(window.location.hash)) {
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.();
+    }
+  }, [tab, selected]);
+
+  function changeTab(nextTab: SettingsTab) {
+    if (nextTab !== "attendance" && attendanceHashes.includes(window.location.hash)) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    setTab(nextTab);
+  }
+
   return <div className="mx-auto max-w-6xl space-y-5">
     <header className="page-header">
-      <div className="flex items-start gap-3">
-        <div className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)] text-[var(--primary)]"><Building2 size={18} aria-hidden="true" /></div>
-        <div>
-          <h1 className="page-title">{profileOnly ? "School profile" : "School settings"}</h1>
-          <p className="page-description">{profileOnly ? "View and manage your school’s contact and affiliation details." : "Keep your school details current and follow the connected setup steps."}</p>
-        </div>
+      <div>
+        <h1 className="page-title">{profileOnly ? "School profile" : "School settings"}</h1>
+        <p className="page-description">{profileOnly ? "View and update school contact and affiliation details." : "Manage school details, attendance rules, staff security and school data."}</p>
       </div>
-      {!profileOnly && <a href="#attendance-calendar" className="btn btn-secondary">Calendar &amp; daily attendance rules</a>}
+      {!profileOnly && <a href="#attendance-calendar" className="btn btn-secondary" onClick={() => setTab("attendance")}>Calendar &amp; daily attendance rules</a>}
     </header>
     {sessionChanged ? <section className="card space-y-3 p-5"><p role="alert">Your sign-in changed. Reopen school settings after signing in.</p><Link href="/login" className={button}>Return to sign in</Link></section>
-      : error ? <section className="card space-y-3 p-5"><p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>
+      : error ? <section className="card space-y-3 p-5"><p role="alert" className="text-sm text-danger">{error}</p>
         <button type="button" className={button} onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry school access</button></section>
         : !access ? <LoadingState variant="form">Checking school settings access…</LoadingState>
           : <>
-            {access.schools.length !== 1 && <label className="card block space-y-2 p-4 text-sm font-semibold"><span>School</span>
+            {access.schools.length !== 1 && <label className="block max-w-sm space-y-2 text-sm font-semibold"><span>School</span>
               <select className="field" value={selected?.id ?? ""} disabled={locked || policyLocked || calendarLocked || lateAlertsLocked} onChange={(event) => setSchoolId(event.target.value)}>
                 <option value="">Choose a school</option>{access.schools.map((school) => <option value={school.id} key={school.id}>{school.name}</option>)}
               </select>
               {(locked || policyLocked || calendarLocked || lateAlertsLocked) && <span className="block text-xs font-normal muted">Finish or cancel the current edit before switching schools.</span>}
             </label>}
-            {selected && !profileOnly && <>
-              <SchoolDataImport school={selected} />
-              {access.schoolAdminIds?.includes(selected.id) && <SchoolDataExport school={selected} />}
-              <SchoolAttendanceCalendar client={client} schoolId={selected.id} userId={userId} onLock={setCalendarLocked} />
-              <SchoolLateAlertSettings key={`late-alerts:${selected.id}:${userId}`} schoolId={selected.id} userId={userId} onLock={setLateAlertsLocked} />
-            </>}
-            {selected && <SchoolEditor key={selected.id} client={client} schoolId={selected.id} userId={userId} onLock={setLocked} />}
-            {selected && !profileOnly && <SchoolStaffMfaPolicy key={`mfa-${selected.id}`} client={client} schoolId={selected.id} userId={userId} onLock={setPolicyLocked} />}
+            {selected && (profileOnly
+              ? <SchoolEditor key={selected.id} client={client} schoolId={selected.id} userId={userId} onLock={setLocked} />
+              : <>
+                <WorkspaceTabs id={tabsId} label="School settings" tabs={tabs} value={tab} onChange={changeTab} />
+                <WorkspaceTabPanel group={tabsId} tab="profile" activeTab={tab}>
+                  <SchoolEditor key={selected.id} client={client} schoolId={selected.id} userId={userId} onLock={setLocked} />
+                </WorkspaceTabPanel>
+                <WorkspaceTabPanel group={tabsId} tab="attendance" activeTab={tab} className="space-y-5">
+                  <SchoolAttendanceCalendar client={client} schoolId={selected.id} userId={userId} onLock={setCalendarLocked} />
+                  <SchoolLateAlertSettings key={`late-alerts:${selected.id}:${userId}`} schoolId={selected.id} userId={userId} onLock={setLateAlertsLocked} />
+                </WorkspaceTabPanel>
+                <WorkspaceTabPanel group={tabsId} tab="security" activeTab={tab}>
+                  <SchoolStaffMfaPolicy key={`mfa-${selected.id}`} client={client} schoolId={selected.id} userId={userId} onLock={setPolicyLocked} />
+                </WorkspaceTabPanel>
+                <WorkspaceTabPanel group={tabsId} tab="data" activeTab={tab} className="space-y-5">
+                  <SchoolDataImport school={selected} />
+                  {access.schoolAdminIds?.includes(selected.id) && <SchoolDataExport school={selected} />}
+                </WorkspaceTabPanel>
+              </>)}
           </>}
   </div>;
 }
@@ -168,20 +216,20 @@ function SchoolEditor({ client, schoolId, userId, onLock }: { client: Client; sc
   }
 
   if (!record && loading) return <LoadingState variant="form">Loading school settings…</LoadingState>;
-  if (!record) return <section className="card space-y-3 p-5"><p role="alert" className="text-sm text-red-700 dark:text-red-300">{loadError}</p><button className={button} type="button" onClick={reload}>Reload school settings</button></section>;
+  if (!record) return <section className="card space-y-3 p-5"><p role="alert" className="text-sm text-danger">{loadError}</p><button className={button} type="button" onClick={reload}>Reload school settings</button></section>;
   const values = editor?.details ?? record.school;
   const readonly = !editor || saving || Boolean(intent) || conflict;
   return <>
-    {loadError && <p role="alert" className="rounded-xl border border-red-500/30 p-4 text-sm text-red-700 dark:text-red-300">{loadError} The displayed record is the last verified version.</p>}
+    {loadError && <p role="alert" className="rounded-xl border border-[var(--danger)]/30 p-4 text-sm text-danger">{loadError} The displayed record is the last verified version.</p>}
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-5">
         <section className="card overflow-hidden" aria-labelledby="school-profile-heading" aria-busy={loading || saving}>
           <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] p-5">
             <div><h2 id="school-profile-heading" className="text-lg font-semibold">School details</h2><p className="mt-1 text-xs leading-5 muted">School code {record.school.code ?? "Not assigned"} · Revision {record.school.revision}</p></div>
-            {!editor && record.can_edit && <button type="button" className={button} disabled={loading || Boolean(loadError)} onClick={edit}>Edit school details</button>}
+            {!editor && record.can_edit && <button type="button" className={primary} disabled={loading || Boolean(loadError)} onClick={edit}>Edit school details</button>}
           </header>
           <div className="space-y-4 p-5">
-            <p className="flex items-start gap-2 text-xs leading-5 muted"><ShieldCheck size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{record.can_edit ? "Updates are school-scoped and saved with your change reason." : "Read-only access. A School Admin manages these school details."}</p>
+            <p className="flex items-start gap-2 text-xs leading-5 muted"><ShieldCheck size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{record.can_edit ? "Changes apply to this school and are saved with your reason." : "Read-only access. A school admin manages these details."}</p>
             <form aria-label="School details" className="space-y-4" onSubmit={save}>
               <fieldset disabled={readonly} className="grid min-w-0 gap-4 sm:grid-cols-2">
                 <label className="block min-w-0 space-y-2 text-sm font-semibold sm:col-span-2"><span>School name</span><input className="field" required minLength={2} maxLength={160} value={values.name} onChange={(event) => change("name", event.target.value)} /></label>
@@ -202,7 +250,7 @@ function SchoolEditor({ client, schoolId, userId, onLock }: { client: Client; sc
                   {!intent && <button type="button" className={button} disabled={saving} onClick={() => { setEditor(undefined); setNotice(undefined); setConflict(false); }}>Cancel editing</button>}
                 </div>
                 {intent && !saving && <p className="text-xs leading-5 muted">This save has an unknown outcome. Its fields and request stay fixed until the same save is confirmed.</p>}
-                {conflict && <section className="space-y-3 rounded-xl border border-amber-500/30 bg-[var(--surface-2)] p-4" aria-label="Compare school settings conflict">
+                {conflict && <section className="space-y-3 rounded-xl border border-[var(--attention)]/30 bg-[var(--surface-2)] p-4" aria-label="Compare school settings conflict">
                   <p className="text-sm leading-6">Your draft is kept. Reload saved settings to compare the latest version before saving again.</p>
                   <button type="button" className={button} disabled={loading} onClick={reload}>Reload saved settings for comparison</button>
                   {record.school.revision !== editor.revision && !loading && !loadError && <>
@@ -212,7 +260,7 @@ function SchoolEditor({ client, schoolId, userId, onLock }: { client: Client; sc
                   </>}
                 </section>}
               </>}
-              {notice && <p role={notice.error ? "alert" : "status"} className={`text-sm leading-6 ${notice.error ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300"}`}>{notice.text}</p>}
+              {notice && <p role={notice.error ? "alert" : "status"} className={`text-sm leading-6 ${notice.error ? "text-danger" : "text-success"}`}>{notice.text}</p>}
             </form>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4"><span className="text-xs muted">Timezone: {record.school.timezone}</span>
               <button type="button" className={button} disabled={saving || Boolean(intent) || loading} onClick={reload}><RefreshCw size={15} aria-hidden="true" />{loading ? "Reloading…" : "Reload school settings"}</button></div>
@@ -245,7 +293,7 @@ function SetupChecklist({ setup }: { setup: SchoolSettings["setup"] }) {
   ];
   return <section className="card min-w-0 overflow-hidden" aria-labelledby="school-setup-heading"><header className="border-b border-[var(--border)] p-5"><h2 id="school-setup-heading" className="text-lg font-semibold">Connected school setup</h2><p className="mt-2 text-sm leading-6 muted">Live records guide the next step. Each link opens the existing school workflow.</p></header>
     <ol className="divide-y divide-[var(--border)] px-5">{steps.map((step) => <li key={step.name} className="flex items-start gap-3 py-4">
-      {step.good ? <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" /> : <CircleAlert size={20} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />}
+      {step.good ? <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-success" aria-hidden="true" /> : <CircleAlert size={20} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />}
       <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{step.name}</h3><span className="text-[11px] font-semibold muted">{step.good ? "Records available" : "Needs review"}</span></div><p className="mt-1 text-xs leading-5 muted">{step.detail}</p><Link href={step.href} className="mt-1 inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open {step.name.toLowerCase()}</Link></div>
     </li>)}</ol>
     <footer className="space-y-2 border-t border-[var(--border)] bg-[var(--surface-2)] p-5 text-xs leading-5 muted"><p>These are setup signals for an existing school. They do not certify full onboarding, attendance policy or commercial readiness.</p><p>A new school and its first administrator must be provisioned by the platform operator.</p></footer>

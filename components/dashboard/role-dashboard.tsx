@@ -17,6 +17,7 @@ import {
   School,
 } from "lucide-react";
 import { DashboardActions, DashboardDateTitle, DashboardGreeting, DashboardIdentity, DashboardMetric, DashboardPanel, DashboardViewAll, AttendanceComposition, RecentLogChart } from "./dashboard-primitives";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { AppShell } from "@/components/layout/app-shell";
 import { createClient } from "@/lib/supabase/client";
 import type { UiRole } from "@/lib/auth/roles";
@@ -319,10 +320,10 @@ function ReceptionDashboard() {
 
   return (
     <div className="space-y-6 dashboard-role-flow">
-      <Header role="reception" subtitle="Quick access to school notices available to Reception." />
+      <Header role="reception" subtitle="Read the latest school notices for reception staff." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {links.map((link) => (
-          <Link key={link.href} href={link.href} className="card p-5 hover:bg-[var(--surface-2)]">
+          <Link key={link.href} href={link.href} className="card p-4 hover:bg-[var(--surface-2)] sm:p-5">
             <div className="font-bold">{link.label}</div>
             <div className="mt-1 text-sm muted">{link.detail}</div>
           </Link>
@@ -343,7 +344,12 @@ function toAttendanceChoice(item: EffectiveAttendanceAssignment): Assignment & E
   return { ...item, className: item.class_name, sectionName: item.section_name, subjectName: item.subject_name };
 }
 
+const teacherDashboardTabs = [
+  { id: "today", label: "Today" }, { id: "attendance", label: "Attendance" }, { id: "notices", label: "Notices" },
+] as const;
+
 function TeacherDashboard({ userId }: { userId: string }) {
+  const [tab, setTab] = useState<"today" | "attendance" | "notices">("today");
   const [supabase] = useState(createClient);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [teacher, setTeacher] = useState<TeacherRow | null>(null);
@@ -726,11 +732,11 @@ function TeacherDashboard({ userId }: { userId: string }) {
 
   const header = <>
       <DashboardGreeting title={`Welcome back, ${teacher?.full_name || "Teacher"}`} description="Your classes, school work and attendance in one place." href="/modules/attendance" action="Open attendance">
-        <button type="button" onClick={refresh} disabled={busy || attendanceLocked} className="btn btn-secondary"><RefreshCw size={15} className={busy ? "animate-spin" : ""} aria-hidden="true" />Refresh</button>
+        <button type="button" onClick={refresh} disabled={busy || attendanceLocked} className="btn btn-secondary"><RefreshCw size={15} className={busy ? "motion-safe:animate-spin" : ""} aria-hidden="true" />Refresh</button>
       </DashboardGreeting>
 
       {message && (
-        <div className={`rounded-2xl border p-4 text-sm ${message.toLowerCase().includes("failed") || message.toLowerCase().includes("could not") || message.toLowerCase().includes("error") ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"}`}>
+        <div className={`notice ${message.toLowerCase().includes("failed") || message.toLowerCase().includes("could not") || message.toLowerCase().includes("error") ? "notice-error" : "notice-success"}`}>
           {message}
         </div>
       )}
@@ -741,7 +747,8 @@ function TeacherDashboard({ userId }: { userId: string }) {
   return (
     <div className="space-y-6 dashboard-role-flow">
       {header}
-
+      <WorkspaceTabs id="teacher-work" label="Teacher dashboard sections" tabs={teacherDashboardTabs} value={tab} onChange={setTab} />
+      <WorkspaceTabPanel group="teacher-work" tab="today" activeTab={tab} className="space-y-6">
       <section aria-labelledby="teacher-overview-title">
         <div className="mb-3">
           <h2 id="teacher-overview-title" className="section-title">Today&apos;s Overview</h2>
@@ -796,7 +803,7 @@ function TeacherDashboard({ userId }: { userId: string }) {
             })}
           </div>
         ) : (
-          <div className="rounded-xl bg-[var(--surface-2)] p-5 text-sm muted">No teaching activity recorded for today.</div>
+          <div className="empty-state">No teaching activity recorded for today.</div>
         )}
       </Card>
 
@@ -816,7 +823,7 @@ function TeacherDashboard({ userId }: { userId: string }) {
                     {logActivities.length > 0 && <p className="mt-1 text-xs muted">{logActivities.map((activity) => `${formatActivityType(activity.activity_type)}: ${activity.title}`).join(" · ")}</p>}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {logActivities.length ? logActivities.slice(0, 2).map((activity) => <span key={activity.id} className="rounded-full bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300">{formatActivityType(activity.activity_type)}</span>) : <span className="rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-xs font-semibold">Academic Log</span>}
+                    {logActivities.length ? logActivities.slice(0, 2).map((activity) => <span key={activity.id} className="badge bg-[var(--primary-soft)] text-[var(--primary)]">{formatActivityType(activity.activity_type)}</span>) : <span className="rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-xs font-semibold">Academic Log</span>}
                     <span className={logStatusPill(log.status)}>{log.status === "draft" ? "Draft" : "Published"}</span>
                   </div>
                 </article>
@@ -827,6 +834,41 @@ function TeacherDashboard({ userId }: { userId: string }) {
       </Card>
 
       </div>
+
+        <Card title="Upcoming Tests & Recent Marks" icon={<ClipboardList size={18} />}>
+          <div className="grid gap-5 md:grid-cols-2">
+            <div>
+              <h3 className="text-sm font-semibold">Upcoming tests</h3>
+              <div className="mt-3 space-y-2">
+                {(upcomingAssessments ?? []).slice(0, 3).map((assessment) => {
+                  const assignment = assignments.find((item) => item.class_id === assessment.class_id && item.section_id === assessment.section_id && item.subject_id === assessment.subject_id);
+                  return (
+                    <div key={assessment.id} className="rounded-xl bg-[var(--surface-2)] p-3 text-sm">
+                      <div className="font-semibold">{assessment.name}</div>
+                      <div className="mt-1 text-xs muted">{displayDate(assessment.assessment_date)} · {assignment?.className ?? nameForClass(assessment.class_id)} {assignment?.sectionName ?? nameForSection(assessment.section_id)} · {assignment?.subjectName ?? nameForSubject(assessment.subject_id)}</div>
+                    </div>
+                  );
+                })}
+                {!upcomingAssessments ? <p role="alert" className="text-sm text-danger">Upcoming tests could not be loaded.</p>
+                  : !upcomingAssessments.length && <p className="text-sm muted">No upcoming tests scheduled.</p>}
+              </div>
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold">Recent marks</h3>
+              <div className="mt-3 space-y-2">
+                {recentMarks.slice(0, 3).map((mark) => (
+                  <div key={mark.id} className="rounded-xl bg-[var(--surface-2)] p-3 text-sm">
+                    <div className="font-semibold">{mark.studentName} · {mark.assessmentName}</div>
+                    <div className="mt-1 text-xs muted">{mark.marks} / {mark.maximum}</div>
+                  </div>
+                ))}
+                {!recentMarks.length && <p className="text-sm muted">No marks entered yet.</p>}
+              </div>
+            </div>
+          </div>
+        </Card>
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group="teacher-work" tab="attendance" activeTab={tab}>
       <Card title="Attendance & Missed Work" icon={<CalendarCheck size={18} />} preview={false}>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
@@ -868,7 +910,7 @@ function TeacherDashboard({ userId }: { userId: string }) {
               <div className="mt-3 space-y-2">
                 {assignments.slice(0, 6).map((a) => (
                   <div key={a.id} className="flex items-center gap-3 rounded-xl bg-[var(--surface-2)] p-3 text-sm">
-                    <GraduationCap size={17} className="shrink-0 text-blue-600" />
+                    <GraduationCap size={17} className="shrink-0 text-[var(--primary)]" />
                     <div className="min-w-0 flex-1">
                       <div className="font-semibold">{a.className} {a.sectionName}</div>
                       <div className="text-xs muted">{a.subjectName}{a.is_class_teacher ? " · Class Teacher" : ""}</div>
@@ -879,7 +921,7 @@ function TeacherDashboard({ userId }: { userId: string }) {
             </div>
             <div>
               <h3 className="mb-3 font-semibold">Record attendance</h3>
-              {attendanceUnverified && <p role="status" className="mb-3 text-sm text-amber-800 dark:text-amber-200">Attendance access could not be re-checked. Your register is kept and we will try again shortly.</p>}
+              {attendanceUnverified && <p role="status" className="mb-3 text-sm text-warning">Attendance access could not be re-checked. Your register is kept and we will try again shortly.</p>}
               {currentAssignment?.coverage_id && <p className="mb-3 text-sm muted">Temporary attendance coverage · {currentAssignment.starts_on} through {currentAssignment.ends_on} IST. Previous days are read-only.</p>}
               <fieldset disabled={busy}>
               <AttendanceEditor
@@ -902,50 +944,12 @@ function TeacherDashboard({ userId }: { userId: string }) {
         </div>
       </Card>
 
-        <Card title="Upcoming Tests & Recent Marks" icon={<ClipboardList size={18} />}>
-          <div className="grid gap-5 md:grid-cols-2">
-            <div>
-              <h3 className="text-sm font-semibold">Upcoming tests</h3>
-              <div className="mt-3 space-y-2">
-                {(upcomingAssessments ?? []).slice(0, 3).map((assessment) => {
-                  const assignment = assignments.find((item) => item.class_id === assessment.class_id && item.section_id === assessment.section_id && item.subject_id === assessment.subject_id);
-                  return (
-                    <div key={assessment.id} className="rounded-xl bg-[var(--surface-2)] p-3 text-sm">
-                      <div className="font-semibold">{assessment.name}</div>
-                      <div className="mt-1 text-xs muted">{displayDate(assessment.assessment_date)} · {assignment?.className ?? nameForClass(assessment.class_id)} {assignment?.sectionName ?? nameForSection(assessment.section_id)} · {assignment?.subjectName ?? nameForSubject(assessment.subject_id)}</div>
-                    </div>
-                  );
-                })}
-                {!upcomingAssessments ? <p role="alert" className="text-sm text-danger">Upcoming tests could not be loaded.</p>
-                  : !upcomingAssessments.length && <p className="text-sm muted">No upcoming tests scheduled.</p>}
-              </div>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold">Recent marks</h3>
-              <div className="mt-3 space-y-2">
-                {recentMarks.slice(0, 3).map((mark) => (
-                  <div key={mark.id} className="rounded-xl bg-[var(--surface-2)] p-3 text-sm">
-                    <div className="font-semibold">{mark.studentName} · {mark.assessmentName}</div>
-                    <div className="mt-1 text-xs muted">{mark.marks} / {mark.maximum}</div>
-                  </div>
-                ))}
-                {!recentMarks.length && <p className="text-sm muted">No marks entered yet.</p>}
-              </div>
-            </div>
-          </div>
-        </Card>
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group="teacher-work" tab="notices" activeTab={tab}>
+
         <Card title="Share a Notice" icon={<FileText size={18} />} preview={false}>
           <p className="text-sm muted">Notices go live immediately for students and guardians in your assigned classes. You can edit or withdraw your own notices: edits update family inboxes and withdrawing removes the notice, but a push alert already delivered to a phone cannot be recalled.</p>
-          <div className="mt-4 space-y-3">
-            <input value={noticeTitle} onChange={(e) => setNoticeTitle(e.target.value)} placeholder="Notice title" aria-label="Notice title" className="field" />
-            <textarea value={noticeContent} onChange={(e) => setNoticeContent(e.target.value)} placeholder="Notice content" aria-label="Notice content" className="field min-h-24" />
-            <div className="flex flex-wrap gap-2">
-              <button disabled={busy || attendanceLocked || !noticeTitle.trim() || !noticeContent.trim()} onClick={saveNotice} className="btn btn-primary"><Plus size={17} aria-hidden="true" /> {editingNotice ? "Save changes" : "Publish Notice"}</button>
-              {editingNotice && <button type="button" disabled={busy || attendanceLocked} onClick={() => { setEditingNotice(null); setNoticeTitle(""); setNoticeContent(""); }} className="rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-semibold">Cancel edit</button>}
-            </div>
-            {attendanceLocked && <p role="status" className="text-sm text-amber-800 dark:text-amber-200">Notice actions are paused while the attendance register is loading, saving or has unsaved marks. Save the attendance first.</p>}
-          </div>
-          <div className="mt-5 border-t border-[var(--border)] pt-4">
+          <div className="mt-4">
             <h3 className="text-sm font-semibold">Your recent notices</h3>
             {!teacherNotices ? <p role="alert" className="mt-2 text-sm text-danger">Your notices could not be loaded. Refresh to try again.</p> : <ul className="mt-2 space-y-2">
               {teacherNotices.slice(0, 4).map((notice) => (
@@ -955,15 +959,25 @@ function TeacherDashboard({ userId }: { userId: string }) {
                     <div className="mt-1 text-xs muted">{notice.published_at ? displayTimestamp(notice.published_at) : "Withdrawn"}</div>
                   </div>
                   {notice.published_at && <div className="flex gap-2">
-                    <button type="button" disabled={busy || attendanceLocked} aria-label={`Edit ${notice.title}`} onClick={() => editNotice(notice)} className="rounded-lg border border-[var(--border)] inline-flex min-h-10 items-center px-3 py-1.5 text-xs font-semibold">Edit</button>
-                    <button type="button" disabled={busy || attendanceLocked} aria-label={`Withdraw ${notice.title}`} onClick={() => withdrawNotice(notice)} className="rounded-lg border border-[var(--border)] inline-flex min-h-10 items-center px-3 py-1.5 text-xs font-semibold">Withdraw</button>
+                    <button type="button" disabled={busy || attendanceLocked} aria-label={`Edit ${notice.title}`} onClick={() => editNotice(notice)} className="btn btn-ghost btn-sm">Edit</button>
+                    <button type="button" disabled={busy || attendanceLocked} aria-label={`Withdraw ${notice.title}`} onClick={() => withdrawNotice(notice)} className="btn btn-danger btn-sm">Withdraw</button>
                   </div>}
                 </li>
               ))}
-              {!teacherNotices.length && <li className="text-sm muted">No notices published yet.</li>}
+              {!teacherNotices.length && <li className="empty-state">No notices published yet.</li>}
             </ul>}
           </div>
+          <div className="mt-5 grid gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-2">
+            <label className="block text-sm font-medium">Notice title<input value={noticeTitle} onChange={(e) => setNoticeTitle(e.target.value)} placeholder="Notice title" aria-label="Notice title" className="field" /></label>
+            <label className="block text-sm font-medium">Notice content<textarea value={noticeContent} onChange={(e) => setNoticeContent(e.target.value)} placeholder="Notice content" aria-label="Notice content" className="field min-h-24" /></label>
+            <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
+              <button disabled={busy || attendanceLocked || !noticeTitle.trim() || !noticeContent.trim()} onClick={saveNotice} className="btn btn-primary"><Plus size={17} aria-hidden="true" /> {editingNotice ? "Save changes" : "Publish notice"}</button>
+              {editingNotice && <button type="button" disabled={busy || attendanceLocked} onClick={() => { setEditingNotice(null); setNoticeTitle(""); setNoticeContent(""); }} className="btn btn-secondary">Cancel edit</button>}
+            </div>
+            {attendanceLocked && <p role="status" className="notice notice-warning sm:col-span-2">Notice actions are paused while the attendance register is loading, saving or has unsaved marks. Save the attendance first.</p>}
+          </div>
         </Card>
+      </WorkspaceTabPanel>
     </div>
   );
 }
@@ -1021,21 +1035,25 @@ async function loadStudentDashboardData(
   };
 }
 
-function FamilyFeeBalances({ rows, total, error, loading }: {
-  rows: FeeLedgerRow[]; total: number | null; error: boolean; loading: boolean;
+function FamilyFeeBalances({ rows, total, error, loading, href }: {
+  rows: FeeLedgerRow[]; total: number | null; error: boolean; loading: boolean; href: string;
 }) {
-  return <Card title="Fee balances" icon={<IndianRupee size={18} />}>
+  return <Card title="Fee balances" icon={<IndianRupee size={18} />} right={<DashboardViewAll href={href} prefetch={false}>Fee receipts</DashboardViewAll>}>
     {loading ? <LoadingState variant="list" className="text-sm muted">Loading fee balances…</LoadingState>
       : error ? <p role="alert" className="text-sm text-danger">Fee balances could not be loaded. Refresh to check the saved records.</p>
-        : !rows.length ? <p className="text-sm muted">No fee demands available.</p> : <>
-          <p className="mb-3 text-xs muted">Showing {rows.length} of {total} retained demands, outstanding first. Balances include approved fee changes and recorded-payment reversals.</p>
-          <ul aria-label="Fee balance preview" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        : !rows.length ? <p className="empty-state">No fee bills are available.</p> : <>
+          <p className="mb-3 text-xs muted">Showing {rows.length} of {total} fee bills, unpaid balances first. Balances include approved fee changes and payment reversals.</p>
+          <ul aria-label="Fee balance preview" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((fee) => <li key={fee.demand_id} className="min-w-0 space-y-3 rounded-xl bg-[var(--surface-2)] p-4">
               <div><h3 className="break-words text-sm font-semibold">{fee.fee_name}</h3>
                 <p className="mt-1 break-words text-xs muted">{fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "No billing period"}{fee.academic_year_name ? ` · ${fee.academic_year_name}` : ""}</p>
               </div>
               <dl className="space-y-2 text-sm">
-                {[["Net fee", fee.net_amount], ["Payments applied", fee.paid_amount], ["Outstanding", fee.balance]].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-1">
+                <div className="border-b border-[var(--border)] pb-3">
+                  <dt className="text-xs muted">Outstanding</dt>
+                  <dd className="mt-1 break-words text-2xl font-semibold tabular-nums">{fee.balance === null ? "Needs review" : formatFeeMoney(fee.balance)}</dd>
+                </div>
+                {[["Net fee", fee.net_amount], ["Payments applied", fee.paid_amount]].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-1">
                   <dt className="text-xs muted">{label}</dt><dd className="break-words font-semibold tabular-nums">{value === null ? "Needs review" : formatFeeMoney(value)}</dd>
                 </div>)}
               </dl>
@@ -1073,7 +1091,7 @@ function AttendanceHistory({ title, rows, error, loading }: {
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm muted">No attendance records available.</p>}
+        ) : <p className="empty-state">No attendance records available.</p>}
     </Card>
   );
 }
@@ -1085,7 +1103,7 @@ function FamilyLearningPreview({ logs, activities, loading = false, unavailable 
     {loading ? <LoadingState variant="list" label="Loading learning and class work…" /> : unavailable ? classWorkUnavailable : <>
     <div className="dashboard-learning-list">{activities.slice(0, 4).map((activity) => <article key={activity.id}><p className="text-sm font-semibold">{activity.activity_type.replaceAll("_", " ")}</p><h3 className="mt-1">{activity.title}</h3>{activity.due_date && <p>Due {displayDate(activity.due_date)}</p>}</article>)}</div>
     {!activities.length && <p className="dashboard-empty">No homework or activities have been shared for this class yet.</p>}
-    {logs.length > 0 && <div className="mt-4 border-t border-[var(--border)] pt-4"><p className="dashboard-caption">Latest class lesson</p><h3 className="mt-1 text-sm font-semibold">{logs[0].topic}</h3>{logs[0].summary && <p className="mt-1 text-xs leading-relaxed muted">{logs[0].summary}</p>}<p className="mt-2 text-xs muted">{displayDate(logs[0].log_date)} · {logs.length} recently loaded academic logs</p></div>}
+    {logs.length > 0 && <div className="mt-4 border-t border-[var(--border)] pt-4"><p className="dashboard-caption">Latest class lesson</p><h3 className="mt-1 text-sm font-semibold">{logs[0].topic}</h3>{logs[0].summary && <p className="mt-1 text-xs leading-relaxed muted">{logs[0].summary}</p>}<p className="mt-2 text-xs muted">{displayDate(logs[0].log_date)} · {logs.length} recent class logs</p></div>}
     </>}
   </Card>;
 }
@@ -1096,7 +1114,12 @@ function FamilyMissedWork({ logs, activities, attendance, loading = false, unava
   </Card>;
 }
 
+const familyDashboardTabs = [
+  { id: "day", label: "School day" }, { id: "attendance", label: "Attendance" }, { id: "fees", label: "Fees" },
+] as const;
+
 function StudentDashboard({ userId }: { userId: string }) {
+  const [tab, setTab] = useState<"day" | "attendance" | "fees">("day");
   const [supabase] = useState(createClient);
   const [summaryStudent, setSummaryStudent] = useState<FamilyStudent | null>(null);
   const [data, setData] = useState<StudentDashboardData>(emptyStudentDashboard);
@@ -1128,39 +1151,45 @@ function StudentDashboard({ userId }: { userId: string }) {
 
   return (
     <div className="dashboard-role-flow space-y-6">
-      <Header role="student" subtitle="Your learning, attendance and school tasks, ready for today." />
-      {message && <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">{message}</div>}
-      <DashboardIdentity label="My Profile & Class" loading={!student && !message} name={student ? nameOf(student) : "Student profile"} subtitle={student ? "Your verified school profile" : "Checking your school profile…"}
+      <Header role="student" subtitle="See your latest class work, attendance and fee balances." />
+      {message && <div role="alert" className="notice notice-error">{message}</div>}
+      <DashboardIdentity label="My Profile & Class" loading={!student && !message} name={student ? nameOf(student) : "Student profile"} subtitle={student ? "Your school profile" : "Checking your school profile…"}
         details={[{ label: "Admission", value: student?.admission_no ?? "Not recorded" }, { label: "Roll No.", value: enrollmentError ? "Unavailable" : enrollment?.roll_no ?? "Not recorded" },
           { label: "Class", value: enrollmentError ? "Unavailable" : enrollment?.classes?.name ?? "Not recorded" }, { label: "Section", value: enrollmentError ? "Unavailable" : enrollment?.sections?.name ?? "Not recorded" }]}
         />
-      <OfficialAttendanceSummary client={supabase} userId={userId} student={summaryStudent} role="student" loading={!summaryStudent && !message} />
-      <div className="dashboard-metrics">
-        <Stat label="Present or late" value={attendanceSavedCount(attendance)} tone="green" loading={!student && !message} />
-        <Stat label="Academic logs" value={logCount ?? "Unavailable"} context={logCount === null ? "Currently unavailable" : "Published this academic year"} loading={!student && !message} />
-        <Stat label="Homework & projects" value={learningError ? "Unavailable" : activities.length} context={learningError ? "Currently unavailable" : "From the latest 30 class logs"} tone="purple" loading={!student && !message} />
-        <Stat label="Fee records" value={feeCount ?? "Unavailable"} context={feesError ? "Currently unavailable" : "Fee demands on record"} tone="orange" loading={!student && !message} />
-      </div>
-      <div className="dashboard-bento">
-        <FamilyLearningPreview logs={logs} activities={activities} loading={!student && !message} unavailable={learningError} />
-        <AttendanceComposition rows={attendance} loading={!student && !message} unavailable={attendanceError} detail="Recent retained attendance records" href="/modules/attendance" />
-      </div>
-      <nav className="dashboard-quick-wide" aria-label="Student quick actions"><DashboardActions actions={[
-        { label: "My homework", href: "/modules/homework", icon: <NotebookPen size={16} /> },
-        { label: "Class timetable", href: "/modules/timetable", icon: <CalendarCheck size={16} /> },
-        { label: "Published results", href: "/modules/published-results", icon: <GraduationCap size={16} /> },
-        { label: "Fee receipts", href: "/modules/invoices", icon: <IndianRupee size={16} /> },
-      ]} /></nav>
-      <div className="dashboard-bento-even">
-        <AttendanceHistory title="Attendance History" rows={attendance.slice(0, 5)} error={attendanceError} loading={!student && !message} />
+      <WorkspaceTabs id="student-dashboard" label="Dashboard sections" tabs={familyDashboardTabs} value={tab} onChange={setTab} />
+      <WorkspaceTabPanel group="student-dashboard" tab="day" activeTab={tab} className="space-y-5">
+        <nav className="dashboard-quick-wide" aria-label="Student quick actions"><DashboardActions actions={[
+          { label: "My homework", href: "/modules/homework", icon: <NotebookPen size={16} /> },
+          { label: "Class timetable", href: "/modules/timetable", icon: <CalendarCheck size={16} /> },
+          { label: "Published results", href: "/modules/published-results", icon: <GraduationCap size={16} /> },
+          { label: "Fee receipts", href: "/modules/invoices", icon: <IndianRupee size={16} /> },
+        ]} /></nav>
+        <div className="dashboard-metrics">
+          <Stat label="Present or late" value={attendanceSavedCount(attendance)} tone="green" loading={!student && !message} />
+          <Stat label="Academic logs" value={logCount ?? "Unavailable"} context={logCount === null ? "Currently unavailable" : "Published this academic year"} loading={!student && !message} />
+          <Stat label="Homework & projects" value={learningError ? "Unavailable" : activities.length} context={learningError ? "Currently unavailable" : "From the latest 30 class logs"} tone="purple" loading={!student && !message} />
+          <Stat label="Fee records" value={feeCount ?? "Unavailable"} context={feesError ? "Currently unavailable" : "Fee bills on record"} tone="orange" loading={!student && !message} />
+        </div>
+        <div className="dashboard-bento">
+          <FamilyLearningPreview logs={logs} activities={activities} loading={!student && !message} unavailable={learningError} />
+          <AttendanceComposition rows={attendance} loading={!student && !message} unavailable={attendanceError} detail="Recent saved attendance" href="/modules/attendance" />
+        </div>
         <FamilyMissedWork logs={logs} activities={activities} attendance={attendance} loading={!student && !message} unavailable={learningError} />
-      </div>
-      <FamilyFeeBalances rows={fees} total={feeCount} error={feesError || Boolean(message && !student)} loading={!student && !message} />
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group="student-dashboard" tab="attendance" activeTab={tab} className="space-y-5">
+        <OfficialAttendanceSummary client={supabase} userId={userId} student={summaryStudent} role="student" loading={!summaryStudent && !message} />
+        <AttendanceHistory title="Attendance History" rows={attendance.slice(0, 5)} error={attendanceError} loading={!student && !message} />
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group="student-dashboard" tab="fees" activeTab={tab}>
+        <FamilyFeeBalances href="/modules/invoices" rows={fees} total={feeCount} error={feesError || Boolean(message && !student)} loading={!student && !message} />
+      </WorkspaceTabPanel>
     </div>
   );
 }
 
 function ParentDashboard({ userId }: { userId: string }) {
+  const [tab, setTab] = useState<"day" | "attendance" | "fees">("day");
   const [supabase] = useState(createClient);
   const [children, setChildren] = useState<FamilyStudent[]>([]);
   const [selected, setSelected] = useState("");
@@ -1212,41 +1241,46 @@ function ParentDashboard({ userId }: { userId: string }) {
 
   return (
     <div className="dashboard-role-flow space-y-6">
-      <Header role="parent" subtitle="A clear view of your child’s school day and the things that need your attention." />
-      {message && <div role="alert" className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4 text-sm text-blue-700 dark:text-blue-300">{message}</div>}
+      <Header role="parent" subtitle="See your child’s latest class work, attendance and fee balances." />
+      {message && <div role="alert" className="notice notice-error">{message}</div>}
       <section className="dashboard-panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" aria-label="Select Child">
-        <div className="min-w-0"><h2 className="text-sm font-semibold">Your children</h2><p className="mt-1 text-xs muted">Switch between verified school profiles.</p></div>
-        <div className="min-w-0 sm:w-80"><label className="sr-only" htmlFor="dashboard-parent-child">Select child</label><select id="dashboard-parent-child" value={selected} onChange={(e) => selectChild(e.target.value)} className="field" disabled={!children.length}>
+        <div className="min-w-0"><h2 className="text-sm font-semibold">Your children</h2><p className="mt-1 text-xs muted">Choose a child to see their school records.</p></div>
+        <div className="min-w-0 sm:w-80"><label className="mb-1 block text-sm font-medium" htmlFor="dashboard-parent-child">Select child</label><select id="dashboard-parent-child" value={selected} onChange={(e) => selectChild(e.target.value)} className="field" disabled={!children.length}>
           <option value="" disabled>Select child</option>{children.map((student) => <option key={student.id} value={student.id}>{nameOf(student)} · {student.admission_no}</option>)}
         </select></div>
       </section>
-      <DashboardIdentity label="Child Details" loading={!child && !message} name={child ? nameOf(child) : "Child profile"} subtitle={child ? "Verified linked student" : "Checking the selected child…"}
+      <DashboardIdentity label="Child Details" loading={!child && !message} name={child ? nameOf(child) : "Child profile"} subtitle={child ? "Linked student" : "Checking the selected child…"}
         details={[{ label: "Admission", value: child?.admission_no ?? "Not recorded" }, { label: "Roll No.", value: enrollmentError ? "Unavailable" : enrollment?.roll_no ?? "Not recorded" },
           { label: "Class", value: enrollmentError ? "Unavailable" : enrollment?.classes?.name ?? "Not recorded" }, { label: "Section", value: enrollmentError ? "Unavailable" : enrollment?.sections?.name ?? "Not recorded" }]}
         />
-      <OfficialAttendanceSummary client={supabase} userId={userId} student={summaryStudent} role="parent" loading={!summaryStudent && !message} />
-      <div className="dashboard-metrics">
-        <Stat label="Present or late" value={attendanceSavedCount(attendance)} tone="green" loading={!child && !message} />
-        <Stat label="Academic logs" value={logCount ?? "Unavailable"} context={logCount === null ? "Currently unavailable" : "Published this academic year"} loading={!child && !message} />
-        <Stat label="Homework & projects" value={learningError ? "Unavailable" : activities.length} context={learningError ? "Currently unavailable" : "From the latest 30 class logs"} tone="purple" loading={!child && !message} />
-        <Stat label="Fee records" value={feeCount ?? "Unavailable"} context={feesError ? "Currently unavailable" : "Fee demands on record"} tone="orange" loading={!child && !message} />
-      </div>
-      <div className="dashboard-bento">
-        <FamilyLearningPreview logs={logs} activities={activities} loading={!child && !message} unavailable={learningError} />
-        <AttendanceComposition rows={attendance} loading={!child && !message} unavailable={attendanceError} detail="Selected child · retained records" href={guardianAttendancePath} />
-      </div>
-      <GuardianAttendanceAlerts key={userId} userId={userId} summary />
-      <nav className="dashboard-quick-wide" aria-label="Guardian quick actions"><DashboardActions actions={[
-        { label: "Attendance history", href: guardianAttendancePath, icon: <CalendarCheck size={16} /> },
-        { label: "Class timetable", href: "/modules/timetable?view=guardian", icon: <Clock3 size={16} /> },
-        { label: "Published results", href: "/modules/published-results?view=guardian", icon: <GraduationCap size={16} /> },
-        { label: "Fee receipts", href: "/modules/invoices?view=guardian", icon: <IndianRupee size={16} /> },
-      ]} /></nav>
-      <div className="dashboard-bento-even">
-        <AttendanceHistory title="Attendance by Date" rows={attendance.slice(0, 5)} error={attendanceError} loading={!child && !message} />
+      <WorkspaceTabs id="parent-dashboard" label="Dashboard sections" tabs={familyDashboardTabs} value={tab} onChange={setTab} />
+      <WorkspaceTabPanel group="parent-dashboard" tab="day" activeTab={tab} className="space-y-5">
+        <nav className="dashboard-quick-wide" aria-label="Guardian quick actions"><DashboardActions actions={[
+          { label: "Attendance history", href: guardianAttendancePath, icon: <CalendarCheck size={16} /> },
+          { label: "Class timetable", href: "/modules/timetable?view=guardian", icon: <Clock3 size={16} /> },
+          { label: "Published results", href: "/modules/published-results?view=guardian", icon: <GraduationCap size={16} /> },
+          { label: "Fee receipts", href: "/modules/invoices?view=guardian", icon: <IndianRupee size={16} /> },
+        ]} /></nav>
+        <div className="dashboard-metrics">
+          <Stat label="Present or late" value={attendanceSavedCount(attendance)} tone="green" loading={!child && !message} />
+          <Stat label="Academic logs" value={logCount ?? "Unavailable"} context={logCount === null ? "Currently unavailable" : "Published this academic year"} loading={!child && !message} />
+          <Stat label="Homework & projects" value={learningError ? "Unavailable" : activities.length} context={learningError ? "Currently unavailable" : "From the latest 30 class logs"} tone="purple" loading={!child && !message} />
+          <Stat label="Fee records" value={feeCount ?? "Unavailable"} context={feesError ? "Currently unavailable" : "Fee bills on record"} tone="orange" loading={!child && !message} />
+        </div>
+        <div className="dashboard-bento">
+          <FamilyLearningPreview logs={logs} activities={activities} loading={!child && !message} unavailable={learningError} />
+          <AttendanceComposition rows={attendance} loading={!child && !message} unavailable={attendanceError} detail="Recent attendance for the selected child" href={guardianAttendancePath} />
+        </div>
         <FamilyMissedWork logs={logs} activities={activities} attendance={attendance} loading={!child && !message} unavailable={learningError} />
-      </div>
-      <FamilyFeeBalances rows={fees} total={feeCount} error={feesError || Boolean(message && !child)} loading={!child && !message} />
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group="parent-dashboard" tab="attendance" activeTab={tab} className="space-y-5">
+        <OfficialAttendanceSummary client={supabase} userId={userId} student={summaryStudent} role="parent" loading={!summaryStudent && !message} />
+        <AttendanceHistory title="Attendance by Date" rows={attendance.slice(0, 5)} error={attendanceError} loading={!child && !message} />
+        <GuardianAttendanceAlerts key={userId} userId={userId} summary />
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group="parent-dashboard" tab="fees" activeTab={tab}>
+        <FamilyFeeBalances href="/modules/invoices?view=guardian" rows={fees} total={feeCount} error={feesError || Boolean(message && !child)} loading={!child && !message} />
+      </WorkspaceTabPanel>
     </div>
   );
 }

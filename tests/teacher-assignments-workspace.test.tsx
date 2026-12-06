@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TeacherAssignmentsWorkspace } from "@/components/academic/teacher-assignments-workspace";
 
@@ -14,6 +14,8 @@ vi.mock("@/components/academic/substitute-coverage-workspace", () => ({
 describe("teacher assignments page", () => {
   it("refreshes the coverage panel after each confirmed assignment change", () => {
     render(<TeacherAssignmentsWorkspace userId="admin" showCoverage />);
+    expect(screen.getByRole("region", { name: "Teaching assignment workspace" })).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Substitute coverage" }));
     const coverage = screen.getByRole("region", { name: "Substitute attendance workspace" });
     expect(coverage).toHaveTextContent("admin:0");
     act(() => manager.onChanged?.()); expect(coverage).toHaveTextContent("admin:1");

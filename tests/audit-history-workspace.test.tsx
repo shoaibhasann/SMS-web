@@ -26,7 +26,7 @@ describe("read-only school audit workspace", () => {
   it("shows recorded evidence and coverage with labeled controls and no write actions", async () => {
     render(<AuditHistoryWorkspace userId="admin" />);
     expect(await screen.findByText("Leave requested")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Audit Logs" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Audit logs" })).toBeInTheDocument();
     expect(screen.getByText("Read-only history")).toBeInTheDocument();
     for (const name of ["From (IST)", "To (IST)", "Module"]) expect(screen.getByLabelText(name)).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "School" })).not.toBeInTheDocument();

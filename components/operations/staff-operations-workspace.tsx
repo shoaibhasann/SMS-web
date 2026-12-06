@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { BriefcaseBusiness, CalendarDays } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { loadSchoolManagementAccess } from "@/lib/attendance/repository";
 import { schoolDate } from "@/lib/attendance/types";
 import { createClient } from "@/lib/supabase/client";
@@ -23,6 +24,7 @@ const pageSize = 25;
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const label = (value: string) => value.replaceAll("_", " ");
+const hrTabs = [{ id: "staff", label: "Staff records" }, { id: "payroll", label: "Monthly payroll" }] as const;
 
 export function StaffOperationsWorkspace({ module, role, userId }: Props) {
   const [client] = useState(createClient);
@@ -32,8 +34,7 @@ export function StaffOperationsWorkspace({ module, role, userId }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [identityChanged, setIdentityChanged] = useState(false);
   const teacher = role === "teacher";
-  const title = module === "hr-payroll" ? "HR & Payroll" : teacher ? "My staff leave" : "Staff Leave Management";
-  const Icon = module === "hr-payroll" ? BriefcaseBusiness : CalendarDays;
+  const title = module === "hr-payroll" ? "HR and payroll" : teacher ? "My staff leave" : "Staff leave management";
 
   useEffect(() => {
     let active = true;
@@ -61,7 +62,7 @@ export function StaffOperationsWorkspace({ module, role, userId }: Props) {
   const schoolId = access?.schools?.find(school => school.id === selected)?.id
     ?? (access?.schools?.length === 1 ? access.schools[0].id : null);
   return <div className="space-y-5">
-    <header className="flex items-start gap-3"><Icon size={25} aria-hidden="true" className="mt-1 shrink-0 text-[var(--primary)]" />
+    <header className="page-header">
       <div><h1 className="page-title">{title}</h1>
         <p className="page-description">{module === "hr-payroll" ? "Manage staff records and monthly payroll." : teacher ? "Request time off and track decisions." : "Review staff time-off requests for your school."}</p></div>
     </header>
@@ -69,7 +70,7 @@ export function StaffOperationsWorkspace({ module, role, userId }: Props) {
       : access?.error ? <div className="card space-y-3 p-5"><p role="alert">{access.error}</p>
         <button type="button" className="btn btn-secondary" onClick={() => { setAccess(undefined); setAttempt(value => value + 1); }}>Retry</button></div>
       : !access ? <LoadingState variant="form">Checking school access…</LoadingState> : <>
-        {!teacher && access.schools?.length !== 1 && <div className="card p-4"><Field title="School"><select className="field" value={schoolId ?? ""} disabled={locked} onChange={event => setSelected(event.target.value)}>
+        {!teacher && access.schools?.length !== 1 && <div className="max-w-sm"><Field title="School"><select className="field" value={schoolId ?? ""} disabled={locked} onChange={event => setSelected(event.target.value)}>
           <option value="">Choose a school</option>
           {access.schools?.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
         </select></Field></div>}
@@ -85,16 +86,19 @@ function StaffRecords({ client, schoolId, userId, mode, onLock }: Scope & { mode
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState(() => schoolDate().slice(0, 7));
   const [payrollMonth, setPayrollMonth] = useState(month);
+  const [tab, setTab] = useState<(typeof hrTabs)[number]["id"]>("staff");
   const refresh = () => setRevision(value => value + 1);
 
   useEffect(() => { onLock(Boolean(editor)); return () => onLock(false); }, [editor, onLock]);
 
   return <>
-    <p role="status" className={notice ? "rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-medium" : "sr-only"}>{notice}</p>
+    <p role="status" className={notice ? "notice notice-success" : "sr-only"}>{notice}</p>
     {mode === "hr-payroll" ? <>
+      <WorkspaceTabs id="hr-records" label="HR and payroll" tabs={hrTabs} value={tab} onChange={setTab} />
+      <WorkspaceTabPanel group="hr-records" tab="staff" activeTab={tab}>
       <section className="card space-y-4 p-5" aria-labelledby="hr-staff-title">
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="hr-staff-title" className="text-lg font-bold">Staff records</h2>
-          <button type="button" className="btn btn-primary" onClick={() => setEditor({ kind: "employee" })}>Add employee</button></div>
+          <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={() => setEditor({ kind: "employee" })}>Add employee</button></div>
         <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); setQuery(String(new FormData(event.currentTarget).get("query") ?? "").trim()); }}>
           <Field title="Employee name or code"><input className="field" name="query" maxLength={120} type="search" /></Field>
           <button type="submit" className="btn btn-secondary">Search</button>
@@ -102,11 +106,14 @@ function StaffRecords({ client, schoolId, userId, mode, onLock }: Scope & { mode
         <Rows<Employee> key={`employees:${query}:${revision}`} client={client} rpc="list_school_hr_employees" schoolId={schoolId}
           filter={{ p_query: query }} empty="No matching employee records." render={employee => <>
             <div><h3 className="font-semibold">{employee.full_name}</h3><p className="mt-1 text-sm muted">{[employee.employee_id, employee.designation, employee.department].filter(Boolean).join(" · ")}</p></div>
-            <div className="flex flex-wrap items-center gap-2"><span className="text-sm muted capitalize">{label(employee.status)} · {money.format(employee.salary)}</span>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditor({ kind: "employee", employee })}>Edit employee</button>
-              {employee.status === "active" && <button type="button" className="btn btn-secondary" onClick={() => setEditor({ kind: "payroll", employee, month: payrollMonth })}>New payroll draft</button>}</div>
+            <div className="flex flex-wrap items-center gap-2"><span className={`badge capitalize ${employee.status === "active" ? "text-success" : ""}`}>{label(employee.status)}</span>
+              <span className="text-right text-sm tabular-nums">{money.format(employee.salary)}</span>
+              <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => setEditor({ kind: "employee", employee })}>Edit employee</button>
+              {employee.status === "active" && <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => setEditor({ kind: "payroll", employee, month: payrollMonth })}>New payroll draft</button>}</div>
           </>} />
       </section>
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group="hr-records" tab="payroll" activeTab={tab}>
       <section className="card space-y-4 p-5" aria-labelledby="hr-payroll-title">
         <h2 id="hr-payroll-title" className="text-lg font-bold">Monthly payroll</h2>
         <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); setPayrollMonth(month); }}>
@@ -115,28 +122,30 @@ function StaffRecords({ client, schoolId, userId, mode, onLock }: Scope & { mode
         </form>
         <Rows<Payroll> key={`payroll:${payrollMonth}:${revision}`} client={client} rpc="list_school_hr_payroll" schoolId={schoolId}
           filter={{ p_month: payrollMonth + "-01" }} empty="No payroll records for this month." render={payroll => <>
-            <div><h3 className="font-semibold">{payroll.full_name} · {money.format(payroll.net_salary)}</h3>
+            <div><h3 className="font-semibold">{payroll.full_name}</h3>
               <p className="mt-1 text-sm muted">Gross {money.format(payroll.gross_salary)} · Deductions {money.format(payroll.deductions)}</p></div>
-            <div className="flex flex-wrap items-center gap-2"><span className="text-sm muted capitalize">{payroll.status}</span>
-              {payroll.status === "draft" && <button type="button" className="btn btn-secondary" onClick={() => setEditor({ kind: "payroll", payroll, month: payrollMonth })}>Edit draft</button>}
-              {payroll.status !== "paid" && <button type="button" className="btn btn-secondary" onClick={() => setEditor({ kind: "payroll-status", payroll, status: payroll.status === "draft" ? "processed" : "paid" })}>{payroll.status === "draft" ? "Mark processed" : "Record payment"}</button>}</div>
+            <div className="flex flex-wrap items-center gap-2"><span className={`badge capitalize ${payroll.status === "paid" ? "text-success" : ""}`}>{payroll.status}</span>
+              <span className="text-right text-sm tabular-nums">{money.format(payroll.net_salary)}</span>
+              {payroll.status === "draft" && <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => setEditor({ kind: "payroll", payroll, month: payrollMonth })}>Edit draft</button>}
+              {payroll.status !== "paid" && <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => setEditor({ kind: "payroll-status", payroll, status: payroll.status === "draft" ? "processed" : "paid" })}>{payroll.status === "draft" ? "Mark processed" : "Record payment"}</button>}</div>
           </>} />
       </section>
+      </WorkspaceTabPanel>
     </> : <section className="card space-y-4 p-5" aria-labelledby="leave-title">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="leave-title" className="text-lg font-bold">{schoolId ? "Staff requests" : "My requests"}</h2>
-        {schoolId === null && <button type="button" className="btn btn-primary" onClick={() => setEditor({ kind: "leave" })}>Request leave</button>}</div>
+        {schoolId === null && <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={() => setEditor({ kind: "leave" })}>Request leave</button>}</div>
       <Rows<Leave> key={revision} client={client} rpc="list_school_staff_leave" schoolId={schoolId} empty="No staff leave requests yet." render={leave => <>
         <div className="min-w-0"><h3 className="font-semibold capitalize">{schoolId && `${leave.full_name} · `}{label(leave.leave_type)}</h3>
           <p className="mt-1 text-sm muted">{date.format(new Date(leave.from_date))} to {date.format(new Date(leave.to_date))}</p>
           {leave.reason && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{leave.reason}</p>}
           {leave.review_note && <p className="mt-2 whitespace-pre-wrap break-words text-sm muted">{leave.review_note}</p>}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2"><span className="text-sm muted capitalize">{leave.status}</span>
+        <div className="flex flex-wrap items-center gap-2"><span className={`badge capitalize ${leave.status === "approved" ? "text-success" : leave.status === "pending" ? "text-warning" : ""}`}>{leave.status}</span>
           {leave.status === "pending" && (schoolId === null
-            ? <button type="button" className="btn btn-secondary" onClick={() => setEditor({ kind: "decision", leave, status: "cancelled" })}>Cancel request</button>
+            ? <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => setEditor({ kind: "decision", leave, status: "cancelled" })}>Cancel request</button>
             : leave.requested_by !== userId && <>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditor({ kind: "decision", leave, status: "rejected" })}>Reject</button>
-              <button type="button" className="btn btn-primary" onClick={() => setEditor({ kind: "decision", leave, status: "approved" })}>Approve</button>
+              <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => setEditor({ kind: "decision", leave, status: "rejected" })}>Reject</button>
+              <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => setEditor({ kind: "decision", leave, status: "approved" })}>Approve</button>
             </>)}</div>
       </>} />
     </section>}
@@ -173,7 +182,7 @@ function Rows<T extends { id: string }>({ client, rpc, schoolId, filter, empty, 
   return error ? <div className="space-y-2"><p role="alert">{error}</p><button type="button" className="btn btn-secondary" onClick={() => load(offset)}>Retry</button></div>
     : !rows ? <LoadingState variant="list">Loading records…</LoadingState> : <>
       {rows.length ? <ul className="divide-y divide-[var(--border)]">{rows.slice(0, pageSize).map(row => <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 py-3">{render(row)}</li>)}</ul>
-        : <p className="text-sm muted">{empty}</p>}
+        : <p className="empty-state">{empty}</p>}
       {(offset > 0 || rows.length > pageSize) && <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-secondary" onClick={() => load(Math.max(0, offset - pageSize))} disabled={!offset}>Previous</button>
         <button type="button" className="btn btn-secondary" onClick={() => load(offset + pageSize)} disabled={rows.length <= pageSize}>Next</button>
@@ -188,14 +197,12 @@ function Field({ title, children }: { title: string; children: ReactNode }) {
 function StaffDialog({ editor, client, schoolId, userId, onSaved, onClose, onRefresh }: Scope & {
   editor: Editor; onSaved(message: string): void; onClose(): void; onRefresh(): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const busy = useRef(false);
   const active = useRef(true);
   const requestId = useRef<string>(null);
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<Request>();
   const [error, setError] = useState("");
-  const titleId = useId();
   const title = editor.kind === "employee" ? editor.employee ? "Edit employee" : "Add employee"
     : editor.kind === "payroll" ? editor.payroll ? "Edit payroll draft" : "New payroll draft"
       : editor.kind === "payroll-status" ? editor.status === "paid" ? "Record payment" : "Mark payroll processed"
@@ -203,9 +210,7 @@ function StaffDialog({ editor, client, schoolId, userId, onSaved, onClose, onRef
 
   useEffect(() => {
     active.current = true;
-    const node = dialog.current;
-    node?.showModal();
-    return () => { active.current = false; node?.close(); };
+    return () => { active.current = false; };
   }, []);
 
   function dismiss() {
@@ -246,16 +251,13 @@ function StaffDialog({ editor, client, schoolId, userId, onSaved, onClose, onRef
     }
   }
 
-  return <dialog ref={dialog} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); dismiss(); }}
-    className="card fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-auto border border-[var(--border)] p-5 backdrop:bg-slate-950/60 sm:p-6">
-    <div className="mb-4 flex items-start justify-between gap-3"><h2 className="text-lg font-bold" id={titleId}>{title}</h2>
-      <button type="button" className="btn btn-secondary" onClick={dismiss} disabled={saving}>Close</button></div>
+  return <WorkspaceDialog open title={title} locked={saving} onClose={dismiss}>
     <form className="space-y-4" onSubmit={save}>
-      <fieldset className="min-w-0 space-y-3" disabled={saving || Boolean(pending)}><EditorFields editor={editor} /></fieldset>
+      <fieldset className="grid min-w-0 gap-3 sm:grid-cols-2 [&>p]:col-span-full" disabled={saving || Boolean(pending)}><EditorFields editor={editor} /></fieldset>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? "Saving…" : pending ? "Retry save" : editor.kind === "leave" ? "Submit request" : "Confirm and save"}</button>
+      <button type="submit" className={editor.kind === "decision" && editor.status !== "approved" ? "btn btn-danger-solid" : "btn btn-primary"} disabled={saving}>{saving ? "Saving…" : pending ? "Retry save" : editor.kind === "leave" ? "Submit request" : "Confirm and save"}</button>
     </form>
-  </dialog>;
+  </WorkspaceDialog>;
 }
 
 function EditorFields({ editor }: { editor: Editor }) {

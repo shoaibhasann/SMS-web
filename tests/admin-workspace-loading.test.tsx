@@ -74,6 +74,7 @@ it("reads academic setup only for the authorized school and ignores old browser 
   });
   expect(renderToString(<AdminAcademicSetupWorkspace userId="admin" />)).not.toContain("Stored demo year");
   render(<AdminAcademicSetupWorkspace userId="admin" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Academic years" }));
   expect(await screen.findByText("Current school year")).toBeInTheDocument();
   expect(screen.queryByText("Stored demo year")).not.toBeInTheDocument();
   expect(db.calls.filter(({ table }) => ["academic_years", "classes", "sections", "subjects"].includes(table)))
@@ -157,10 +158,10 @@ describe("school-scoped asynchronous workspace reads", () => {
     const view = render(<AdminPeopleWorkspace mode="students" />);
     await waitFor(() => expect(db.calls.some((request) => request.table === "students")).toBe(true));
     view.rerender(<AdminPeopleWorkspace mode="teachers" />);
-    await screen.findByText("No teachers & staff found for this school.");
+    await screen.findByText("No staff found for this school.");
     await act(async () => { old.resolve(result([{ id: "old", first_name: "Old pupil", status: "active" }])); await old.promise; });
     expect(screen.queryByText("Old pupil")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Teachers & Staff" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Staff" })).toBeInTheDocument();
   });
 
   it("does not query assignments with an empty year when no current academic year exists", async () => {

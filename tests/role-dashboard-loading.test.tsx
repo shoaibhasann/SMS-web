@@ -191,6 +191,7 @@ describe("dashboard loading presentation", () => {
     render(<RoleDashboard role={role} schoolId="school" userId={`${role}-user`} />);
     await waitFor(() => expect(officialAttendance).toHaveBeenLastCalledWith(expect.objectContaining({ userId: `${role}-user`, role,
       student: expect.objectContaining({ id: role === "parent" ? "a" : "current", school_id: "school" }), loading: false })));
+    fireEvent.click(screen.getByRole("tab", { name: "Attendance" }));
     expect(screen.getByRole("region", { name: "Official attendance test panel" })).toBeInTheDocument();
     if (role === "parent") {
       fireEvent.change(screen.getByRole("combobox", { name: "Select child" }), { target: { value: "b" } });
@@ -204,7 +205,7 @@ describe("dashboard loading presentation", () => {
     expect(screen.queryByText("0%")).not.toBeInTheDocument();
     expect(screen.queryByText("No missed academic work found.")).not.toBeInTheDocument();
     expect(screen.queryByText("No homework or activities have been shared for this class yet.")).not.toBeInTheDocument();
-    expect(screen.queryByText("No fee demands available.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No fee bills are available.")).not.toBeInTheDocument();
     expect(screen.queryByText("Student current")).not.toBeInTheDocument();
   });
 
@@ -277,6 +278,7 @@ describe("student and parent attendance", () => {
       subject_id: "source-subject", is_class_teacher: true, class_name: "Covered Class", section_name: "A", subject_name: "English",
       coverage_id: "coverage", starts_on: "2026-11-05", ends_on: "2026-11-07" }]);
     render(<RoleDashboard role="teacher" schoolId="school" userId="substitute-user" />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Attendance" }));
     await screen.findByText("Covered Class A");
     expect(screen.getByText("Temporary cover")).toBeInTheDocument();
     expect(screen.queryByRole("radiogroup", { name: "Attendance class" })).not.toBeInTheDocument();
@@ -332,6 +334,7 @@ describe("student and parent attendance", () => {
 
     render(<RoleDashboard role={role} schoolId="dashboard-school" userId={userId} />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Attendance" }));
     const attendanceCard = attendanceHistory(title);
     await attendanceCard.findByText("Half Day");
     expect(screen.getByText(`Class ${studentId}`)).toBeInTheDocument();
@@ -372,7 +375,9 @@ describe("student and parent attendance", () => {
     };
 
     render(<RoleDashboard role={role} schoolId="school" userId={userId} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Attendance" }));
     await attendanceHistory(title).findByText("Late");
+    fireEvent.click(screen.getByRole("tab", { name: "Fees" }));
     expect(screen.getByText(/2026-03/)).toBeInTheDocument();
     expect(screen.queryByText("old-roll")).not.toBeInTheDocument();
     expect(screen.queryByText("legacy-roll")).not.toBeInTheDocument();
@@ -408,6 +413,7 @@ describe("student and parent attendance", () => {
 
     render(<RoleDashboard role="student" schoolId="school" userId="student-user" />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Attendance" }));
     const history = attendanceHistory("Attendance History");
     const status = await history.findByText(message);
     if (response.error) {
@@ -493,6 +499,7 @@ describe("teacher dashboard attendance draft", () => {
       return result([]);
     };
     render(<RoleDashboard role="teacher" schoolId="school" userId="teacher-user" />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Attendance" }));
     await screen.findByText("Class 6 A");
     await waitFor(() => expect(lastEditor().context).not.toBeNull());
     act(() => lastEditor().onLockChange(true));
@@ -720,6 +727,7 @@ describe("canonical dashboard finance", () => {
     resolveQuery = (query) => role === "parent" ? parentResolver(query)
       : query.table === "students" ? result(student(pupil)) : academicResult(query);
     render(<RoleDashboard role={role} schoolId="school" userId={userId} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Fees" }));
     await feeBalances().findByText("₹900.00");
     expect(feeBalances().getByText("₹350.00")).toBeInTheDocument();
     expect(feeBalances().getByText("₹550.00")).toBeInTheDocument();
@@ -736,7 +744,8 @@ describe("canonical dashboard finance", () => {
       summary: { ...first.summary, demand_count: 81 } });
     resolveQuery = (query) => query.table === "students" ? result(student("current")) : academicResult(query);
     render(<RoleDashboard role="student" schoolId="school" userId="student-user" />);
-    await feeBalances().findByText(/Showing 4 of 81 retained demands/);
+    fireEvent.click(screen.getByRole("tab", { name: "Fees" }));
+    await feeBalances().findByText(/Showing 4 of 81 fee bills/);
     expect(feeBalances().getAllByRole("listitem")).toHaveLength(4);
     expect(within(screen.getByText("Fee records", { exact: true }).parentElement!).getByText("81")).toBeInTheDocument();
   });
@@ -749,9 +758,10 @@ describe("canonical dashboard finance", () => {
     resolveQuery = (query) => role === "parent" ? parentResolver(query)
       : query.table === "students" ? result(student("current")) : academicResult(query);
     render(<RoleDashboard role={role} schoolId="school" userId={userId} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Fees" }));
     await feeBalances().findByRole("alert");
     expect(feeBalances().getByRole("alert")).toHaveTextContent("Fee balances could not be loaded");
-    expect(feeBalances().queryByText("No fee demands available.")).not.toBeInTheDocument();
+    expect(feeBalances().queryByText("No fee bills are available.")).not.toBeInTheDocument();
     expect(feeBalances().queryByRole("list")).not.toBeInTheDocument();
     expect(within(screen.getByText("Fee records", { exact: true }).parentElement!).getByText("Unavailable")).toBeInTheDocument();
     expect(within(screen.getByText("Fee records", { exact: true }).parentElement!).getByText("Currently unavailable")).toBeInTheDocument();
@@ -763,6 +773,7 @@ describe("canonical dashboard finance", () => {
     familyFeeLedger.mockResolvedValue({ ...inconsistent, summary: { ...inconsistent.summary, invalid_count: 1 } });
     resolveQuery = (query) => query.table === "students" ? result(student("current")) : academicResult(query);
     render(<RoleDashboard role="student" schoolId="school" userId="student-user" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Fees" }));
     await feeBalances().findByText("review required");
     expect(feeBalances().getAllByText("Needs review")).toHaveLength(3);
     expect(feeBalances().queryByText("₹0.00")).not.toBeInTheDocument();
@@ -777,6 +788,7 @@ describe("canonical dashboard finance", () => {
       : next.promise);
     resolveQuery = parentResolver;
     render(<RoleDashboard role="parent" schoolId="school" userId="parent-user" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Fees" }));
     await feeBalances().findByText("₹911.00");
     fireEvent.change(screen.getByRole("combobox", { name: "Select child" }), { target: { value: "b" } });
     expect(feeBalances().queryByText("₹911.00")).not.toBeInTheDocument();
@@ -798,6 +810,7 @@ describe("canonical dashboard finance", () => {
     const view = render(<RoleDashboard role="student" schoolId="school" userId="old-user" />);
     await waitFor(() => expect(familyFeeLedger).toHaveBeenCalledWith(client, "old", 4, 0));
     view.rerender(<RoleDashboard role="student" schoolId="school" userId="current-user" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Fees" }));
     await feeBalances().findByText("₹822.00");
     await act(async () => { old.resolve(feeLedger("old", { net_amount: "999.00" })); });
     expect(feeBalances().queryByText("₹999.00")).not.toBeInTheDocument();

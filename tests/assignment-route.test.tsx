@@ -562,8 +562,13 @@ describe("teaching assignment route", () => {
     render(<ModulePage />);
     await screen.findByRole("region", { name: "Teaching assignment workspace" });
     expect(screen.getByRole("main", { name: `${uiRole} shell` })).toBeInTheDocument();
-    if (uiRole === "teacher") expect(screen.queryByRole("region", { name: "Substitute attendance workspace" })).not.toBeInTheDocument();
-    else expect(screen.getByRole("region", { name: "Substitute attendance workspace" })).toHaveTextContent("actor");
+    if (uiRole === "teacher") {
+      expect(screen.queryByRole("tab", { name: "Substitute coverage" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Substitute attendance workspace" })).not.toBeInTheDocument();
+    } else {
+      fireEvent.click(screen.getByRole("tab", { name: "Substitute coverage" }));
+      expect(screen.getByRole("region", { name: "Substitute attendance workspace" })).toHaveTextContent("actor");
+    }
     expect(readRoles).toHaveBeenCalledWith("user_id", "actor");
   });
 

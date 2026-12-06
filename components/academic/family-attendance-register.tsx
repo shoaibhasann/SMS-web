@@ -4,7 +4,7 @@ import Link from "next/link";
 import { guardianContactPath } from "@/lib/auth/redirect";
 import { GuardianAttendanceAlerts } from "@/components/family/guardian-attendance-alerts";
 import { OfficialAttendanceSummary } from "@/components/family/official-attendance-summary";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   loadFamilyAttendance,
@@ -14,13 +14,15 @@ import {
   type FamilyStudent,
 } from "@/lib/attendance/family";
 import { attendanceLabels, studentName } from "@/lib/attendance/types";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { LoadingState } from "@/components/ui/skeleton";
 
 const pageSize = 30;
 const dateFormat = new Intl.DateTimeFormat("en-IN", {
   day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
 });
-const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold disabled:opacity-50";
+const buttonClass = "btn btn-secondary";
+const attendanceTabs = [{ id: "records", label: "Attendance records" }, { id: "alerts", label: "Alerts" }] as const;
 type FamilyRole = "student" | "parent";
 type Client = ReturnType<typeof createClient>;
 type History = Awaited<ReturnType<typeof loadFamilyAttendance>>;
@@ -31,6 +33,8 @@ export function FamilyAttendanceRegister({ role, userId, initialChildId }: {
   initialChildId?: string;
 }) {
   const [client] = useState(createClient);
+  const [tab, setTab] = useState<(typeof attendanceTabs)[number]["id"]>("records");
+  const tabId = useId();
   const [students, setStudents] = useState<FamilyStudent[]>();
   const [selectedId, setSelectedId] = useState("");
   const [error, setError] = useState("");
@@ -58,44 +62,51 @@ export function FamilyAttendanceRegister({ role, userId, initialChildId }: {
     rememberFamilyChild(userId, id);
   }
 
+  const records = <>
+    {error ? (
+      <section className="card space-y-3 p-4">
+        <p role="alert" className="notice notice-error">{error}</p>
+        <button type="button" className={buttonClass} onClick={() => {
+          setError("");
+          setAttempt((value) => value + 1);
+        }}>Retry access check</button>
+      </section>
+    ) : !students ? <LoadingState variant="form" className="text-sm muted">Checking attendance access…</LoadingState>
+      : !student ? (
+        <p className="empty-state">{role === "parent"
+          ? "No child is linked to this guardian account."
+          : "No student profile is linked to this account."}</p>
+      ) : (
+        <>
+          {role === "parent" && (
+            <label className="block max-w-sm space-y-1.5 text-sm font-semibold">
+              <span>Select child</span>
+              <select value={selectedId} className="field" onChange={(event) => selectChild(event.target.value)}>
+                {students.map((item) => <option key={item.id} value={item.id}>{studentName(item)} · {item.admission_no}</option>)}
+              </select>
+            </label>
+          )}
+          <OfficialAttendanceSummary client={client} userId={userId} student={student} role={role} showHistoryLink={false} />
+          <StudentHistory key={`${student.school_id}:${student.id}`} client={client} student={student} />
+        </>
+      )}
+  </>;
   return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="page-title">Attendance</h1>
-        <p className="page-description">{role === "parent"
-          ? "View the attendance history for your linked children."
-          : "View your recorded attendance by date."}</p>
-        {role === "parent" && <Link href={guardianContactPath}
-          className="mt-3 inline-block text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Guardian contact settings</Link>}
+    <div className="min-w-0 space-y-5">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Attendance</h1>
+          <p className="page-description">{role === "parent" ? "Check your child’s attendance by date." : "Check your attendance by date."}</p>
+        </div>
+        {role === "parent" && <Link href={guardianContactPath} className="btn btn-secondary">Guardian contact settings</Link>}
       </header>
-      {role === "parent" && <GuardianAttendanceAlerts key={userId} userId={userId} summary />}
-      {error ? (
-        <section className="card space-y-3 p-4">
-          <p role="alert" className="text-sm text-danger">{error}</p>
-          <button type="button" className={buttonClass} onClick={() => {
-            setError("");
-            setAttempt((value) => value + 1);
-          }}>Retry access check</button>
-        </section>
-      ) : !students ? <LoadingState variant="form" className="text-sm muted">Checking attendance access…</LoadingState>
-        : !student ? (
-          <p className="card p-4 text-sm muted">{role === "parent"
-            ? "No child is linked to this guardian account."
-            : "No student profile is linked to this account."}</p>
-        ) : (
-          <>
-            {role === "parent" && (
-              <label className="card block space-y-2 p-4 text-sm font-semibold">
-                <span>Select child</span>
-                <select value={selectedId} className="field max-w-xl" onChange={(event) => selectChild(event.target.value)}>
-                  {students.map((item) => <option key={item.id} value={item.id}>{studentName(item)} · {item.admission_no}</option>)}
-                </select>
-              </label>
-            )}
-            <OfficialAttendanceSummary client={client} userId={userId} student={student} role={role} showHistoryLink={false} />
-            <StudentHistory key={`${student.school_id}:${student.id}`} client={client} student={student} />
-          </>
-        )}
+      {role === "parent" ? <>
+        <WorkspaceTabs id={tabId} label="Attendance views" tabs={attendanceTabs} value={tab} onChange={setTab} />
+        <WorkspaceTabPanel group={tabId} tab="records" activeTab={tab} className="space-y-5">{records}</WorkspaceTabPanel>
+        <WorkspaceTabPanel group={tabId} tab="alerts" activeTab={tab}>
+          <GuardianAttendanceAlerts key={userId} userId={userId} summary />
+        </WorkspaceTabPanel>
+      </> : records}
     </div>
   );
 }
@@ -123,13 +134,13 @@ function StudentHistory({ client, student }: { client: Client; student: FamilySt
         <div>
           <h2 className="section-title">Attendance history</h2>
           <p className="mt-1 text-sm muted">{studentName(student)} · {student.admission_no}</p>
-          <p className="mt-1 text-[13px] leading-5 muted">Saved records across all academic years. Use the official report above for the selected year.</p>
+          <p className="mt-1 text-[13px] leading-5 muted">Daily records across all academic years.</p>
         </div>
       </header>
       {!history ? <LoadingState variant="list" className="p-4 text-sm muted">Loading attendance…</LoadingState>
         : history.error ? (
           <div className="space-y-3 p-4">
-            <p role="alert" className="text-sm text-danger">Attendance could not be loaded.</p>
+            <p role="alert" className="notice notice-error">Attendance could not be loaded.</p>
             <button type="button" className={buttonClass} onClick={() => setAttempt((value) => value + 1)}>Retry history</button>
           </div>
         ) : history.rows.length ? (
@@ -152,7 +163,7 @@ function StudentHistory({ client, student }: { client: Client; student: FamilySt
               </tbody>
             </table>
           </div>
-        ) : <p className="p-4 text-sm muted">{page ? "No attendance records on this page." : "No attendance records available."}</p>}
+        ) : <p className="empty-state m-4">{page ? "No attendance records on this page." : "No attendance records available."}</p>}
       {history && (page > 0 || history.count > pageSize) && (
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] p-4">
           <p className="text-sm muted">{history.rows.length

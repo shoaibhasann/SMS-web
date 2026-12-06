@@ -10,6 +10,7 @@ import {
 } from "@/lib/assessments";
 import { loadSchoolManagementAccess, readPages } from "@/lib/attendance/repository";
 import { schoolDate, studentName } from "@/lib/attendance/types";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { LoadingState } from "@/components/ui/skeleton";
 
 type Option = { id: string; name: string };
@@ -74,6 +75,7 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
   const [form, setForm] = useState<AssessmentForm>(emptyForm);
   const [editingId, setEditingId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -218,6 +220,7 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
   }, [load]);
 
   function startEdit(assessment: Assessment) {
+    setEditorOpen(true);
     setEditingId(assessment.id);
     setForm({
       academic_year_id: assessment.academic_year_id,
@@ -242,6 +245,14 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
     }]));
   }, [markBaseline, markRoster, markValues]);
   const markDirty = markDraftHasChanges(markRoster, markDraft, markBaseline);
+  const marksHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const heading = marksHeading.current;
+    if (!heading) return;
+    heading.focus({ preventScroll: true });
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    heading.scrollIntoView?.({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  }, [markAssessment?.id]);
   const assessmentById = useMemo(() => new Map(assessments.map((assessment) => [assessment.id, assessment])), [assessments]);
   const studentNames = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
 
@@ -364,6 +375,7 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
       const savedYear = selectedYear.current !== "All" && selectedYear.current !== form.academic_year_id
         ? years.find((year) => year.id === form.academic_year_id) : undefined;
       if (savedYear) { selectedYear.current = savedYear.id; setExamFilter("All"); }
+      setEditorOpen(false);
       setMessage(`${editingId ? "Assessment updated." : "Assessment created."}${savedYear ? ` Showing ${savedYear.name}.` : ""}`);
       setEditingId("");
       setForm(emptyForm());
@@ -417,21 +429,34 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
     void load();
   }
 
-  const title = mode === "exams" ? "Exam / Marks" : "Result Report";
+  const title = mode === "exams" ? "Marks entry" : "Result reports";
+  const feedback = <>
+    {error && <div role="alert" className="notice notice-error">{error}</div>}
+    {message && <div role="status" className="notice notice-success">{message}</div>}
+  </>;
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="page-title">{title}</h1>
-        <p className="page-description">
-          {mode === "exams" ? "Manage school assessment schedules using the existing assessment records." : "Review recorded student marks from this school’s assessments."}
-        </p>
+    <div className="min-w-0 space-y-6">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">{title}</h1>
+          <p className="page-description">
+            {mode === "exams" ? "Schedule assessments and enter marks." : "Review marks recorded for school assessments."}
+          </p>
+        </div>
+        {mode === "exams" && <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void load()} className="btn btn-secondary">
+            <RefreshCw size={15} aria-hidden="true" /> Refresh
+          </button>
+          <button type="button" disabled={loading || !schoolId} aria-haspopup="dialog" onClick={() => setEditorOpen(true)} className="btn btn-primary">
+            <Plus size={16} aria-hidden="true" /> New assessment
+          </button>
+        </div>}
       </header>
 
-      {error && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
-      {message && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">{message}</div>}
+      {!editorOpen && feedback}
 
-      {schools.length !== 1 && <section className="card p-5" aria-label="Assessment school">
+      {schools.length !== 1 && <section aria-label="Assessment school">
         <label className="block max-w-xl space-y-1.5 text-sm font-medium">School
           <select value={schoolId} disabled={loading || markSaving || schools.length <= 1} onChange={(event) => chooseSchool(event.target.value)} className="field w-full">
             <option value="">Choose school</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
@@ -441,23 +466,166 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
 
       {schools.length > 1 && !schoolId ? <p className="card p-5 text-sm muted">Choose a school to manage assessments.</p> : <>
 
-      {mode === "results" && <div className="grid gap-3 sm:grid-cols-3">
-        <article className="card p-4"><p className="text-xs font-semibold muted">Assessments</p><p className="mt-2 text-2xl font-black">{visibleAssessments.length}</p></article>
-        <article className="card p-4"><p className="text-xs font-semibold muted">Marks Recorded</p><p className="mt-2 text-2xl font-black">{visibleMarks.length}</p></article>
-        <article className="card p-4"><p className="text-xs font-semibold muted">Average Percentage</p><p className="mt-2 text-2xl font-black">{resultPercentage}%</p></article>
-      </div>}
-
-      {mode === "exams" && (
-        <section className="card p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-bold">{editingId ? "Edit assessment" : "Create assessment"}</h2>
-            <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-2)]">
-              <RefreshCw size={15} /> Refresh
-            </button>
+      <section className="card overflow-hidden">
+        <div className="space-y-4 border-b border-[var(--border)] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="section-title">{mode === "exams" ? "Submitted Exams / Tests" : "Recorded Results"}</h2>
+            {mode === "results" && <button type="button" onClick={() => {
+              const rows = visibleMarks.map((mark) => {
+                const assessment = assessmentById.get(mark.assessment_id);
+                const student = studentNames.get(mark.student_id);
+                return {
+                  assessment: assessment?.name ?? "",
+                  student: student?.name ?? "",
+                  rollNo: student?.roll_no ?? "",
+                  class: assessment ? classNames[assessment.class_id] ?? "" : "",
+                  section: assessment?.section_id ? sectionNames[assessment.section_id] ?? "" : "",
+                  subject: assessment ? subjectNames[assessment.subject_id] ?? "" : "",
+                  marks: mark.marks_obtained,
+                  maximum: assessment?.maximum_marks ?? "",
+                  percentage: assessment ? (Number(mark.marks_obtained) / Number(assessment.maximum_marks) * 100).toFixed(2) : "",
+                };
+              });
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }));
+              link.download = "school-results-preview.json";
+              link.click();
+              URL.revokeObjectURL(link.href);
+            }} className="btn btn-secondary"><Download size={15} /> Export preview</button>}
           </div>
-          <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
+          {mode === "results" && <div className="grid grid-cols-3 gap-3">
+            <article className="min-w-0"><p className="text-xs font-semibold muted">Assessments</p><p className="text-xl font-semibold tabular-nums sm:text-2xl">{visibleAssessments.length}</p></article>
+            <article className="min-w-0"><p className="text-xs font-semibold muted">Marks recorded</p><p className="text-xl font-semibold tabular-nums sm:text-2xl">{visibleMarks.length}</p></article>
+            <article className="min-w-0"><p className="text-xs font-semibold muted">Average percentage</p><p className="text-xl font-semibold tabular-nums sm:text-2xl">{resultPercentage}%</p></article>
+          </div>}
+
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <input aria-label="Search assessments" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search assessments" className="field" />
+            <select aria-label="Filter by academic year" value={yearFilter} disabled={loading} onChange={(event) => { selectedYear.current = event.target.value; setYearFilter(event.target.value); setExamFilter("All"); void load(); }} className="field"><option value="All">All academic years</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</select>
+            <select aria-label="Filter by assessment" value={examFilter} onChange={(event) => setExamFilter(event.target.value)} className="field"><option value="All">All exams</option>{assessments.map((assessment) => <option key={assessment.id} value={assessment.id}>{assessment.name}</option>)}</select>
+            <select aria-label="Filter by class" value={classFilter} onChange={(event) => setClassFilter(event.target.value)} className="field"><option value="All">All classes</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+            <select aria-label="Filter by section" value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value)} className="field"><option value="All">All sections</option>{sections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+            <select aria-label="Filter by subject" value={subjectFilter} onChange={(event) => setSubjectFilter(event.target.value)} className="field"><option value="All">All subjects</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+            <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="field"><option value="All">All statuses</option><option value="scheduled">Scheduled</option><option value="completed">Completed</option></select>
+          </div>
+        </div>
+        {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading school assessment records…</LoadingState> : assessments.length === 0 || (mode === "exams" && visibleAssessments.length === 0) ? (
+          <p className="empty-state m-4">{assessments.length ? "No assessments match these filters." : "No assessments are available for this school."}</p>
+        ) : mode === "exams" ? (
+          <div className="divide-y divide-[var(--border)]">
+            {visibleAssessments.map((assessment) => (
+              <article key={assessment.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h3 className="break-words font-semibold">{assessment.name}</h3>
+                  <p className="mt-1 text-sm muted">
+                    {assessment.assessment_date} · {classNames[assessment.class_id] ?? "Class"} {assessment.section_id ? sectionNames[assessment.section_id] ?? "" : "· All sections"} · {subjectNames[assessment.subject_id] ?? "Subject"} · {teacherNames[assessment.teacher_id] ?? "Teacher"}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] muted"><span>{assessment.maximum_marks} marks</span><span className={`badge ${assessment.status === "completed" ? "text-success" : ""}`}>{assessment.status === "completed" ? "Completed" : "Scheduled"}</span></div>
+                </div>
+                <div className="flex flex-wrap gap-1 sm:shrink-0">
+                  <button type="button" disabled={markSaving} onClick={() => void openMarks(assessment)} aria-label={`Manage marks for ${assessment.name}`} className="btn btn-ghost btn-sm">Manage Marks</button>
+                  <button type="button" onClick={async () => {
+                    try {
+                      const status = assessment.status === "completed" ? "scheduled" : "completed";
+                      const { data, error: statusError } = await supabase.from("teacher_assessments").update({ status }).eq("id", assessment.id)
+                        .eq("school_id", schoolId).select("id,status,updated_at").maybeSingle();
+                      if (statusError) throw statusError;
+                      if (!data) throw new Error("Assessment status was not updated.");
+                      setAssessments((rows) => rows.map((row) => row.id === data.id ? { ...row, status: data.status, updated_at: data.updated_at } : row));
+                    } catch (statusError) {
+                      logError("Admin assessment status update failed", statusError);
+                      setError("Assessment status could not be updated.");
+                    }
+                  }} className="btn btn-ghost btn-sm">{assessment.status === "completed" ? "Reopen" : "Complete"}</button>
+                  <button type="button" onClick={() => startEdit(assessment)} aria-label={`Edit ${assessment.name}`} className="btn btn-ghost btn-sm"><Pencil size={16} /></button>
+                  <button type="button" onClick={() => void remove(assessment)} aria-label={`Delete ${assessment.name}`} className="btn btn-danger btn-sm"><Trash2 size={16} /></button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="table-scroll" role="region" aria-label="Recorded marks" tabIndex={0}>
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="bg-[var(--surface-2)] muted">
+                <tr><th className="p-3">Assessment</th><th className="p-3">Date</th><th className="p-3">Class / Subject</th><th className="p-3">Student</th><th className="numeric p-3">Marks</th><th className="p-3">Remarks</th></tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {pagedMarks.map((mark) => {
+                  const assessment = assessmentById.get(mark.assessment_id);
+                  const student = studentNames.get(mark.student_id);
+                  if (!assessment || !student) return null;
+                  return <tr key={mark.id}>
+                    <td className="p-3 font-semibold">{assessment.name}</td>
+                    <td className="p-3">{assessment.assessment_date}</td>
+                    <td className="p-3">{classNames[assessment.class_id] ?? "Class"} {assessment.section_id ? sectionNames[assessment.section_id] ?? "" : ""} · {subjectNames[assessment.subject_id] ?? "Subject"}</td>
+                    <td className="p-3">{student.name}<span className="block text-xs muted">{student.roll_no ? `Roll ${student.roll_no} · ` : ""}{student.admission_no}</span></td>
+                    <td className="numeric p-3">{mark.marks_obtained} / {assessment.maximum_marks} <span className="block text-xs muted">{(Number(mark.marks_obtained) / Number(assessment.maximum_marks) * 100).toFixed(1)}%</span></td>
+                    <td className="p-3">{mark.remarks || "Not recorded"}</td>
+                  </tr>;
+                })}
+                {visibleMarks.length === 0 && <tr><td className="p-4" colSpan={6}><p className="empty-state">No marks have been recorded for these filters.</p></td></tr>}
+              </tbody>
+            </table>
+            {visibleMarks.length > RESULT_PAGE_SIZE && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] p-4">
+              <p className="text-[13px] muted">{resultPageIndex * RESULT_PAGE_SIZE + 1} to {resultPageIndex * RESULT_PAGE_SIZE + pagedMarks.length} of {visibleMarks.length} marks</p>
+              <div className="flex gap-2">
+                <button type="button" aria-label="Previous results page" disabled={resultPageIndex === 0} onClick={() => setResultPage({ key: resultFilterKey, page: resultPageIndex - 1 })} className="btn btn-secondary btn-sm">Previous</button>
+                <button type="button" aria-label="Next results page" disabled={(resultPageIndex + 1) * RESULT_PAGE_SIZE >= visibleMarks.length} onClick={() => setResultPage({ key: resultFilterKey, page: resultPageIndex + 1 })} className="btn btn-secondary btn-sm">Next</button>
+              </div>
+            </div>}
+          </div>
+        )}
+      </section>
+
+      {markAssessment && (
+        <section className="card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
+            <div>
+              <h2 ref={marksHeading} tabIndex={-1} className="section-title scroll-mt-24">Marks · {markAssessment.name}</h2>
+              <p className="mt-1 text-sm muted">{markAssessment.maximum_marks} maximum marks · {markRoster.filter((student) => !markValues[student.id]).length} missing</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={markSaving} onClick={() => void openMarks(markAssessment)} className="btn btn-secondary btn-sm">Reload saved marks</button>
+              <button type="button" disabled={markSaving} onClick={() => {
+                if (markWriteInFlight.current || (markDirty && !window.confirm("Discard unsaved marks?"))) return;
+                latestMarksRequest.current += 1; setMarkAssessment(null); setMarkRoster([]); setMarkBaseline([]); setMarkValues({});
+              }} className="btn btn-secondary btn-sm">Close</button>
+            </div>
+          </div>
+          {markLoading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading enrolled students…</LoadingState> : markRoster.length === 0 ? <p className="empty-state m-4">No active students are enrolled in this assessment class.</p> : (
+            <form onSubmit={saveMarks}>
+              <div className="table-scroll" role="region" aria-label="Marks entry" tabIndex={0}>
+                <table className="w-full min-w-[600px] text-left text-sm">
+                  <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Student</th><th className="p-3">Admission No.</th><th className="numeric p-3">Roll No.</th><th className="numeric p-3">Marks Obtained</th><th className="p-3">Status</th></tr></thead>
+                  <tbody className="divide-y divide-[var(--border)]">{markRoster.map((student) => {
+                    const entered = markValues[student.id] ?? "";
+                    return <tr key={student.id}>
+                      <td className="p-3 font-semibold">{studentName(student)}</td>
+                      <td className="p-3">{student.admission_no}</td>
+                      <td className="numeric p-3">{student.roll_no ?? "Not recorded"}</td>
+                      <td className="numeric p-3"><input type="number" min="0" max={markAssessment.maximum_marks} step="0.01" value={entered} disabled={markSaving} onChange={(event) => setMarkValues((previous) => ({ ...previous, [student.id]: event.target.value }))} className="field ml-auto w-32" aria-label={`Marks for ${studentName(student)}`} /></td>
+                      <td className="p-3"><span className={`badge ${entered ? "text-success" : "text-warning"}`}>{entered ? "Recorded" : "Missing"}</span></td>
+                    </tr>;
+                  })}</tbody>
+                </table>
+              </div>
+              <div className="flex justify-end border-t border-[var(--border)] p-4">
+                <button disabled={markSaving || !markDirty} className="btn btn-primary"><Save size={16} />{markSaving ? "Saving…" : "Save marks"}</button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+      </>}
+      {mode === "exams" && (
+        <WorkspaceDialog open={editorOpen} title={editingId ? "Edit assessment" : "Create assessment"} wide locked={saving} onClose={() => {
+          if (editingId) { setEditingId(""); setForm(emptyForm()); }
+          setEditorOpen(false);
+        }}>
+          {editorOpen && (error || message) && <div className="mb-4">{feedback}</div>}
+          <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-sm font-medium">Exam / Test Name
-              <input required maxLength={160} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="field w-full" />
+              <input data-dialog-autofocus required maxLength={160} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="field w-full" />
             </label>
             <label className="space-y-1.5 text-sm font-medium">Date
               <input required type="date" value={form.assessment_date} onChange={(event) => setForm({ ...form, assessment_date: event.target.value })} className="field w-full" />
@@ -472,7 +640,7 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
                 <option value="">Select teacher</option>{teacherOptions.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}
               </select>
             </label>
-            <p id="assessment-teacher-scope" className="text-xs muted">Only teachers assigned to the chosen year, class, section and subject are listed.</p></div>
+            <p id="assessment-teacher-scope" className="text-[13px] muted">Only teachers assigned to the chosen year, class, section and subject are listed.</p></div>
             <label className="space-y-1.5 text-sm font-medium">Class
               <select required value={form.class_id} onChange={(event) => setForm({ ...form, class_id: event.target.value, section_id: null })} className="field w-full">
                 <option value="">Select class</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -496,164 +664,18 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
                 <option value="scheduled">Scheduled</option><option value="completed">Completed</option>
               </select>
             </label>
-            <label className="space-y-1.5 text-sm font-medium md:col-span-2">Instructions
+            <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Instructions
               <textarea rows={3} value={form.description ?? ""} onChange={(event) => setForm({ ...form, description: event.target.value })} className="field w-full resize-y" />
             </label>
-            <div className="flex flex-wrap gap-3 md:col-span-2">
+            <div className="flex flex-wrap justify-end gap-3 sm:col-span-2">
               <button disabled={saving} className="btn btn-primary">
                 {editingId ? <Pencil size={16} /> : <Plus size={16} />}{saving ? "Saving…" : editingId ? "Save changes" : "Create assessment"}
               </button>
-              {editingId && <button type="button" onClick={() => { setEditingId(""); setForm(emptyForm()); }} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold">Cancel</button>}
+              {editingId && <button type="button" onClick={() => { setEditingId(""); setForm(emptyForm()); setEditorOpen(false); }} className="btn btn-secondary">Cancel</button>}
             </div>
           </form>
-        </section>
+        </WorkspaceDialog>
       )}
-
-      <section className="card overflow-hidden">
-        <div className="space-y-4 border-b border-[var(--border)] px-5 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold">{mode === "exams" ? "Submitted Exams / Tests" : "Recorded Results"}</h2>
-            {mode === "results" && <button type="button" onClick={() => {
-              const rows = visibleMarks.map((mark) => {
-                const assessment = assessmentById.get(mark.assessment_id);
-                const student = studentNames.get(mark.student_id);
-                return {
-                  assessment: assessment?.name ?? "",
-                  student: student?.name ?? "",
-                  rollNo: student?.roll_no ?? "",
-                  class: assessment ? classNames[assessment.class_id] ?? "" : "",
-                  section: assessment?.section_id ? sectionNames[assessment.section_id] ?? "" : "",
-                  subject: assessment ? subjectNames[assessment.subject_id] ?? "" : "",
-                  marks: mark.marks_obtained,
-                  maximum: assessment?.maximum_marks ?? "",
-                  percentage: assessment ? (Number(mark.marks_obtained) / Number(assessment.maximum_marks) * 100).toFixed(2) : "",
-                };
-              });
-              const link = document.createElement("a");
-              link.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }));
-              link.download = "school-results-preview.json";
-              link.click();
-              URL.revokeObjectURL(link.href);
-            }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold"><Download size={15} /> Export preview</button>}
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search assessments" className="field" />
-            <select aria-label="Filter by academic year" value={yearFilter} disabled={loading} onChange={(event) => { selectedYear.current = event.target.value; setYearFilter(event.target.value); setExamFilter("All"); void load(); }} className="field"><option value="All">All academic years</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</select>
-            <select value={examFilter} onChange={(event) => setExamFilter(event.target.value)} className="field"><option value="All">All exams</option>{assessments.map((assessment) => <option key={assessment.id} value={assessment.id}>{assessment.name}</option>)}</select>
-            <select value={classFilter} onChange={(event) => setClassFilter(event.target.value)} className="field"><option value="All">All classes</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-            <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value)} className="field"><option value="All">All sections</option>{sections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-            <select value={subjectFilter} onChange={(event) => setSubjectFilter(event.target.value)} className="field"><option value="All">All subjects</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="field"><option value="All">All statuses</option><option value="scheduled">Scheduled</option><option value="completed">Completed</option></select>
-          </div>
-        </div>
-        {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading school assessment records…</LoadingState> : assessments.length === 0 ? (
-          <p className="p-5 text-sm muted">No assessments are available for this school.</p>
-        ) : mode === "exams" ? (
-          <div className="divide-y divide-[var(--border)]">
-            {visibleAssessments.map((assessment) => (
-              <article key={assessment.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <h3 className="font-bold">{assessment.name}</h3>
-                  <p className="mt-1 text-sm muted">
-                    {assessment.assessment_date} · {classNames[assessment.class_id] ?? "Class"} {assessment.section_id ? sectionNames[assessment.section_id] ?? "" : "· All sections"} · {subjectNames[assessment.subject_id] ?? "Subject"} · {teacherNames[assessment.teacher_id] ?? "Teacher"}
-                  </p>
-                  <p className="mt-1 text-xs muted">{assessment.maximum_marks} marks · {assessment.status}</p>
-                </div>
-                <div className="flex shrink-0 gap-2">
-                  <button type="button" disabled={markSaving} onClick={() => void openMarks(assessment)} aria-label={`Manage marks for ${assessment.name}`} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-semibold hover:bg-[var(--surface-2)]">Manage Marks</button>
-                  <button type="button" onClick={async () => {
-                    try {
-                      const status = assessment.status === "completed" ? "scheduled" : "completed";
-                      const { data, error: statusError } = await supabase.from("teacher_assessments").update({ status }).eq("id", assessment.id)
-                        .eq("school_id", schoolId).select("id,status,updated_at").maybeSingle();
-                      if (statusError) throw statusError;
-                      if (!data) throw new Error("Assessment status was not updated.");
-                      setAssessments((rows) => rows.map((row) => row.id === data.id ? { ...row, status: data.status, updated_at: data.updated_at } : row));
-                    } catch (statusError) {
-                      logError("Admin assessment status update failed", statusError);
-                      setError("Assessment status could not be updated.");
-                    }
-                  }} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-semibold hover:bg-[var(--surface-2)]">{assessment.status === "completed" ? "Reopen" : "Complete"}</button>
-                  <button type="button" onClick={() => startEdit(assessment)} aria-label={`Edit ${assessment.name}`} className="rounded-lg border border-[var(--border)] p-2 hover:bg-[var(--surface-2)]"><Pencil size={16} /></button>
-                  <button type="button" onClick={() => void remove(assessment)} aria-label={`Delete ${assessment.name}`} className="rounded-lg border border-red-300/50 p-2 text-red-600 hover:bg-red-500/10"><Trash2 size={16} /></button>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="overflow-x-auto" role="region" aria-label="Recorded marks" tabIndex={0}>
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-[var(--surface-2)] muted">
-                <tr><th className="p-3">Assessment</th><th className="p-3">Date</th><th className="p-3">Class / Subject</th><th className="p-3">Student</th><th className="numeric p-3">Marks</th><th className="p-3">Remarks</th></tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {pagedMarks.map((mark) => {
-                  const assessment = assessmentById.get(mark.assessment_id);
-                  const student = studentNames.get(mark.student_id);
-                  if (!assessment || !student) return null;
-                  return <tr key={mark.id}>
-                    <td className="p-3 font-semibold">{assessment.name}</td>
-                    <td className="p-3">{assessment.assessment_date}</td>
-                    <td className="p-3">{classNames[assessment.class_id] ?? "Class"} {assessment.section_id ? sectionNames[assessment.section_id] ?? "" : ""} · {subjectNames[assessment.subject_id] ?? "Subject"}</td>
-                    <td className="p-3">{student.name}<span className="block text-xs muted">{student.roll_no ? `Roll ${student.roll_no} · ` : ""}{student.admission_no}</span></td>
-                    <td className="numeric p-3">{mark.marks_obtained} / {assessment.maximum_marks} <span className="block text-xs muted">{(Number(mark.marks_obtained) / Number(assessment.maximum_marks) * 100).toFixed(1)}%</span></td>
-                    <td className="p-3">{mark.remarks || "Not recorded"}</td>
-                  </tr>;
-                })}
-                {visibleMarks.length === 0 && <tr><td className="p-5 muted" colSpan={6}>No marks have been recorded for these filters.</td></tr>}
-              </tbody>
-            </table>
-            {visibleMarks.length > RESULT_PAGE_SIZE && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] p-4">
-              <p className="text-xs muted">{resultPageIndex * RESULT_PAGE_SIZE + 1} to {resultPageIndex * RESULT_PAGE_SIZE + pagedMarks.length} of {visibleMarks.length} marks</p>
-              <div className="flex gap-2">
-                <button type="button" aria-label="Previous results page" disabled={resultPageIndex === 0} onClick={() => setResultPage({ key: resultFilterKey, page: resultPageIndex - 1 })} className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold disabled:opacity-60">Previous</button>
-                <button type="button" aria-label="Next results page" disabled={(resultPageIndex + 1) * RESULT_PAGE_SIZE >= visibleMarks.length} onClick={() => setResultPage({ key: resultFilterKey, page: resultPageIndex + 1 })} className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold disabled:opacity-60">Next</button>
-              </div>
-            </div>}
-          </div>
-        )}
-      </section>
-
-      {markAssessment && (
-        <section className="card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
-            <div>
-              <h2 className="font-bold">Marks · {markAssessment.name}</h2>
-              <p className="mt-1 text-sm muted">{markAssessment.maximum_marks} maximum marks · {markRoster.filter((student) => !markValues[student.id]).length} missing</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={markSaving} onClick={() => void openMarks(markAssessment)} className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold disabled:opacity-60">Reload saved marks</button>
-              <button type="button" disabled={markSaving} onClick={() => {
-                if (markWriteInFlight.current || (markDirty && !window.confirm("Discard unsaved marks?"))) return;
-                latestMarksRequest.current += 1; setMarkAssessment(null); setMarkRoster([]); setMarkBaseline([]); setMarkValues({});
-              }} className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold disabled:opacity-60">Close</button>
-            </div>
-          </div>
-          {markLoading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading enrolled students…</LoadingState> : markRoster.length === 0 ? <p className="p-5 text-sm muted">No active students are enrolled in this assessment class.</p> : (
-            <form onSubmit={saveMarks}>
-              <div className="overflow-x-auto" role="region" aria-label="Marks entry" tabIndex={0}>
-                <table className="w-full min-w-[600px] text-left text-sm">
-                  <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Student</th><th className="p-3">Admission No.</th><th className="p-3">Roll No.</th><th className="numeric p-3">Marks Obtained</th><th className="p-3">Status</th></tr></thead>
-                  <tbody className="divide-y divide-[var(--border)]">{markRoster.map((student) => {
-                    const entered = markValues[student.id] ?? "";
-                    return <tr key={student.id}>
-                      <td className="p-3 font-semibold">{studentName(student)}</td>
-                      <td className="p-3">{student.admission_no}</td>
-                      <td className="p-3">{student.roll_no ?? "Not recorded"}</td>
-                      <td className="p-3"><input type="number" min="0" max={markAssessment.maximum_marks} step="0.01" value={entered} disabled={markSaving} onChange={(event) => setMarkValues((previous) => ({ ...previous, [student.id]: event.target.value }))} className="field ml-auto w-32" aria-label={`Marks for ${studentName(student)}`} /></td>
-                      <td className="p-3"><span className={`badge ${entered ? "text-success" : "text-warning"}`}>{entered ? "Recorded" : "Missing"}</span></td>
-                    </tr>;
-                  })}</tbody>
-                </table>
-              </div>
-              <div className="flex justify-end border-t border-[var(--border)] p-4">
-                <button disabled={markSaving || !markDirty} className="btn btn-primary"><Save size={16} />{markSaving ? "Saving…" : "Save marks"}</button>
-              </div>
-            </form>
-          )}
-        </section>
-      )}
-      </>}
     </div>
   );
 }

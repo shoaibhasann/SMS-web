@@ -214,7 +214,9 @@ it("fails closed with an actionable database-update message when version metadat
   vi.spyOn(console, "error").mockImplementation(() => {});
   render(<AdminNoticesWorkspace />);
   expect(await screen.findByRole("alert")).toHaveTextContent("latest database update");
-  expect(screen.getByRole("button", { name: "Publish notice" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "New notice" })).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Edit School update" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "Write notice" }));
+  expect(screen.getByRole("button", { name: "Publish notice" })).toBeDisabled();
   expect(db.writes).toEqual([]);
 });

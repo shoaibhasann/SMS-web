@@ -62,7 +62,7 @@ describe("server role gates", () => {
   it.each([false, null])("does not render a privileged dashboard for an inactive/missing profile (%s)", async (active) => {
     profile.mockResolvedValue({ data: active === null ? null : { is_active: active, school_id: "school-a" }, error: null });
     render(await DashboardPage());
-    expect(screen.getByText(/active school access could not be verified/i)).toBeInTheDocument();
+    expect(screen.getByText("We couldn’t verify your school access.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Authorized dashboard" })).not.toBeInTheDocument();
   });
 

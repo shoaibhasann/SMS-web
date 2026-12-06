@@ -23,6 +23,7 @@ function repository(value: AssignmentAccess = access): TeachingAssignmentReposit
 }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { promise, resolve }; }
 async function fill(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Add teaching assignment" }));
   await user.selectOptions(await screen.findByRole("combobox", { name: "Teacher" }), "teacher");
   await user.selectOptions(screen.getByRole("combobox", { name: "Class" }), "class");
   await user.selectOptions(screen.getByRole("combobox", { name: "Section" }), "section");
@@ -35,7 +36,8 @@ describe("teacher assignments are read-only", () => {
     render(<TeachingAssignmentManager repository={repo} />);
     await screen.findByRole("cell", { name: "Mathematics" });
     expect(screen.queryByRole("form")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Add Assignment|Edit|Remove/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add (teaching )?assignment|Edit|Remove/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "School" })).not.toBeInTheDocument();
     expect(screen.getByText(/administrator or principal manages/)).toBeInTheDocument();
     expect(repo.save).not.toHaveBeenCalled(); expect(repo.remove).not.toHaveBeenCalled();
     expect(screen.queryByText("Import teaching assignments from CSV")).not.toBeInTheDocument();
@@ -167,7 +169,9 @@ describe("access and request lifecycle", () => {
   });
   it("identifies missing real school masters instead of offering browser demo records", async () => {
     const repo = repository(); vi.mocked(repo.load).mockResolvedValue({ ...data, teachers: [], rows: [] });
-    render(<TeachingAssignmentManager repository={repo} />); expect(await screen.findByText(/School setup is incomplete/)).toBeInTheDocument(); expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    render(<TeachingAssignmentManager repository={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add teaching assignment" }));
+    expect(await within(screen.getByRole("dialog")).findByText(/School setup is incomplete/)).toBeInTheDocument(); expect(screen.queryByRole("form")).not.toBeInTheDocument();
   });
   it("does not refresh or update an unmounted manager after its pending save completes", async () => {
     const user = userEvent.setup(); const repo = repository(); const pending = deferred<void>(); vi.mocked(repo.save).mockReturnValue(pending.promise);

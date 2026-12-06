@@ -115,7 +115,7 @@ describe("exact fee payment links", () => {
     expect(await screen.findByText("Reversed")).toBeInTheDocument();
     expect(screen.getByText(paid.receipt_no)).toBeInTheDocument();
     expect(screen.getByText("₹1,23,456.75")).toBeInTheDocument();
-    expect(screen.getByText(/Effective recorded amount: ₹0.00/)).toBeInTheDocument();
+    expect(screen.getByText("Recorded amount after correction").nextElementSibling).toHaveTextContent("₹0.00");
     expect(screen.getByText(/REV-QA-01/)).toBeInTheDocument();
     expect(screen.getByText("10 Nov 2026 IST")).toHaveAttribute("datetime", reversed.reversed_at);
     expect(screen.queryByRole("button", { name: /refund|reverse payment|pay now/i })).not.toBeInTheDocument();

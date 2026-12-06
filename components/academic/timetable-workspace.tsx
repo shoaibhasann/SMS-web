@@ -11,6 +11,7 @@ import {
   removeTimetablePeriod, saveTimetablePeriod, timetableDays, TimetableError, validateTimetableDraft,
   type TimetableDraft, type TimetablePeriod, type TimetableSetup, type TimetableView,
 } from "@/lib/timetable";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { LoadingState } from "@/components/ui/skeleton";
 
 type Client = ReturnType<typeof createClient>;
@@ -18,8 +19,10 @@ type Role = "admin" | "principal" | "teacher" | "parent" | "student";
 type Load<T> = { data: T; error?: never } | { data?: never; error: string };
 type Notice = { text: string; error?: boolean };
 type Access = Awaited<ReturnType<typeof loadSchoolManagementAccess>>;
-const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50";
+const button = "btn btn-secondary";
 const primary = "btn btn-primary";
+const weekTabs = [{ id: "schedule", label: "Weekly schedule" }, { id: "editor", label: "Period editor" }] as const;
+const weekTabGroup = "timetable-week";
 const label = "min-w-0 space-y-2 text-sm font-semibold";
 const errorText = (error: unknown, fallback: string) => error instanceof TimetableError ? error.message : fallback;
 
@@ -43,13 +46,13 @@ function TimetableSession({ role, userId }: { role: Role; userId: string }) {
     });
     return () => subscription.unsubscribe();
   }, [client, userId]);
-  return <div className="space-y-6">
-    <header>
+  return <div className="min-w-0 space-y-6">
+    <header className="page-header"><div>
       <h1 className="page-title">Timetable</h1>
       <p className="page-description max-w-2xl">{office
-        ? "Plan class periods with eligible teachers. Saved changes are shared immediately with the permitted class and teacher."
-        : "Your weekly school schedule, with subjects, teachers and school times in IST."}</p></header>
-    {sessionChanged ? <p role="alert" className="card p-5 text-sm text-red-700 dark:text-red-300">Your sign-in changed. Reload this page to verify timetable access.</p>
+        ? "Plan class periods and share the schedule with teachers and families."
+        : "See this week’s subjects, teachers and class times in IST."}</p></div></header>
+    {sessionChanged ? <p role="alert" className="notice notice-error">Your sign-in changed. Reload this page to verify timetable access.</p>
       : office ? <OfficeAccess client={client} userId={userId} />
         : role === "teacher" ? <TeacherTimetable client={client} />
           : <FamilyTimetableAccess client={client} role={role} userId={userId} />}
@@ -137,7 +140,7 @@ function OfficeAccess({ client, userId }: { client: Client; userId: string }) {
   const schools = result?.data?.schools ?? [];
   const schoolId = schools.some((school) => school.id === selected) ? selected : schools.length === 1 ? schools[0].id : "";
   return <>
-    <section aria-label="Timetable school access" className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between">
+    <section aria-label="Timetable school access" className="flex flex-wrap items-end justify-between gap-3">
       {schools.length !== 1 && <div className={`${label} sm:max-w-xl sm:flex-1`}><label htmlFor="timetable-school">School</label><select id="timetable-school" className="field" value={schoolId} disabled={locked} onChange={(event) => setSelected(event.target.value)}>
         <option value="">Choose school</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
       </select></div>}
@@ -180,7 +183,7 @@ function OfficeSchool({ client, schoolId, onLocked }: { client: Client; schoolId
         <div className={label}><label htmlFor="timetable-class">Class</label><select id="timetable-class" className="field" value={classId} disabled={locked || !data} onChange={(event) => { setClassId(event.target.value); setSectionId(""); }}><option value="">Choose class</option>{data?.classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
         <div className={label}><label htmlFor="timetable-section">View section</label><select id="timetable-section" className="field" value={section} disabled={locked || !data} onChange={(event) => setSectionId(event.target.value)}><option value="">All sections</option>{sections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
       </div>
-      {locked && <p className="text-xs muted">Save or cancel the open period draft before changing school, class or session.</p>}
+      {locked && <p className="text-[13px] muted">Save or cancel the open period draft before changing school, class or session.</p>}
     </section>
     {!current ? <LoadingState variant="form" className="text-sm muted">Loading timetable setup…</LoadingState> : current.error ? <ErrorMessage text={current.error} />
       : data && yearId && classId ? <OfficeWeek key={`${schoolId}:${yearId}:${classId}:${section}`} client={client} schoolId={schoolId} yearId={yearId} classId={classId} sectionId={section || null} setup={data} onLocked={lock} />
@@ -193,6 +196,7 @@ function OfficeWeek({ client, schoolId, yearId, classId, sectionId, setup, onLoc
 }) {
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{ refresh: number; value: Load<TimetableView>; stale?: TimetablePeriod[] }>();
+  const [weekTab, setWeekTab] = useState<(typeof weekTabs)[number]["id"]>("schedule");
   const [draft, setDraft] = useState<TimetableDraft>();
   const [baseline, setBaseline] = useState<TimetablePeriod | null>(null);
   const [removal, setRemoval] = useState<TimetablePeriod>();
@@ -222,6 +226,7 @@ function OfficeWeek({ client, schoolId, yearId, classId, sectionId, setup, onLoc
   function edit(row?: TimetablePeriod) {
     if ((draft || removal) && !window.confirm("Discard the open timetable draft? Unsaved changes will be cleared.")) return;
     setRemoval(undefined); setBaseline(row ? { ...row } : null); request.current = null; setNotice(undefined); onLocked(true);
+    setWeekTab("editor");
     setDraft(row ? { assignmentId: row.assignment_id ?? "", sectionId: row.section_id, day: row.day_of_week,
       period: row.period_no, start: row.start_time ?? "", end: row.end_time ?? "", room: row.room ?? "" }
       : { assignmentId: "", sectionId, day: 1, period: 1, start: "", end: "", room: "" });
@@ -266,15 +271,21 @@ function OfficeWeek({ client, schoolId, yearId, classId, sectionId, setup, onLoc
     }
   }
 
+  const schedule = <SchedulePanel result={current} office onEdit={edit} onRemove={(row) => {
+      if ((draft || removal) && !window.confirm("Discard the open timetable draft? Unsaved changes will be cleared.")) return;
+      setDraft(undefined); setBaseline(null); setRemoval({ ...row }); request.current = null; setNotice(undefined); onLocked(true);
+    }} saving={saving} />;
   return <div className="space-y-5">
-    {notice && <p role={notice.error ? "alert" : "status"} className={`card p-4 text-sm ${notice.error ? "text-red-700 dark:text-red-300" : "text-emerald-800 dark:text-emerald-300"}`}>{notice.text}</p>}
+    {notice && <p role={notice.error ? "alert" : "status"} className={`notice ${notice.error ? "notice-error" : "notice-success"}`}>{notice.text}</p>}
     <div className="flex flex-wrap gap-3"><button type="button" className={primary} disabled={saving || !current?.data} onClick={() => edit()}><Plus size={16} aria-hidden="true" />Add period</button>
       <button type="button" className={button} disabled={saving} onClick={() => setRefresh((value) => value + 1)}><RefreshCw size={15} aria-hidden="true" />Refresh timetable</button></div>
-    {stale.length > 0 && <section className="card space-y-3 p-5" aria-label="Stale timetable periods">
-      <p className="text-sm text-amber-900 dark:text-amber-200">{stale.length} period{stale.length === 1 ? " still uses" : "s still use"} a teaching assignment that was removed. {stale.length === 1 ? "It is" : "They are"} hidden from teachers and families but still reserve the teacher&apos;s time.</p>
-      <button type="button" className={`${button} text-red-700 dark:text-red-300`} disabled={saving || Boolean(draft || removal)} onClick={() => void removeStale(stale)}><Trash2 size={16} aria-hidden="true" />Remove stale periods</button>
+    {draft && <WorkspaceTabs id={weekTabGroup} label="Timetable views" tabs={weekTabs} value={weekTab} onChange={setWeekTab} />}
+    {stale.length > 0 && <section className="notice notice-warning space-y-3" aria-label="Stale timetable periods">
+      <p className="text-sm text-warning">{stale.length} period{stale.length === 1 ? " still uses" : "s still use"} a teaching assignment that was removed. {stale.length === 1 ? "It is" : "They are"} hidden from teachers and families but still reserve the teacher&apos;s time.</p>
+      <button type="button" className="btn btn-danger" disabled={saving || Boolean(draft || removal)} onClick={() => void removeStale(stale)}><Trash2 size={16} aria-hidden="true" />Remove stale periods</button>
     </section>}
-    {draft && <section className="card p-5" aria-labelledby="timetable-editor-heading"><div className="flex items-start justify-between gap-3"><div><h2 id="timetable-editor-heading" className="text-lg font-bold">{baseline ? "Edit period" : "New period"}</h2><p className="mt-1 text-sm muted">Times are in IST. Saving shares this period immediately.</p></div><button type="button" className={button} disabled={saving} onClick={clear}><X size={16} aria-hidden="true" />Cancel draft</button></div>
+    {draft && <WorkspaceTabPanel group={weekTabGroup} tab="editor" activeTab={weekTab}>
+    <section className="card p-5" aria-labelledby="timetable-editor-heading"><div className="flex items-start justify-between gap-3"><div><h2 id="timetable-editor-heading" className="text-lg font-bold">{baseline ? "Edit period" : "New period"}</h2><p className="mt-1 text-sm muted">Times are in IST. Saving shares this period immediately.</p></div><button type="button" className={button} disabled={saving} onClick={clear}><X size={16} aria-hidden="true" />Cancel draft</button></div>
       <form className="mt-5 space-y-4" onSubmit={(event) => void save(event)}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className={`${label} sm:col-span-2`}><label htmlFor="period-assignment">Subject and teacher</label><select id="period-assignment" className="field" required value={draft.assignmentId} disabled={saving} onChange={(event) => {
@@ -291,24 +302,21 @@ function OfficeWeek({ client, schoolId, yearId, classId, sectionId, setup, onLoc
           <div className={label}><label htmlFor="period-end">End time</label><input id="period-end" className="field" type="time" step={60} required value={draft.end} disabled={saving} onChange={(event) => update({ end: event.target.value })} /></div>
         </div>
         {!assignments.length && <p className="text-sm muted">No eligible teaching assignments are available for this class and academic year. Set up an assignment before saving a period.</p>}
-        {baseline?.assignment_id && !assignment && <p className="text-sm text-amber-800 dark:text-amber-200">The original teaching assignment is no longer eligible. Choose a current assignment before saving.</p>}
-        <p className="text-xs leading-relaxed muted">Teacher availability, class/section overlaps and duplicate period numbers are checked when saving. Adjacent periods may meet at the same time. A list refresh keeps this draft and its original version.</p>
-        <button type="submit" className={primary} disabled={saving || !assignment}><Save size={16} aria-hidden="true" />{saving ? "Saving period…" : "Save period"}</button>
+        {baseline?.assignment_id && !assignment && <p className="text-sm text-warning">The original teaching assignment is no longer eligible. Choose a current assignment before saving.</p>}
+        <p className="text-[13px] leading-relaxed muted">Teacher availability, class/section overlaps and duplicate period numbers are checked when saving. Adjacent periods may meet at the same time. A list refresh keeps this draft and its original version.</p>
+        <div className="flex justify-end"><button type="submit" className={primary} disabled={saving || !assignment}><Save size={16} aria-hidden="true" />{saving ? "Saving period…" : "Save period"}</button></div>
       </form>
-    </section>}
+    </section></WorkspaceTabPanel>}
     {removal && <section className="card space-y-4 p-5" aria-labelledby="period-removal-heading"><h2 id="period-removal-heading" className="text-lg font-bold">Remove this period?</h2>
       <p className="text-sm muted">{timetableDays[removal.day_of_week - 1] ?? "Unconfigured day"} · Period {removal.period_no} · {removal.subject_name ?? "Unconfigured subject"}. It will disappear from the shared timetable. Attendance and learning records are preserved.</p>
-      <div className="flex flex-wrap gap-3"><button type="button" className={`${button} text-red-700 dark:text-red-300`} disabled={saving} onClick={() => void mutate("remove", null, removal)}><Trash2 size={16} aria-hidden="true" />{saving ? "Removing period…" : "Confirm remove period"}</button><button type="button" className={button} disabled={saving} onClick={clear}>Keep period</button></div>
+      <div className="flex flex-wrap gap-3"><button type="button" className="btn btn-danger" disabled={saving} onClick={() => void mutate("remove", null, removal)}><Trash2 size={16} aria-hidden="true" />{saving ? "Removing period…" : "Confirm remove period"}</button><button type="button" className={button} disabled={saving} onClick={clear}>Keep period</button></div>
     </section>}
-    <SchedulePanel result={current} office onEdit={edit} onRemove={(row) => {
-      if ((draft || removal) && !window.confirm("Discard the open timetable draft? Unsaved changes will be cleared.")) return;
-      setDraft(undefined); setBaseline(null); setRemoval({ ...row }); request.current = null; setNotice(undefined); onLocked(true);
-    }} saving={saving} />
+    {draft ? <WorkspaceTabPanel group={weekTabGroup} tab="schedule" activeTab={weekTab}>{schedule}</WorkspaceTabPanel> : schedule}
   </div>;
 }
 
 function ErrorMessage({ text }: { text: string }) {
-  return <p role="alert" className="card p-5 text-sm text-red-700 dark:text-red-300">{text}</p>;
+  return <p role="alert" className="notice notice-error">{text}</p>;
 }
 
 function SchedulePanel({ result, onRefresh, office = false, saving = false, onEdit, onRemove }: {
@@ -318,21 +326,21 @@ function SchedulePanel({ result, onRefresh, office = false, saving = false, onEd
   const data = result?.data;
   const days = [...timetableDays.map((name, index) => ({ name, day: index + 1 })), { name: "Needs attention", day: 0 }];
   return <section aria-label="Weekly timetable" className="space-y-4" aria-busy={!result}>
-    <header className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-lg font-bold">Weekly timetable</h2>
+    <header className="panel-header p-0"><div><h2 className="text-lg font-bold">Weekly timetable</h2>
       <p className="mt-1 text-sm muted">{data?.academic_year_name ? [data.academic_year_name, data.class_name, data.section_name].filter(Boolean).join(" / ") : "Current school schedule"} · All times IST</p></div>
       {onRefresh && <button type="button" className={button} onClick={onRefresh}><RefreshCw size={15} aria-hidden="true" />Refresh timetable</button>}
     </header>
     {!result ? <LoadingState variant="list" className="text-sm muted">Loading saved timetable…</LoadingState> : result.error ? <ErrorMessage text={result.error} />
-      : !data?.rows.length ? <p className="card p-5 text-sm muted">{data?.academic_year_id ? "No shared periods are scheduled for this view." : "No current timetable is available for this account or enrollment."}</p>
+      : !data?.rows.length ? <p className="card empty-state">{data?.academic_year_id ? "No shared periods are scheduled for this view." : "No current timetable is available for this account or enrollment."}</p>
         : <div className="grid items-start gap-4 lg:grid-cols-2">{days.map(({ name, day }) => {
           const rows = data.rows.filter((row) => day ? row.day_of_week === day : row.day_of_week < 1 || row.day_of_week > 7)
             .sort((a, b) => (a.start_time ?? "99").localeCompare(b.start_time ?? "99") || a.period_no - b.period_no || a.id.localeCompare(b.id));
           return !rows.length ? null : <section className="card overflow-hidden" key={day} aria-label={`${name} periods`}><h3 className="border-b border-[var(--border)] px-5 py-4 font-bold">{name}</h3>
-            <ul className="divide-y divide-[var(--border)]">{rows.map((row) => <li key={row.id} className="space-y-3 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-bold">{formatTimetableTime(row.start_time)} to {formatTimetableTime(row.end_time)}</p><span className="rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold">Period {row.period_no}</span></div>
+            <ul className="divide-y divide-[var(--border)]">{rows.map((row) => <li key={row.id} className="space-y-2 px-5 py-4">
+              <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-bold">{formatTimetableTime(row.start_time)} to {formatTimetableTime(row.end_time)}</p><span className="badge">Period {row.period_no}</span></div>
               <div className="min-w-0"><p className="break-words font-semibold">{row.subject_name ?? "Subject needs setup"}</p><p className="mt-1 break-words text-sm muted">{row.teacher_name ?? "Teacher needs setup"}</p><p className="mt-1 break-words text-xs muted">{row.class_name} / {row.section_name ?? "Whole class"}{row.room && ` · ${row.room}`}</p></div>
-              {row.needs_attention && <p className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">Needs attention: verify the teaching assignment and times before sharing. This row is hidden from family and teacher views.</p>}
-              {office && <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={saving} aria-label={`Edit ${name} period ${row.period_no} ${row.section_name ?? "whole class"}`} onClick={() => onEdit?.(row)}><Pencil size={15} aria-hidden="true" />Edit</button><button type="button" className={`${button} text-red-700 dark:text-red-300`} disabled={saving} aria-label={`Remove ${name} period ${row.period_no} ${row.section_name ?? "whole class"}`} onClick={() => onRemove?.(row)}><Trash2 size={15} aria-hidden="true" />Remove</button></div>}
+              {row.needs_attention && <p className="rounded-xl bg-[var(--attention-soft)] p-3 text-xs text-warning">Needs attention: verify the teaching assignment and times before sharing. This row is hidden from family and teacher views.</p>}
+              {office && <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-ghost btn-sm" disabled={saving} aria-label={`Edit ${name} period ${row.period_no} ${row.section_name ?? "whole class"}`} onClick={() => onEdit?.(row)}><Pencil size={15} aria-hidden="true" />Edit</button><button type="button" className="btn btn-ghost btn-sm text-danger" disabled={saving} aria-label={`Remove ${name} period ${row.period_no} ${row.section_name ?? "whole class"}`} onClick={() => onRemove?.(row)}><Trash2 size={15} aria-hidden="true" />Remove</button></div>}
             </li>)}</ul></section>;
         })}</div>}
   </section>;

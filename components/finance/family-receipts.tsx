@@ -10,7 +10,7 @@ import { formatFeeBillingPeriod } from "@/lib/finance/fee-batches";
 import { LoadingState } from "@/components/ui/skeleton";
 
 const pageSize = 30;
-const button = "rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold disabled:opacity-60";
+const button = "btn btn-secondary";
 
 export function FamilyReceipts({ role, userId }: { role: "student" | "parent"; userId: string }) {
   const [client] = useState(createClient);
@@ -43,29 +43,29 @@ export function FamilyReceipts({ role, userId }: { role: "student" | "parent"; u
   const student = students?.find((item) => item.id === selectedId);
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="page-title">Fee receipts</h1>
-        <p className="page-description">{role === "parent"
-          ? "View recorded payments for your linked children."
-          : "View your recorded payments."}</p>
+      <header className="page-header">
+        <div><h1 className="page-title">Fee receipts</h1>
+          <p className="page-description">{role === "parent"
+            ? "View fee payments the school recorded for your children."
+            : "View fee payments the school recorded for you."}</p></div>
       </header>
-      {sessionChanged ? <p role="alert" className="text-sm text-danger">Your sign-in changed. Refresh to check access.</p>
+      {sessionChanged ? <p role="alert" className="notice notice-error">Your sign-in changed. Refresh to check access.</p>
         : error ? (
           <div className="card space-y-3 p-4">
-            <p role="alert" className="text-sm text-danger">{error}</p>
+            <p role="alert" className="notice notice-error">{error}</p>
             <button type="button" className={button} onClick={() => {
               setError("");
               setAttempt((count) => count + 1);
             }}>Retry access check</button>
           </div>
         ) : !students ? <LoadingState variant="form" className="text-sm muted">Checking receipt access…</LoadingState>
-          : !student ? <p className="card p-4 text-sm muted">No student is linked to this account.</p>
+          : !student ? <p className="empty-state">No student is linked to this account.</p>
             : (
               <>
                 {role === "parent" && (
-                  <label className="card block space-y-2 p-4 text-sm font-semibold">
+                  <label className="block max-w-sm space-y-2 text-sm font-semibold">
                     <span>Select child</span>
-                    <select value={selectedId} className="field max-w-xl" onChange={(event) => {
+                    <select value={selectedId} className="field" onChange={(event) => {
                       const id = event.target.value;
                       if (!students.some((item) => item.id === id)) return;
                       setSelectedId(id);
@@ -102,21 +102,24 @@ function ReceiptHistory({ client, student }: { client: ReturnType<typeof createC
 
   return (
     <section className="card overflow-hidden" aria-busy={!view}>
-      <header className="border-b border-[var(--border)] p-4">
-        <h2 className="font-bold">Receipt history</h2>
-        <p className="mt-1 text-sm muted">{studentName(student)} · {student.admission_no}</p>
+      <header className="panel-header">
+        <div><h2 className="section-title">Receipt history</h2>
+          <p className="mt-1 text-xs muted">{studentName(student)} · {student.admission_no}</p></div>
       </header>
       {!view ? <LoadingState variant="table" className="p-4 text-sm muted">Loading receipts…</LoadingState>
         : view.error ? (
           <div className="space-y-3 p-4">
-            <p role="alert" className="text-sm text-danger">Receipts could not be loaded.</p>
+            <p role="alert" className="notice notice-error">Receipts could not be loaded.</p>
             <button type="button" className={button} onClick={() => setAttempt((count) => count + 1)}>Retry receipts</button>
           </div>
-        ) : !view.rows.length ? <p className="p-4 text-sm muted">No receipts on this page.</p> : (
+        ) : !view.rows.length ? <p className="empty-state m-4">No receipts on this page.</p> : (
           <ul aria-label="Receipt history" className="divide-y divide-[var(--border)]">
             {view.rows.map((row) => (
-              <li key={row.id} className="px-4 py-4">
-                {row.fee_name && <p className="mb-2 text-sm font-semibold break-words">{row.fee_name} · {row.billing_period ? formatFeeBillingPeriod(row.billing_period) : "Not recorded"}</p>}
+              <li key={row.id} className="space-y-2 p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  {row.fee_name && <p className="min-w-0 break-words font-semibold">{row.fee_name} · {row.billing_period ? formatFeeBillingPeriod(row.billing_period) : "Not recorded"}</p>}
+                  {row.status === "paid" && <span className="badge text-success">Paid</span>}
+                </div>
                 <FamilyReceiptDetails receipt={row} />
               </li>
             ))}

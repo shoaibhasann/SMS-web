@@ -36,6 +36,12 @@ const feeTabs = [
   { id: "fee-structures", label: "Fee structures" },
 ] as const;
 
+const reportTabs = [
+  { id: "day-close", label: "Day close" },
+  { id: "ledger", label: "Fee ledger" },
+  { id: "collections", label: "Collections" },
+] as const;
+
 const frequencyLabels: Record<string, string> = { monthly: "Monthly", quarterly: "Quarterly", half_yearly: "Half-yearly", yearly: "Yearly", one_time: "One-time", custom: "Custom" };
 // Only these frequencies have a per-pupil demand limit (custom has none).
 const demandLimitHints: Record<string, string> = {
@@ -100,7 +106,7 @@ function money(value: string | number | null | undefined, missingValue = "Not av
   return value === undefined ? missingValue : value === null ? "Needs review" : formatFeeMoney(value);
 }
 
-const documentMoney = (value: Parameters<typeof money>[0]) => money(value, "—");
+const documentMoney = (value: Parameters<typeof money>[0]) => money(value, "Not recorded");
 
 function ReceiptStatus({ payment }: { payment: PaymentRecord }) {
   return <div className="space-y-1"><span className={statusTone(payment.status)}>{payment.status.replaceAll("_", " ")}</span>{payment.reversed_at && <p className="text-xs muted">Reversed {new Date(payment.reversed_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>}{payment.reversal_reference && <p className="max-w-52 break-all text-xs muted">{payment.reversal_reference}</p>}</div>;
@@ -161,21 +167,14 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
   const [selectedInvoice, setSelectedInvoice] = useState<FeeRecord | null>(null);
   const feeTabGroup = useId();
   const [feeTab, setFeeTab] = useState<(typeof feeTabs)[number]["id"]>(initialFeeTab ?? "student-fees");
+  const [reportTab, setReportTab] = useState<"day-close" | "ledger" | "collections">("day-close");
   const [invoiceTab, setInvoiceTab] = useState<"invoices" | "receipts">(initialReceiptNo ? "receipts" : initialTab ?? "invoices");
   const [financeSearch, setFinanceSearch] = useState(initialReceiptNo);
   const [financeStatus, setFinanceStatus] = useState("All");
   const [financeStudent, setFinanceStudent] = useState("All");
   const [financeMonth, setFinanceMonth] = useState("");
-  const detailHeading = useRef<HTMLHeadingElement>(null);
 
   // The detail panel renders below the table, so bring it into view (and focus) when a row is opened.
-  useEffect(() => {
-    const heading = detailHeading.current;
-    if (!heading) return;
-    heading.focus({ preventScroll: true });
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    heading.scrollIntoView?.({ block: "start", behavior: reduce ? "auto" : "smooth" });
-  }, [selectedInvoice?.id, selectedReceipt?.id]);
 
   const load = useCallback(() => {
     const request = ++latestRequest.current;
@@ -355,7 +354,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
   // The picker follows the fee table's pupil filter; with "All students" nothing is preselected.
   const pupilPayableFees = payableFees.filter((fee) => financeStudent === "All" || fee.student_id === financeStudent);
   const feeStudent = (fee: FeeRecord) => ({ name: students[fee.student_id]?.name ?? fee.student_name, admission: students[fee.student_id]?.admission_no ?? fee.admission_no });
-  const feeOptionLabel = (fee: FeeRecord, missingValue = "—") => {
+  const feeOptionLabel = (fee: FeeRecord, missingValue = "Not recorded") => {
     const student = feeStudent(fee);
     const period = fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : missingValue;
     return `${student.name} · ${student.admission} · ${fee.fee_name} · ${period} · due ${fee.due_date ?? missingValue} · balance ${money(feeBalance(fee), missingValue)}`;
@@ -500,8 +499,8 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
   function receiptDocument(payment: PaymentRecord): FeeDocument {
     const { fee, name, period } = receiptFee(payment), student = students[payment.student_id];
     return { title: `Fee receipt ${payment.receipt_no}`, schoolName, rows: [
-      ["Receipt number", payment.receipt_no], ["Student", student?.name ?? fee?.student_name ?? "Student"], ["Admission number", student?.admission_no ?? fee?.admission_no ?? "—"],
-      ["Fee", name ?? "—"], ["Billing period", formatFeeBillingPeriod(period)],
+      ["Receipt number", payment.receipt_no], ["Student", student?.name ?? fee?.student_name ?? "Student"], ["Admission number", student?.admission_no ?? fee?.admission_no ?? "Not recorded"],
+      ["Fee", name ?? "Not recorded"], ["Billing period", period ? formatFeeBillingPeriod(period) : "Not recorded"],
       ["Payment date", formatIstDateTime(payment.paid_at)], ["Method", paymentLabel(payment.payment_method)],
       ["Original amount", documentMoney(payment.amount)], ["Credited amount", documentMoney(payment.net_amount)], ["Reversed amount", documentMoney(payment.reversed_amount)],
       ...(payment.reversal_reference ? [["Reversal reference", payment.reversal_reference] as [string, string]] : []),
@@ -511,9 +510,9 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
 
   function invoiceDocument(fee: FeeRecord): FeeDocument {
     const student = feeStudent(fee);
-    return { title: `Fee invoice · ${fee.fee_name} · ${formatFeeBillingPeriod(fee.billing_period)}`, schoolName, rows: [
-      ["Student", student.name], ["Admission number", student.admission], ["Fee", fee.fee_name], ["Billing period", formatFeeBillingPeriod(fee.billing_period)],
-      ["Due date", fee.due_date ?? "—"], ["Original subtotal", documentMoney(fee.amount)], ["Discount", documentMoney(fee.discount)], ["Late fee", documentMoney(fee.late_fee)],
+    return { title: `Fee invoice · ${fee.fee_name} · ${fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "Not recorded"}`, schoolName, rows: [
+      ["Student", student.name], ["Admission number", student.admission], ["Fee", fee.fee_name], ["Billing period", fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "Not recorded"],
+      ["Due date", fee.due_date ?? "Not recorded"], ["Original subtotal", documentMoney(fee.amount)], ["Discount", documentMoney(fee.discount)], ["Late fee", documentMoney(fee.late_fee)],
       ["Approved fee changes", documentMoney(fee.adjustment_amount)], ["Payments received", documentMoney(fee.gross_paid_amount)], ["Reversed", documentMoney(fee.reversed_amount)],
       ["Advance credit applied", documentMoney(fee.advance_applied_amount)], ["Credited payments", documentMoney(fee.paid_amount)], ["Effective total", documentMoney(fee.net_amount)], ["Pending", documentMoney(fee.balance)],
     ] };
@@ -559,8 +558,8 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
 
   const labels = {
     fees: { title: "Fees", subtitle: "Manage student fee balances and record payments received by the school." },
-    invoices: { title: "Invoices & Receipts", subtitle: "Existing payment receipts recorded for this school." },
-    reports: { title: "Finance Reports", subtitle: "Totals calculated from the school’s existing fee and payment records." },
+    invoices: { title: "Invoices & Receipts", subtitle: "Find, review and print school invoices and payment receipts." },
+    reports: { title: "Finance Reports", subtitle: "Close the cashier day, review the fee ledger and check collections." },
   }[mode];
 
   return (
@@ -600,24 +599,31 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
 
       {mode === "reports" && (
         <>
-        {schoolId && <CashierDayClose key={`${userId}:${schoolId}`} schoolId={schoolId} client={supabase} />}
-        {schoolId && userId && <FeeLedgerWorkspace key={`${userId}:${schoolId}:${currentYearId}`} client={supabase} schoolId={schoolId} academicYearId={currentYearId} />}
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="card p-5"><div className="flex items-center gap-2 text-sm muted"><BadgeIndianRupee size={16} /> Net recorded collections</div><div className="mt-2 text-2xl font-black">{loading ? <Skeleton className="h-8 w-28" /> : money(totalCollected)}</div>{!loading && <p className="mt-2 text-xs muted">Gross money received {money(financeSummary?.collections.gross_amount)} · Reversals {money(financeSummary?.collections.reversal_amount)}{financeSummary?.collections.refund_amount !== undefined && ` · Offline refunds ${money(financeSummary.collections.refund_amount)}`}</p>}</div>
-          <div className="card p-5"><div className="text-sm muted">Net collections this month</div><div className="mt-2 text-2xl font-black">{loading ? <Skeleton className="h-8 w-28" /> : money(collectedThisMonth)}</div></div>
-          <div className="card p-5"><div className="text-sm muted">Outstanding balance</div><div className="mt-2 text-2xl font-black">{loading ? <Skeleton className="h-8 w-28" /> : money(outstanding)}</div></div>
-        </div>
-        <p className="text-xs muted">Collections include fee payments and money received as advance credit, less entry corrections and completed offline refunds. Applying stored credit and reserving a refund do not receive or send money. Original receipts and past closed-day snapshots remain available.</p>
-        {financeSummary?.advance && <section aria-label="School advance credit totals" className="card space-y-3 p-5"><h2 className="font-bold">Advance credit and offline refunds</h2><dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[["Available student credit", financeSummary.advance.available_amount], ["Reserved for unpaid refunds", financeSummary.advance.reserved_amount], ["Offline refunds paid", financeSummary.collections.refund_amount], ["Offline refunds paid today", financeSummary.collections.today_refund]].map(([label, value]) => <div key={label}><dt className="text-xs muted">{label}</dt><dd className="mt-1 text-lg font-bold tabular-nums">{money(value)}</dd></div>)}</dl><p className="text-xs muted">Student credit is separate from outstanding fees until applied. <Link href="/modules/advance-credit" className="font-semibold text-blue-700 underline dark:text-blue-300">Open advance credit</Link></p></section>}
-        <section className="card overflow-hidden">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border)] px-5 py-4"><h2 className="font-bold">Latest receipts</h2>{!loading && <p className="text-xs muted">Showing {payments.length} of {paymentTotal} <Link href={`/modules/invoices?tab=receipts&school=${encodeURIComponent(schoolId)}`} className="ml-2 font-semibold text-blue-700 underline dark:text-blue-300">All receipts</Link></p>}</div>
-          <div className="overflow-x-auto" role="region" aria-label="Latest receipts" tabIndex={0}><table className="w-full min-w-[600px] text-left text-sm">
-            <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Date</th><th className="p-3">Receipt</th><th className="p-3">Student</th><th className="p-3">Method</th><th className="p-3 text-right">Original amount</th><th className="p-3 text-right">Credited amount</th><th className="p-3">Status</th></tr></thead>
-            <tbody className="divide-y divide-[var(--border)]">{loading ? <tr><td colSpan={7} className="p-5"><LoadingState variant="table" label="Loading payment history…" /></td></tr> : <>{payments.map((payment) => <tr key={payment.id}><td className="p-3">{paymentDay(payment.paid_at) || "Not recorded"}</td><td className="p-3">{payment.receipt_no}</td><td className="p-3">{students[payment.student_id]?.name ?? "Student"}</td><td className="p-3">{paymentLabel(payment.payment_method)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.net_amount)}</td><td className="p-3"><ReceiptStatus payment={payment} /></td></tr>)}
-              {!payments.length && <tr><td colSpan={7} className="p-5 text-sm muted">No payment history available.</td></tr>}</>}
-            </tbody>
-          </table></div>
-        </section>
+        <WorkspaceTabs id="finance-reports" label="Finance report sections" tabs={reportTabs} value={reportTab} onChange={setReportTab} />
+        <WorkspaceTabPanel group="finance-reports" tab="day-close" activeTab={reportTab}>
+          {schoolId && <CashierDayClose key={`${userId}:${schoolId}`} schoolId={schoolId} client={supabase} />}
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel group="finance-reports" tab="ledger" activeTab={reportTab}>
+          {schoolId && userId && <FeeLedgerWorkspace key={`${userId}:${schoolId}:${currentYearId}`} client={supabase} schoolId={schoolId} academicYearId={currentYearId} />}
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel group="finance-reports" tab="collections" activeTab={reportTab} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="card p-5"><div className="flex items-center gap-2 text-sm muted"><BadgeIndianRupee size={16} /> Net recorded collections</div><div className="mt-2 text-2xl font-black">{loading ? <Skeleton className="h-8 w-28" /> : money(totalCollected)}</div>{!loading && <p className="mt-2 text-xs muted">Gross money received {money(financeSummary?.collections.gross_amount)} · Reversals {money(financeSummary?.collections.reversal_amount)}{financeSummary?.collections.refund_amount !== undefined && ` · Offline refunds ${money(financeSummary.collections.refund_amount)}`}</p>}</div>
+            <div className="card p-5"><div className="text-sm muted">Net collections this month</div><div className="mt-2 text-2xl font-black">{loading ? <Skeleton className="h-8 w-28" /> : money(collectedThisMonth)}</div></div>
+            <div className="card p-5"><div className="text-sm muted">Outstanding balance</div><div className="mt-2 text-2xl font-black">{loading ? <Skeleton className="h-8 w-28" /> : money(outstanding)}</div></div>
+          </div>
+          <p className="text-xs muted">Collections include fee payments and money received as advance credit, less entry corrections and completed offline refunds. Applying stored credit and reserving a refund do not receive or send money. You can still review original receipts and reports from closed days.</p>
+          {financeSummary?.advance && <section aria-label="School advance credit totals" className="card space-y-3 p-5"><h2 className="font-bold">Advance credit and offline refunds</h2><dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[["Available student credit", financeSummary.advance.available_amount], ["Reserved for unpaid refunds", financeSummary.advance.reserved_amount], ["Offline refunds paid", financeSummary.collections.refund_amount], ["Offline refunds paid today", financeSummary.collections.today_refund]].map(([label, value]) => <div key={label}><dt className="text-xs muted">{label}</dt><dd className="mt-1 text-lg font-bold tabular-nums">{money(value)}</dd></div>)}</dl><p className="text-xs muted">Student credit is separate from outstanding fees until applied. <Link href="/modules/advance-credit" className="font-semibold text-[var(--primary)] underline text-[var(--primary)]">Open advance credit</Link></p></section>}
+          <section className="card overflow-hidden">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border)] px-5 py-4"><h2 className="font-bold">Latest receipts</h2>{!loading && <p className="text-xs muted">Showing {payments.length} of {paymentTotal} <Link href={`/modules/invoices?tab=receipts&school=${encodeURIComponent(schoolId)}`} className="ml-2 font-semibold text-[var(--primary)] underline text-[var(--primary)]">All receipts</Link></p>}</div>
+            <div className="table-scroll" role="region" aria-label="Latest receipts" tabIndex={0}><table className="w-full min-w-[600px] text-left text-sm">
+              <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Date</th><th className="p-3">Receipt</th><th className="p-3">Student</th><th className="p-3">Method</th><th className="p-3 text-right">Original amount</th><th className="p-3 text-right">Credited amount</th><th className="p-3">Status</th></tr></thead>
+              <tbody className="divide-y divide-[var(--border)]">{loading ? <tr><td colSpan={7} className="p-5"><LoadingState variant="table" label="Loading payment history…" /></td></tr> : <>{payments.map((payment) => <tr key={payment.id}><td className="p-3">{paymentDay(payment.paid_at) || "Not recorded"}</td><td className="p-3">{payment.receipt_no}</td><td className="p-3">{students[payment.student_id]?.name ?? "Student"}</td><td className="p-3">{paymentLabel(payment.payment_method)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.net_amount)}</td><td className="p-3"><ReceiptStatus payment={payment} /></td></tr>)}
+                {!payments.length && <tr><td colSpan={7} className="p-5 text-sm muted">No payment history available.</td></tr>}</>}
+              </tbody>
+            </table></div>
+          </section>
+        </WorkspaceTabPanel>
         </>
       )}
 
@@ -732,9 +738,9 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
             <h2 className="flex items-center gap-2 font-bold"><ReceiptText size={17} />Invoices &amp; Receipts</h2>
-            <div role="group" aria-label="Document type" className="page-tabs flex gap-1 rounded-xl border border-[var(--border)] p-1"><SlidingIndicator className="rounded-lg bg-blue-600" />
-              <button type="button" aria-pressed={invoiceTab === "invoices"} onClick={() => setInvoiceTab("invoices")} className={`min-h-10 rounded-lg px-3 py-2 text-sm ${invoiceTab === "invoices" ? "bg-blue-600 text-white" : "muted"}`}>Invoices</button>
-              <button type="button" aria-pressed={invoiceTab === "receipts"} onClick={() => setInvoiceTab("receipts")} className={`min-h-10 rounded-lg px-3 py-2 text-sm ${invoiceTab === "receipts" ? "bg-blue-600 text-white" : "muted"}`}>Receipts</button>
+            <div role="group" aria-label="Document type" className="page-tabs flex gap-1"><SlidingIndicator className="" />
+              <button type="button" aria-pressed={invoiceTab === "invoices"} onClick={() => setInvoiceTab("invoices")} className="min-h-10 px-3 py-2 text-sm">Invoices</button>
+              <button type="button" aria-pressed={invoiceTab === "receipts"} onClick={() => setInvoiceTab("receipts")} className="min-h-10 px-3 py-2 text-sm">Receipts</button>
             </div>
           </div>
           <div className={`grid gap-2 border-b border-[var(--border)] p-4 sm:grid-cols-2 ${invoiceTab === "receipts" ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
@@ -743,8 +749,8 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
             <select aria-label="Filter by student" value={financeStudent} onChange={(event) => setFinanceStudent(event.target.value)} className="field"><option value="All">All students</option>{Object.values(students).map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}</select>
             <select aria-label="Filter by status" value={financeStatus} onChange={(event) => setFinanceStatus(event.target.value)} className="field"><option value="All">All statuses</option>{[...new Set((invoiceTab === "invoices" ? fees.map((fee) => fee.status) : payments.map((payment) => payment.status)))].map((status) => <option key={status} value={status}>{status}</option>)}</select>
           </div>
-          {loading ? <LoadingState variant="list" className="p-5 text-sm muted">Loading {invoiceTab}…</LoadingState> : invoiceTab === "invoices" ? filteredInvoices.length === 0 ? <p className="p-5 text-sm muted">No invoices match the selected filters.</p> : (
-            <div className="overflow-x-auto" role="region" aria-label="Invoice records" tabIndex={0}>
+          {loading ? <LoadingState variant="list" className="p-5 text-sm muted">Loading {invoiceTab}…</LoadingState> : invoiceTab === "invoices" ? filteredInvoices.length === 0 ? <p className="empty-state m-4">No invoices match the selected filters.</p> : (
+            <div className="table-scroll" role="region" aria-label="Invoice records" tabIndex={0}>
               <table className="w-full min-w-[740px] text-left text-sm">
                 <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Period</th><th className="p-3 text-right">Total</th><th className="p-3 text-right">Paid</th><th className="p-3 text-right">Pending</th><th className="p-3">Due</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
                 <tbody className="divide-y divide-[var(--border)]">{filteredInvoices.map((fee) => {
@@ -752,13 +758,13 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
                     <td className="p-3 font-semibold">{students[fee.student_id]?.name ?? "Student"}<span className="block text-xs muted">{students[fee.student_id]?.admission_no ?? ""}</span></td>
                     <td className="p-3">{fee.fee_name}</td><td className="p-3">{fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "Not recorded"}</td>
                     <td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.net_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.paid_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.balance)}</td><td className="p-3 whitespace-nowrap">{fee.due_date ? formatSchoolDay(fee.due_date) : "Not recorded"}</td><td className="p-3"><span className={statusTone(fee.status)}>{fee.status.replaceAll("_", " ")}</span></td>
-                    <td className="p-3"><div className="flex gap-1"><button type="button" onClick={() => { setSelectedReceipt(null); setSelectedInvoice(fee); }} aria-label="View invoice" title="View invoice" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"><Eye size={15} aria-hidden="true" /></button><button type="button" onClick={() => exportDocument(invoiceDocument(fee))} aria-label="Print invoice" title="Print invoice" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"><Printer size={15} aria-hidden="true" /></button><button type="button" onClick={() => exportDocument(invoiceDocument(fee), `invoice-${feeStudent(fee).admission}-${fee.billing_period ?? fee.id}.csv`)} aria-label="Download invoice as CSV" title="Download invoice as CSV" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"><Download size={15} aria-hidden="true" /></button></div></td>
+                    <td className="p-3"><div className="flex gap-1"><button type="button" onClick={() => { setSelectedReceipt(null); setSelectedInvoice(fee); }} aria-label="View invoice" aria-haspopup="dialog" title="View invoice" className="btn btn-ghost btn-sm"><Eye size={15} aria-hidden="true" /></button><button type="button" onClick={() => exportDocument(invoiceDocument(fee))} aria-label="Print invoice" title="Print invoice" className="btn btn-ghost btn-sm"><Printer size={15} aria-hidden="true" /></button><button type="button" onClick={() => exportDocument(invoiceDocument(fee), `invoice-${feeStudent(fee).admission}-${fee.billing_period ?? fee.id}.csv`)} aria-label="Download invoice as CSV" title="Download invoice as CSV" className="btn btn-ghost btn-sm"><Download size={15} aria-hidden="true" /></button></div></td>
                   </tr>;
                 })}</tbody>
               </table>
             </div>
-          ) : payments.length === 0 ? <p className="p-5 text-sm muted">No payment receipts found.</p> : (
-            <div className="overflow-x-auto" role="region" aria-label="Receipt records" tabIndex={0}>
+          ) : payments.length === 0 ? <p className="empty-state m-4">No payment receipts found.</p> : (
+            <div className="table-scroll" role="region" aria-label="Receipt records" tabIndex={0}>
               <table className="w-full min-w-[820px] text-left text-sm">
                 <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Receipt</th><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Date</th><th className="p-3">Method</th><th className="p-3 text-right">Original amount</th><th className="p-3 text-right">Credited amount</th><th className="p-3">Status</th><th className="p-3 text-right">Actions</th></tr></thead>
                 <tbody className="divide-y divide-[var(--border)]">{filteredPayments.map((payment) => <tr key={payment.id}>
@@ -771,9 +777,9 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
                   <td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.net_amount)}</td>
                   <td className="p-3"><ReceiptStatus payment={payment} /></td>
                   <td className="p-3"><div className="flex justify-end gap-1">
-                    <button type="button" aria-label={`View ${payment.receipt_no}`} title="View receipt" onClick={() => { setSelectedInvoice(null); setSelectedReceipt(payment); }} className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"><Eye size={15} aria-hidden="true" /></button>
-                    <button type="button" aria-label={`Print ${payment.receipt_no}`} title="Print receipt" onClick={() => exportDocument(receiptDocument(payment))} className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"><Printer size={15} aria-hidden="true" /></button>
-                    <button type="button" aria-label={`Download ${payment.receipt_no} as CSV`} title="Download receipt as CSV" onClick={() => exportDocument(receiptDocument(payment), `${payment.receipt_no}.csv`)} className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"><Download size={15} aria-hidden="true" /></button>
+                    <button type="button" aria-label={`View ${payment.receipt_no}`} aria-haspopup="dialog" title="View receipt" onClick={() => { setSelectedInvoice(null); setSelectedReceipt(payment); }} className="btn btn-ghost btn-sm"><Eye size={15} aria-hidden="true" /></button>
+                    <button type="button" aria-label={`Print ${payment.receipt_no}`} title="Print receipt" onClick={() => exportDocument(receiptDocument(payment))} className="btn btn-ghost btn-sm"><Printer size={15} aria-hidden="true" /></button>
+                    <button type="button" aria-label={`Download ${payment.receipt_no} as CSV`} title="Download receipt as CSV" onClick={() => exportDocument(receiptDocument(payment), `${payment.receipt_no}.csv`)} className="btn btn-ghost btn-sm"><Download size={15} aria-hidden="true" /></button>
                   </div></td>
                 </tr>)}{!filteredPayments.length && <tr><td className="p-5 text-sm muted" colSpan={9}>No receipts match the selected filters.</td></tr>}</tbody>
               </table>
@@ -784,9 +790,8 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
 
       {mode === "reports" && !loading && <p className="text-sm muted">Figures reflect saved fee demands and payments for this school.</p>}
       {loading && mode === "reports" && <LoadingState variant="list" className="text-sm muted">Loading finance totals…</LoadingState>}
-      {mode === "invoices" && selectedInvoice && <section className="card space-y-3 p-5">
-        <div className="flex items-start justify-between"><div><h2 ref={detailHeading} tabIndex={-1} className="scroll-mt-24 font-bold">Invoice detail</h2><p className="mt-1 text-sm muted">School fee record preview</p></div><button type="button" onClick={() => setSelectedInvoice(null)} className="text-sm font-semibold text-blue-700 dark:text-blue-300">Close</button></div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {mode === "invoices" && <WorkspaceDialog open={Boolean(selectedInvoice)} title="Invoice detail" description="School fee record preview" wide focusTitle locked={false} onClose={() => setSelectedInvoice(null)}>
+        {selectedInvoice && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div><p className="text-xs muted">Student</p><p className="font-semibold">{students[selectedInvoice.student_id]?.name ?? "Student"}</p></div>
           <div><p className="text-xs muted">Admission No.</p><p className="font-semibold">{students[selectedInvoice.student_id]?.admission_no ?? "Not recorded"}</p></div>
           <div><p className="text-xs muted">Fee</p><p className="font-semibold">{selectedInvoice.fee_name}</p></div>
@@ -797,11 +802,10 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
           <div><p className="text-xs muted">Credited payments</p><p className="font-semibold">{money(selectedInvoice.paid_amount)}</p></div>
           <div><p className="text-xs muted">Pending</p><p className="font-semibold">{money(selectedInvoice.balance)}</p></div>
           <div><p className="text-xs muted">Effective total</p><p className="font-semibold">{money(selectedInvoice.net_amount)}</p></div>
-        </div>
-      </section>}
-      {mode === "invoices" && selectedReceipt && <section className="card space-y-3 p-5">
-        <div className="flex items-start justify-between"><div><h2 ref={detailHeading} tabIndex={-1} className="scroll-mt-24 font-bold">Receipt {selectedReceipt.receipt_no}</h2><p className="mt-1 text-sm muted">School payment record</p></div><button type="button" onClick={() => setSelectedReceipt(null)} className="text-sm font-semibold text-blue-700 dark:text-blue-300">Close</button></div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        </div>}
+      </WorkspaceDialog>}
+      {mode === "invoices" && <WorkspaceDialog open={Boolean(selectedReceipt)} title={selectedReceipt ? `Receipt ${selectedReceipt.receipt_no}` : "Receipt"} description="School payment record" wide focusTitle locked={false} onClose={() => setSelectedReceipt(null)}>
+        {selectedReceipt && <><div className="grid gap-3 sm:grid-cols-2">
           <div><p className="text-xs muted">Student</p><p className="font-semibold">{students[selectedReceipt.student_id]?.name ?? "Student"}</p></div>
           <div><p className="text-xs muted">Admission No.</p><p className="font-semibold">{students[selectedReceipt.student_id]?.admission_no ?? "Not recorded"}</p></div>
           <div><p className="text-xs muted">Fee</p><p className="font-semibold break-words">{receiptFee(selectedReceipt).name ?? "Not recorded"}</p></div>
@@ -813,8 +817,9 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
           <div><p className="text-xs muted">Method</p><p className="font-semibold">{paymentLabel(selectedReceipt.payment_method)}</p></div>
           <div><p className="text-xs muted">Status</p><ReceiptStatus payment={selectedReceipt} /></div>
         </div>
-        {selectedReceipt.status === "reversed" && <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">This corrects a recorded entry; it does not send a bank refund. The original receipt amount remains in the audit history.</p>}
-      </section>}
+        {selectedReceipt.status === "reversed" && <p className="notice notice-warning mt-4">This corrects a recorded entry; it does not send a bank refund. The original receipt amount remains in the audit history.</p>}
+        </>}
+      </WorkspaceDialog>}
       {mode === "fees" && <WorkspaceDialog open={paymentDialogOpen} title="Record payment" titleId="office-payment-title"
         description="Enter a payment already received by the school." locked={paymentSaving} onClose={() => setPaymentDialogOpen(false)}>
         {paymentDialogOpen && <form onSubmit={recordPayment} className="space-y-4">

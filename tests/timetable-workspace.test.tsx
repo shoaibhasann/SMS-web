@@ -142,7 +142,9 @@ describe("timetable operational UI", () => {
     await user.click(await screen.findByRole("button", { name: "Edit Monday period 1 A" }));
     await user.clear(screen.getByLabelText("Room (optional)")); await user.type(screen.getByLabelText("Room (optional)"), "My draft room");
     saved.rows[0].version = uuid(999); saved.rows[0].room = "Other admin room";
+    await user.click(screen.getByRole("tab", { name: "Weekly schedule" }));
     await user.click(screen.getByRole("button", { name: "Refresh timetable" })); await screen.findByText("Class 6 / A · Other admin room");
+    await user.click(screen.getByRole("tab", { name: "Period editor" }));
     await user.click(screen.getByRole("button", { name: "Save period" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This period changed"); expect(screen.getByLabelText("Room (optional)")).toHaveValue("My draft room");
     expect(mocks.rpc.mock.calls.filter(([name]) => name === "save_timetable_period")[0][1].p_expected_version).toBe(uuid(2));

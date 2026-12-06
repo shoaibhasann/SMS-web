@@ -20,8 +20,11 @@ import { useAcademicAssignmentRevalidation } from "@/lib/use-academic-access";
 import { LoadingState } from "@/components/ui/skeleton";
 import { schoolDate } from "@/lib/attendance/types";
 import { SlidingIndicator } from "@/components/ui/sliding-indicator";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type ActivityModule = "classwork" | "homework";
+const tabs = [{ id: "history", label: "Work history" }, { id: "editor", label: "Editor" }] as const;
 
 type SubmittedEntry = {
   activity: AcademicActivity;
@@ -71,6 +74,7 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
   const loadVersion = useRef(0);
   const historyFilters = useRef({ yearId: "current", date: "", classId: "all", sectionId: "all", subjectId: "all" });
   const label = activityName(module);
+  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("history");
   const [teacherId, setTeacherId] = useState("");
   const [teacherSchoolId, setTeacherSchoolId] = useState("");
   const [teacherName, setTeacherName] = useState("Teacher");
@@ -290,6 +294,11 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
     setMessage("");
   };
 
+  const openTab = (next: (typeof tabs)[number]["id"]) => {
+    setTab(next);
+    document.getElementById(`${module}-tab-${next}`)?.focus();
+  };
+
   const editEntry = (entry: SubmittedEntry) => {
     if (!canEditAcademicLog(assignments, teacherId, teacherSchoolId, entry.log)) return;
     setEditingEntry(entry);
@@ -303,7 +312,7 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
     setSelectedSectionId(entry.log.section_id);
     setSelectedSubjectId(entry.log.subject_id);
     setMessage("");
-    window.scrollTo({ top: 0 });
+    openTab("editor");
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -481,18 +490,88 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
   return (
     <div className="space-y-6">
       <header className="page-header">
-        <h1 className="page-title">{label}</h1>
-        <button type="button" disabled={saving || loading} className="btn btn-secondary" onClick={() => { setLoading(true); setEntries([]); resetForm(); setPendingDelete(null); setError(""); void load(); }}>Refresh teaching access</button>
+        <div><h1 className="page-title">{label}</h1><p className="page-description">{module === "homework" ? "Set homework and review submissions for your classes." : "Share and review classwork for your assigned classes."}</p></div>
+        <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={loading || saving} className="btn btn-primary" onClick={() => openTab("editor")}><Plus size={16} aria-hidden="true" />Add {label.toLowerCase()}</button>
+        <button type="button" disabled={saving || loading} className="btn btn-ghost" onClick={() => { setLoading(true); setEntries([]); resetForm(); setPendingDelete(null); setError(""); void load(); }}>Refresh teaching access</button>
+        </div>
       </header>
 
-      {message && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-sm text-success">{message}</div>}
-      {error && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-danger">{error}</div>}
+      {message && <div role="status" className="notice notice-success">{message}</div>}
+      {error && !pendingDelete && <div role="alert" className="notice notice-error">{error}</div>}
+      <WorkspaceTabs id={module} label={label} tabs={tabs} value={tab} onChange={setTab} />
 
+
+      <WorkspaceTabPanel group={module} tab="history" activeTab={tab}>
+      <section className="card overflow-hidden">
+        <div className="border-b border-[var(--border)] p-5">
+          <h2 className="section-title">Submitted {label.toLowerCase()}</h2>
+        </div>
+        <div className="grid gap-4 border-b border-[var(--border)] p-5 sm:grid-cols-2 xl:grid-cols-3">
+          <label className="block text-sm font-semibold">History year<select value={filterYear} onChange={(event) => setFilterYear(event.target.value)} className="field mt-2"><option value="current">Current year</option><option value="all">All available years</option>{academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</select></label>
+          <label className="block text-sm font-semibold">Date<input type="date" value={filterDate} onChange={(event) => setFilterDate(event.target.value)} className="field mt-2" /></label>
+          <label className="block text-sm font-semibold">Class<select value={filterClass} onChange={(event) => { setFilterClass(event.target.value); setFilterSection("all"); }} className="field mt-2"><option value="all">All classes</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label className="block text-sm font-semibold">Section<select value={filterSection} onChange={(event) => setFilterSection(event.target.value)} className="field mt-2" disabled={filterClass === "all"}><option value="all">All sections</option>{filterSections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label className="block text-sm font-semibold">Subject<select value={filterSubject} onChange={(event) => setFilterSubject(event.target.value)} className="field mt-2"><option value="all">All subjects</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <div className="sm:col-span-2 xl:col-span-1"><button type="button" disabled={saving || loading} onClick={() => {
+            historyFilters.current = { yearId: filterYear, date: filterDate, classId: filterClass, sectionId: filterSection, subjectId: filterSubject };
+            setLoading(true); setEntries([]); setError(""); void load();
+          }} className="btn btn-secondary">Apply history filters</button><p className="mt-2 text-xs muted">Apply to load all matching saved work, including older years. Your open draft is kept.</p></div>
+        </div>
+        {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading {label.toLowerCase()} history…</LoadingState> : visibleEntries.length === 0 ? (
+          <div className="empty-state">
+            <h3 className="sr-only">No {label} Yet</h3>
+            <p>Saved {label.toLowerCase()} will appear here.</p>
+            <button type="button" onClick={() => openTab("editor")} className="btn btn-ghost" aria-label={`Add ${label}`}><Plus size={16} aria-hidden="true" />Add {label.toLowerCase()}</button>
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--border)]">
+            {visibleEntries.map((entry) => {
+              const expanded = expandedActivityId === entry.activity.id;
+              return (
+                <article key={entry.activity.id} className="p-4 sm:p-5">
+                  <button type="button" aria-expanded={expanded} onClick={() => setExpandedActivityId(expanded ? "" : entry.activity.id)} className="flex w-full items-center justify-between gap-4 rounded-[var(--radius-sm)] p-2 text-left hover:bg-[var(--surface-2)]">
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{entry.activity.title}</span>
+                      <span className="mt-1 block break-words text-xs muted">{displayDate(entry.log.log_date)} · {className(entry.log.class_id)} {sectionName(entry.log.section_id)} · {subjectName(entry.log.subject_id)}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[var(--primary)]">
+                      {expanded ? "Close" : "Open"}
+                      {expanded ? <ChevronUp size={19} className="muted" /> : <ChevronDown size={19} className="muted" />}
+                    </span>
+                  </button>
+                  {expanded && (
+                    <div className="mt-3 rounded-xl bg-[var(--surface-2)] p-4">
+                      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                        <div><dt className="text-xs muted">Date</dt><dd className="mt-1 font-medium">{displayDate(entry.log.log_date)}</dd></div>
+                        <div><dt className="text-xs muted">Class</dt><dd className="mt-1 font-medium">{className(entry.log.class_id)}</dd></div>
+                        <div><dt className="text-xs muted">Section</dt><dd className="mt-1 font-medium">{sectionName(entry.log.section_id)}</dd></div>
+                        <div><dt className="text-xs muted">Subject</dt><dd className="mt-1 font-medium">{subjectName(entry.log.subject_id)}</dd></div>
+                        {module === "homework" && <div><dt className="text-xs muted">Due Date</dt><dd className="mt-1 font-medium">{entry.activity.due_date ? displayDate(entry.activity.due_date) : "Not recorded"}</dd></div>}
+                        <div><dt className="text-xs muted">Teacher</dt><dd className="mt-1 font-medium">{entry.log.teacher_id === teacherId ? `${teacherName}${teacherEmail ? ` · ${teacherEmail}` : ""}` : "Previously assigned teacher"}</dd></div>
+                        <div><dt className="text-xs muted">Status</dt><dd className="mt-1 flex flex-wrap items-center gap-2">{entry.log.status === "published" ? <span className="badge text-success">Published</span> : <><span className="badge text-warning">Draft</span><span className="text-xs muted">Visible only to teacher</span></>}</dd></div>
+                        <div className="sm:col-span-2"><dt className="text-xs muted">{label} Details</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{entry.activity.title}</dd></div>
+                      </dl>
+                      {canEditAcademicLog(assignments, teacherId, teacherSchoolId, entry.log) && <div className="mt-4 flex flex-wrap gap-2">
+                        <button type="button" disabled={saving} onClick={() => editEntry(entry)} className="btn btn-ghost btn-sm"><Pencil size={15} />Edit</button>
+                        <button type="button" disabled={saving} onClick={() => { setError(""); setPendingDelete(entry); }} className="btn btn-ghost btn-sm text-danger" aria-haspopup="dialog"><Trash2 size={15} />Delete</button>
+                      </div>}
+                      {module === "homework" && teacherUserId && entry.log.status === "published" && canGradeAcademicLog(assignments, teacherId, teacherSchoolId, entry.log) && <TeacherHomeworkGrading key={`${teacherUserId}:${entry.activity.id}`} userId={teacherUserId} activityId={entry.activity.id} />}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+      </WorkspaceTabPanel>
+      <WorkspaceTabPanel group={module} tab="editor" activeTab={tab}>
       <form onSubmit={submit} className="card max-w-5xl space-y-5 p-5 sm:p-6">
         <fieldset disabled={saving} aria-label={`${label} editor`} className="min-w-0 space-y-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">{editingActivityId ? `Edit ${label}` : `Add ${label}`}</h2>
-          {editingActivityId && <button type="button" onClick={resetForm} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-300"><X size={16} />Cancel</button>}
+          <h2 className="section-title">{editingActivityId ? `Edit ${label.toLowerCase()}` : `Add ${label.toLowerCase()}`}</h2>
+          {editingActivityId && <button type="button" onClick={() => { resetForm(); openTab("history"); }} className="btn btn-ghost"><X size={16} />Cancel</button>}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block min-w-0 text-sm font-semibold"><span className="mb-2 block leading-5">Date</span>
@@ -540,20 +619,20 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
           </label>
         </div>
         {selectedClassId && assignmentsForSelectedClass.length === 0 && (
-          <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm font-medium text-amber-700 dark:text-amber-300">
+          <p className="notice notice-warning">
             This class is not assigned to you for the selected academic year. Please select one of your assigned classes.
           </p>
         )}
         {selectedClassId && assignmentsForSelectedClass.length > 0 && selectedSectionId && selectedSubjectId && (
-          <p className={`rounded-xl p-3 text-sm font-semibold ${selectedAssignment ? "border border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300" : "border border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300"}`}>
-            {selectedAssignment ? "✓ Assigned to you" : "⚠ This class / section / subject is not assigned to you."}
+          <p className={`notice ${selectedAssignment ? "notice-success" : "notice-warning"}`}>
+            {selectedAssignment ? "Assigned to you" : "Choose a class, section and subject assigned to you."}
           </p>
         )}
         {selectedClassId && assignmentsForSelectedClass.length > 0 && (!selectedSectionId || !selectedSubjectId) && (
-          <p className="text-sm muted">Choose a section and subject to verify your teaching assignment.</p>
+          <p className="text-xs muted">Choose a section and subject to verify your teaching assignment.</p>
         )}
         <label className="block text-sm font-semibold"><span className="mb-2 block leading-5">{label} Details</span>
-          <textarea required value={details} onChange={(event) => setDetails(event.target.value)} rows={8} className="field min-h-[200px] text-base leading-7" placeholder={module === "classwork" ? "Write what was taught in class today...\nExample:\nChapter 4 - Fractions\nExplained equivalent fractions.\nSolved examples 1-5.\nStudents completed exercise 4.1." : "Enter homework details, questions, chapters, instructions, etc."} />
+          <textarea required value={details} onChange={(event) => setDetails(event.target.value)} rows={5} className="field" placeholder={module === "classwork" ? "Write what was taught in class today...\nExample:\nChapter 4 - Fractions\nExplained equivalent fractions.\nSolved examples 1-5.\nStudents completed exercise 4.1." : "Enter homework details, questions, chapters, instructions, etc."} />
         </label>
         {module === "homework" && <label className="block max-w-sm text-sm font-semibold"><span className="mb-2 block leading-5">Due Date</span>
           <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="field" />
@@ -561,100 +640,36 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
         {module === "homework" && <label className="block max-w-sm text-sm font-semibold"><span className="mb-2 block leading-5">Maximum marks (optional)</span><input type="number" min={0} step="0.01" value={maximumMarks} onChange={(event) => setMaximumMarks(event.target.value)} className="field w-full" /><span className="mt-2 block text-xs muted">Set a maximum for numeric grades. Without it, submissions can receive written feedback.</span></label>}
         {editingActivityId && <p className="text-sm muted">To use another date, class or subject, create new work.</p>}
         {selectedEntry?.log.status === "draft" && <p className="flex flex-wrap items-center gap-2"><span className="badge text-warning">Draft</span><span className="text-xs muted">Visible only to teacher. Editing will not publish the parent log.</span></p>}
-        <button type="submit" disabled={saving || loading || !academicYearId || !assignments.length || !classes.length || !selectedAssignment || sectionsLoading || Boolean(sectionsError)} className="btn btn-primary">
-          {editingActivityId ? <Pencil size={16} /> : <Plus size={16} />}{saving ? "Saving..." : editingActivityId ? `Update ${label}` : `Submit ${label}`}
-        </button>
+
         {module === "homework" && assignments.length > 0 && (
           <div className="border-t border-[var(--border)] pt-4">
-            <h3 className="text-sm font-bold">My Assigned Classes</h3>
-            <div className="mt-3 flex flex-wrap gap-2"><SlidingIndicator className="rounded-full border border-blue-500 bg-blue-500/10" />
+            <h3 className="text-sm font-bold">My assigned classes</h3>
+            <div className="mt-3 flex flex-wrap gap-2"><SlidingIndicator className="rounded-[var(--radius-sm)]" />
               {assignments.map((assignment) => (
                 <button key={assignment.id} type="button" disabled={Boolean(editingActivityId) || saving} onClick={() => selectAssignment(assignment)}
                   aria-pressed={assignment.id === selectedAssignment?.id}
-                  className={`rounded-full border px-3 py-2 text-left text-xs font-semibold transition ${assignment.id === selectedAssignment?.id ? "border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300" : "border-[var(--border)] hover:bg-[var(--surface-2)]"}`}>
+                  className="btn btn-ghost btn-sm">
                   {assignment.class_name} • {assignment.section_name} • {assignment.subject_name}
                 </button>
               ))}
             </div>
           </div>
         )}
+        <button type="submit" disabled={saving || loading || !academicYearId || !assignments.length || !classes.length || !selectedAssignment || sectionsLoading || Boolean(sectionsError)} className="btn btn-primary">
+          {editingActivityId ? <Pencil size={16} /> : <Plus size={16} />}{saving ? "Saving…" : editingActivityId ? `Update ${label.toLowerCase()}` : `Submit ${label.toLowerCase()}`}
+        </button>
         </fieldset>
       </form>
-
-      <section className="card overflow-hidden">
-        <div className="border-b border-[var(--border)] p-5">
-          <h2 className="font-bold">Submitted {label}</h2>
-          <p className="mt-1 text-xs muted">Records are stored in the existing academic log and class activity tables.</p>
-        </div>
-        <div className="grid gap-4 border-b border-[var(--border)] p-5 sm:grid-cols-2 lg:grid-cols-5">
-          <label className="block text-sm font-semibold">History year<select value={filterYear} onChange={(event) => setFilterYear(event.target.value)} className="field mt-2"><option value="current">Current year</option><option value="all">All available years</option>{academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</select></label>
-          <label className="block text-sm font-semibold">Date<input type="date" value={filterDate} onChange={(event) => setFilterDate(event.target.value)} className="field mt-2" /></label>
-          <label className="block text-sm font-semibold">Class<select value={filterClass} onChange={(event) => { setFilterClass(event.target.value); setFilterSection("all"); }} className="field mt-2"><option value="all">All Classes</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label className="block text-sm font-semibold">Section<select value={filterSection} onChange={(event) => setFilterSection(event.target.value)} className="field mt-2" disabled={filterClass === "all"}><option value="all">All Sections</option>{filterSections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label className="block text-sm font-semibold">Subject<select value={filterSubject} onChange={(event) => setFilterSubject(event.target.value)} className="field mt-2"><option value="all">All Subjects</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <div className="sm:col-span-2 lg:col-span-5"><button type="button" disabled={saving || loading} onClick={() => {
-            historyFilters.current = { yearId: filterYear, date: filterDate, classId: filterClass, sectionId: filterSection, subjectId: filterSubject };
-            setLoading(true); setEntries([]); setError(""); void load();
-          }} className="min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">Apply history filters</button><p className="mt-2 text-xs muted">Apply to load all matching saved work, including older years. Your open draft is kept.</p></div>
-        </div>
-        {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading complete {label.toLowerCase()} history for the selected scope...</LoadingState> : visibleEntries.length === 0 ? (
-          <div className="empty-state">
-            <h3 className="sr-only">No {label} Yet</h3>
-            <p>Saved {label.toLowerCase()} will appear here.</p>
-            <button type="button" onClick={() => window.scrollTo({ top: 0 })} className="btn btn-primary"><Plus size={16} />Add {label}</button>
-          </div>
-        ) : (
-          <div className="divide-y divide-[var(--border)]">
-            {visibleEntries.map((entry) => {
-              const expanded = expandedActivityId === entry.activity.id;
-              return (
-                <article key={entry.activity.id} className="p-4 sm:p-5">
-                  <button type="button" aria-expanded={expanded} onClick={() => setExpandedActivityId(expanded ? "" : entry.activity.id)} className="flex w-full items-center justify-between gap-4 rounded-xl p-2 text-left transition hover:bg-[var(--surface-2)]">
-                    <span className="min-w-0">
-                      <span className="block text-xs muted">{displayDate(entry.log.log_date)} · {className(entry.log.class_id)} {sectionName(entry.log.section_id)} · {subjectName(entry.log.subject_id)}</span>
-                      <span className="mt-2 block truncate font-semibold">{entry.activity.title}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-blue-700 dark:text-blue-300">
-                      {expanded ? "Close" : "Open"}
-                      {expanded ? <ChevronUp size={19} className="muted" /> : <ChevronDown size={19} className="muted" />}
-                    </span>
-                  </button>
-                  {expanded && (
-                    <div className="mt-3 rounded-xl bg-[var(--surface-2)] p-4">
-                      <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                        <div><dt className="text-xs muted">Date</dt><dd className="mt-1 font-medium">{displayDate(entry.log.log_date)}</dd></div>
-                        <div><dt className="text-xs muted">Class</dt><dd className="mt-1 font-medium">{className(entry.log.class_id)}</dd></div>
-                        <div><dt className="text-xs muted">Section</dt><dd className="mt-1 font-medium">{sectionName(entry.log.section_id)}</dd></div>
-                        <div><dt className="text-xs muted">Subject</dt><dd className="mt-1 font-medium">{subjectName(entry.log.subject_id)}</dd></div>
-                        {module === "homework" && <div><dt className="text-xs muted">Due Date</dt><dd className="mt-1 font-medium">{entry.activity.due_date ? displayDate(entry.activity.due_date) : "Not recorded"}</dd></div>}
-                        <div><dt className="text-xs muted">Teacher</dt><dd className="mt-1 font-medium">{entry.log.teacher_id === teacherId ? `${teacherName}${teacherEmail ? ` · ${teacherEmail}` : ""}` : "Previously assigned teacher"}</dd></div>
-                        <div><dt className="text-xs muted">Status</dt><dd className="mt-1 flex flex-wrap items-center gap-2">{entry.log.status === "published" ? <span className="badge text-success">Published</span> : <><span className="badge text-warning">Draft</span><span className="text-xs muted">Visible only to teacher</span></>}</dd></div>
-                        <div className="sm:col-span-2"><dt className="text-xs muted">{label} Details</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{entry.activity.title}</dd></div>
-                      </dl>
-                      {canEditAcademicLog(assignments, teacherId, teacherSchoolId, entry.log) && <div className="mt-4 flex flex-wrap gap-2">
-                        <button type="button" disabled={saving} onClick={() => editEntry(entry)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-semibold"><Pencil size={15} />Edit</button>
-                        <button type="button" disabled={saving} onClick={() => setPendingDelete(entry)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-red-500/30 px-4 py-2 text-sm font-semibold text-danger"><Trash2 size={15} />Delete</button>
-                      </div>}
-                      {module === "homework" && teacherUserId && entry.log.status === "published" && canGradeAcademicLog(assignments, teacherId, teacherSchoolId, entry.log) && <TeacherHomeworkGrading key={`${teacherUserId}:${entry.activity.id}`} userId={teacherUserId} activityId={entry.activity.id} />}
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+      </WorkspaceTabPanel>
       {pendingDelete && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
-          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-activity-title" aria-describedby="delete-activity-body" onKeyDown={(event) => { if (event.key === "Escape" && !saving) setPendingDelete(null); }} className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl">
-            <h2 id="delete-activity-title" className="text-lg font-bold">Delete {label}?</h2>
-            <p id="delete-activity-body" className="mt-2 text-sm muted">This {label.toLowerCase()} will be permanently removed.</p>
-            <div className="mt-5 flex justify-end gap-3">
-              <button type="button" autoFocus onClick={() => setPendingDelete(null)} className="btn btn-secondary">Cancel</button>
-              <button type="button" disabled={saving} onClick={() => void deleteEntry(pendingDelete)} className="btn btn-danger-solid">Delete</button>
-            </div>
-          </section>
-        </div>
+        <WorkspaceDialog open role="alertdialog" title={`Delete ${label}?`} titleId="delete-activity-title" descriptionId="delete-activity-body"
+          description={`This ${label.toLowerCase()} will be permanently removed.`} locked={saving} onClose={() => setPendingDelete(null)}>
+          {error && <p role="alert" className="notice notice-error mb-4">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" data-dialog-autofocus disabled={saving} onClick={() => setPendingDelete(null)} className="btn btn-secondary">Cancel</button>
+            <button type="button" disabled={saving} onClick={() => void deleteEntry(pendingDelete)} className="btn btn-danger-solid">Delete</button>
+          </div>
+        </WorkspaceDialog>
       )}
     </div>
   );

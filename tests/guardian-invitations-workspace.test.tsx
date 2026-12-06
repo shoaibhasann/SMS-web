@@ -130,6 +130,8 @@ describe("guardian invitation administration", () => {
     const user = userEvent.setup();
     render(<GuardianInvitationsWorkspace userId={actorId} />);
     await user.selectOptions(await screen.findByRole("combobox", { name: "Student" }), "one");
+    await user.click(screen.getByRole("button", { name: "Invite guardian" }));
+    expect(screen.getByRole("dialog", { name: /Invite a guardian for/ })).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "Mobile OTP" }));
     expect(screen.queryByRole("textbox", { name: "Guardian email" })).not.toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Guardian mobile" }), "98765 40001");
@@ -167,6 +169,7 @@ describe("guardian invitation administration", () => {
       throw new Error(`Unexpected RPC ${fn}`);
     });
     render(<GuardianInvitationsWorkspace userId={actorId} />);
+    await user.click(await screen.findByRole("button", { name: "Linked guardians" }));
     await user.type(await screen.findByRole("textbox", { name: "Admission number" }), "QA-001");
     await user.click(screen.getByRole("button", { name: "Find student" }));
     const region = within(await screen.findByRole("region", { name: "Removed guardian access" }));
@@ -193,6 +196,8 @@ describe("guardian invitation administration", () => {
     ]);
 
     await user.selectOptions(student, "one");
+    await user.click(screen.getByRole("button", { name: "Invite guardian" }));
+    expect(screen.getByRole("dialog", { name: /Invite a guardian for/ })).toBeVisible();
     await user.type(screen.getByRole("textbox", { name: "Guardian email" }), "Family@Example.Test");
     await user.click(screen.getByRole("button", { name: "Create invitation" }));
     expect(rpc).toHaveBeenCalledWith("issue_guardian_invitation", {
@@ -243,6 +248,7 @@ describe("guardian invitation administration", () => {
     await user.selectOptions(school, "north");
     expect(screen.queryByRole("heading", { name: "Manage linked guardians" })).not.toBeInTheDocument();
     await user.selectOptions(school, "south");
+    await user.click(screen.getByRole("button", { name: "Linked guardians" }));
     await user.type(screen.getByRole("textbox", { name: "Admission number" }), "  QA-003  ");
     await user.click(screen.getByRole("button", { name: "Find student" }));
     expect(rpc).toHaveBeenCalledWith("lookup_guardian_access", { p_school_id: "south", p_admission_no: "QA-003" });
@@ -295,6 +301,7 @@ describe("guardian invitation administration", () => {
       throw new Error(`Unexpected RPC ${fn}`);
     });
     render(<GuardianInvitationsWorkspace userId={actorId} />);
+    await user.click(await screen.findByRole("button", { name: "Linked guardians" }));
     await user.type(await screen.findByRole("textbox", { name: "Admission number" }), "QA-001");
     await user.click(screen.getByRole("button", { name: "Find student" }));
     const removedAccess = within(await screen.findByRole("region", { name: "Removed guardian access" }));
@@ -337,6 +344,8 @@ describe("guardian invitation administration", () => {
     render(<GuardianInvitationsWorkspace userId={actorId} />);
     const student = await screen.findByRole("combobox", { name: "Student" });
     await user.selectOptions(student, "one");
+    await user.click(screen.getByRole("button", { name: "Invite guardian" }));
+    expect(screen.getByRole("dialog", { name: /Invite a guardian for/ })).toBeVisible();
     await user.type(screen.getByRole("textbox", { name: "Guardian email" }), guardianEmail);
     const form = screen.getByRole("button", { name: "Create invitation" }).closest("form")!;
     fireEvent.submit(form);

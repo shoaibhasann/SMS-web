@@ -5,8 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { studentName, type AttendanceStudent } from "@/lib/attendance/types";
 import { loadRosterStudentDetails, updateRosterStudentDetails, type RosterStudentDetails } from "@/lib/students/roster";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 
-const neutralButton = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-60";
+const neutralButton = "btn btn-secondary";
 const label = "block space-y-2 text-sm font-semibold";
 
 export function StudentDetailsDialog({ client, userId, schoolId, student, onClose, onBusyChange, onSaved }: {
@@ -18,18 +19,14 @@ export function StudentDetailsDialog({ client, userId, schoolId, student, onClos
   onBusyChange: (busy: boolean) => void;
   onSaved: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(true);
   const pending = useRef(false);
   const operation = useRef<AbortController | null>(null);
   const [fields, setFields] = useState<RosterStudentDetails>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    return () => { operation.current?.abort(); };
-  }, []);
+  useEffect(() => () => { operation.current?.abort(); }, []);
 
   useEffect(() => {
     let active = true;
@@ -41,6 +38,11 @@ export function StudentDetailsDialog({ client, userId, schoolId, student, onClos
   }, [client, schoolId, student.id]);
 
   const set = (key: keyof RosterStudentDetails) => (value: string) => setFields((current) => current && { ...current, [key]: value });
+
+  function close() {
+    setOpen(false);
+    onClose();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,7 +56,7 @@ export function StudentDetailsDialog({ client, userId, schoolId, student, onClos
       await updateRosterStudentDetails(client, schoolId, student.id, fields, { userId, signal: controller.signal });
       if (controller.signal.aborted) return;
       onSaved();
-      dialog.current?.close();
+      close();
     } catch (failure: unknown) {
       if (controller.signal.aborted) return;
       setError(failure instanceof Error ? failure.message : "The pupil details could not be confirmed.");
@@ -67,12 +69,9 @@ export function StudentDetailsDialog({ client, userId, schoolId, student, onClos
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="student-details-title" onClose={onClose}
-      onCancel={(event) => { if (pending.current) event.preventDefault(); }}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--text)] shadow-xl backdrop:bg-slate-950/60 sm:p-6">
+    <WorkspaceDialog open={open} titleId="student-details-title" title={`Edit details for ${studentName(student)}`} locked={saving} onClose={() => { if (!pending.current) close(); }}>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}>
         <div className="space-y-2">
-          <h2 id="student-details-title" className="text-lg font-bold">Edit details for {studentName(student)}</h2>
           <p className="text-sm muted">
             Admission {student.admission_no}. The pupil needs a date of birth and registered mobile to activate a Student account.
             Changes are recorded in the school audit history.
@@ -92,15 +91,15 @@ export function StudentDetailsDialog({ client, userId, schoolId, student, onClos
                 <input className="field" type="tel" inputMode="tel" value={fields.registeredMobile} maxLength={20} placeholder="10 digit mobile number"
                   onChange={(event) => set("registeredMobile")(event.target.value)} /></label>
             </fieldset>}
-        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={neutralButton} onClick={() => dialog.current?.close()} disabled={saving}>Cancel</button>
+          <button type="button" className={neutralButton} onClick={() => close()} disabled={saving}>Cancel</button>
           <button type="submit" disabled={saving || !fields?.firstName.trim()}
             className="btn btn-primary">
             {saving ? "Saving details…" : "Save details"}
           </button>
         </div>
       </form>
-    </dialog>
+    </WorkspaceDialog>
   );
 }

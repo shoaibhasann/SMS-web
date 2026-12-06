@@ -40,7 +40,7 @@ const stateBadges: Record<Correction["state"], { label: string; tone: string }> 
   approved: { label: "Approved", tone: "text-success" },
   rejected: { label: "Rejected", tone: "text-danger" },
 };
-const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold disabled:opacity-50";
+const buttonClass = "btn btn-secondary";
 
 export function AttendanceCorrectionQueue({ client, schoolId, userId, own = false, disabled = false, revision = 0, onReviewed }: Props) {
   const [page, setPage] = useState(0);
@@ -123,24 +123,24 @@ export function AttendanceCorrectionQueue({ client, schoolId, userId, own = fals
     <section aria-label={own ? "My attendance correction requests" : "Attendance correction review"} className="card space-y-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-bold">{own ? "My correction requests" : "Attendance correction review"}</h2>
+          <h2 className="section-title">{own ? "My correction requests" : "Attendance correction review"}</h2>
           <p className="mt-1 text-sm muted">{own ? "See the decisions and reasons for your requests." : "Review requests for past attendance dates. Every decision needs a reason."}</p>
         </div>
         <button type="button" disabled={saving} className={buttonClass} onClick={() => { setMessage(undefined); setRequiresRefresh(""); setRefresh((value) => value + 1); }}>Refresh requests</button>
       </div>
-      {message && <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-danger" : "text-success"}`}>{message.text}</p>}
-      {!activeResult ? <LoadingState variant="table" className="text-sm muted">Loading correction requests…</LoadingState> : activeResult.error ? <p role="alert" className="text-sm text-danger">{activeResult.error}</p> : !rows.length ? <p className="text-sm muted">No correction requests on this page.</p> : (
-        <ul className="space-y-3">
+      {message && <p role={message.error ? "alert" : "status"} className={`notice ${message.error ? "notice-error" : "notice-success"}`}>{message.text}</p>}
+      {!activeResult ? <LoadingState variant="table" className="text-sm muted">Loading correction requests…</LoadingState> : activeResult.error ? <p role="alert" className="notice notice-error">{activeResult.error}</p> : !rows.length ? <p className="empty-state">No correction requests on this page.</p> : (
+        <ul className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
           {rows.map((request) => (
-            <li key={request.id} className="space-y-3 rounded-xl border border-[var(--border)] p-4">
+            <li key={request.id} className="space-y-3 py-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 className="font-semibold">{request.student_name || "Student"}{request.admission_no && ` · ${request.admission_no}`}</h3>
-                  <p className="text-xs muted"><time dateTime={request.attendance_date}>{dateFormat.format(new Date(`${request.attendance_date}T00:00:00Z`))}</time> IST{request.section_name && ` · ${request.section_name}`}{request.requester_name && ` · ${request.requester_name}`}</p>
+                  <h3 className="break-words font-semibold">{request.student_name || "Student"}{request.admission_no && <span className="block text-[13px] font-normal muted"><span className="sr-only"> · </span>{request.admission_no}</span>}</h3>
+                  <p className="text-[13px] muted"><time dateTime={request.attendance_date}>{dateFormat.format(new Date(`${request.attendance_date}T00:00:00Z`))}</time> IST{request.section_name && ` · ${request.section_name}`}{request.requester_name && ` · ${request.requester_name}`}</p>
                 </div>
                 <span className={`badge ${stateBadges[request.state]?.tone ?? ""}`}>{stateBadges[request.state]?.label ?? request.state}</span>
               </div>
-              <p className="text-sm"><strong>{request.before_record ? attendanceLabels[request.before_record.status] : "Unmarked"}</strong> → <strong>{attendanceLabels[request.requested_status]}</strong></p>
+              <p className="flex flex-wrap items-center gap-2 text-sm"><span className="badge">{request.before_record ? attendanceLabels[request.before_record.status] : "Unmarked"}</span><span className="muted">to</span><span className="badge">{attendanceLabels[request.requested_status]}</span></p>
               <p className="break-words text-sm muted">Request reason · {request.request_reason}</p>
               {request.before_record?.remarks && <p className="break-words text-sm muted">Original remarks · {request.before_record.remarks}</p>}
               {request.after_record && <p className="text-sm muted">Applied status · {attendanceLabels[request.after_record.status]}</p>}
@@ -156,12 +156,12 @@ export function AttendanceCorrectionQueue({ client, schoolId, userId, own = fals
                     </label>
                     <div className="flex flex-wrap gap-2">
                       <button type="submit" value="approved" disabled={disabled || saving || outdated.has(request.id) || requiresRefresh === request.id || !reason.trim()} className="btn btn-primary">Approve correction</button>
-                      <button type="submit" value="rejected" disabled={disabled || saving || requiresRefresh === request.id || !reason.trim()} className={buttonClass}>Reject correction</button>
+                      <button type="submit" value="rejected" disabled={disabled || saving || requiresRefresh === request.id || !reason.trim()} className="btn btn-danger">Reject correction</button>
                       <button type="button" disabled={saving} className={buttonClass} onClick={() => { setSelected(""); setReason(""); }}>Cancel</button>
                     </div>
                   </form>
                 ) : (
-                  <button type="button" disabled={disabled || saving} className={buttonClass} onClick={() => { setSelected(request.id); setReason(""); setMessage(undefined); }}>Review request</button>
+                  <button type="button" disabled={disabled || saving} className="btn btn-ghost btn-sm" onClick={() => { setSelected(request.id); setReason(""); setMessage(undefined); }}>Review request</button>
                 ))}
             </li>
           ))}

@@ -67,7 +67,7 @@ describe("teacher school-contact owner fence", () => {
   it("pins profile reads and contact writes to the loaded, native-verified owner without adopting tokens", async () => {
     await loaded();
     expect(mocks.profileHeader).toHaveBeenCalledWith("Authorization", "Bearer owner-A-jwt");
-    const user = await edit(" 9876512345 "); await user.click(screen.getByRole("button", { name: "Save Phone" }));
+    const user = await edit(" 9876512345 "); await user.click(screen.getByRole("button", { name: "Save phone" }));
     expect(await screen.findByRole("status")).toHaveTextContent("School contact number updated. Your sign-in mobile has not changed.");
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("update_my_teacher_phone", { p_registered_mobile: "9876512345" });
     expect(mocks.rpcHeader).toHaveBeenCalledWith("Authorization", "Bearer owner-A-jwt");
@@ -75,7 +75,7 @@ describe("teacher school-contact owner fence", () => {
     expect(mocks.setSession).not.toHaveBeenCalled(); expect(mocks.updateUser).not.toHaveBeenCalled();
   });
   it("saves an empty school-contact field as null while preserving the sign-in email", async () => {
-    await loaded(); const user = await edit(""); await user.click(screen.getByRole("button", { name: "Save Phone" }));
+    await loaded(); const user = await edit(""); await user.click(screen.getByRole("button", { name: "Save phone" }));
     await screen.findByRole("status");
     expect(mocks.rpc).toHaveBeenCalledWith("update_my_teacher_phone", { p_registered_mobile: null });
     expect(screen.getByText(userA.email!)).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe("teacher school-contact owner fence", () => {
   });
   it("sends nothing and discards the old profile/draft when cached current ownership changes without a notification", async () => {
     await loaded(); const user = await edit("1111111111"); current = userB;
-    await user.click(screen.getByRole("button", { name: "Save Phone" }));
+    await user.click(screen.getByRole("button", { name: "Save phone" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Your account changed");
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(screen.queryByText("Teacher A")).not.toBeInTheDocument();
@@ -109,7 +109,7 @@ describe("teacher school-contact owner fence", () => {
   });
   it.each(["switch", "sign-out"])("aborts in-flight work and suppresses a late success after %s", async (action) => {
     await loaded(); const response = pending<Result>(); mocks.rpcResult.mockReturnValue(response.promise);
-    const user = await edit("1111111111"); await user.click(screen.getByRole("button", { name: "Save Phone" }));
+    const user = await edit("1111111111"); await user.click(screen.getByRole("button", { name: "Save phone" }));
     await waitFor(() => expect(mocks.rpcSignal).toHaveBeenCalled());
     const signal = mocks.rpcSignal.mock.calls[0][0] as AbortSignal;
     act(() => changed(action === "switch" ? userB : null));
@@ -121,7 +121,7 @@ describe("teacher school-contact owner fence", () => {
   });
   it("rejects a changed owner discovered after a committed response instead of showing the old success", async () => {
     await loaded(); const response = pending<Result>(); mocks.rpcResult.mockReturnValue(response.promise);
-    const user = await edit("1111111111"); await user.click(screen.getByRole("button", { name: "Save Phone" }));
+    const user = await edit("1111111111"); await user.click(screen.getByRole("button", { name: "Save phone" }));
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalled()); current = userB;
     await act(async () => response.resolve({ data: null, error: null }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Your account changed");
@@ -154,7 +154,7 @@ describe("teacher school-contact owner fence", () => {
   });
   it("keeps the draft with an unconfirmed error and aborts/unsubscribes on unmount", async () => {
     const mounted = await loaded(); mocks.rpcResult.mockResolvedValue({ data: null, error: { code: "504", message: "upstream private details" } });
-    const user = await edit("1111111111"); await user.click(screen.getByRole("button", { name: "Save Phone" }));
+    const user = await edit("1111111111"); await user.click(screen.getByRole("button", { name: "Save phone" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Phone number could not be confirmed. Reload your profile before retrying.");
     expect(screen.getByRole("textbox")).toHaveValue("1111111111");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

@@ -239,6 +239,7 @@ describe("dedicated real admissions view", () => {
       classes: [{ id: classId, name: "Grade 6" }], sections: [{ id: sectionId, name: "A", class_id: classId }] });
     render(<StudentRosterWorkspace userId={userId} />);
     expect(await screen.findByRole("button", { name: "Change placement for Existing pupil" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Placements" }));
     expect(screen.getByRole("button", { name: "Promote this section" })).toBeEnabled();
   });
   it("retries failed access and class setup reads in place without a page reload", async () => {

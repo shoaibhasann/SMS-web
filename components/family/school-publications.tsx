@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Download, RefreshCw } from "lucide-react";
 import { LoadingState } from "@/components/ui/skeleton";
 import { downloadSchoolDocument, type SchoolDocument } from "@/components/admin/school-documents-workspace";
 import { displayTime, type SchoolEvent } from "@/components/admin/school-events-workspace";
@@ -30,18 +31,19 @@ export function SchoolPublications({ userId, role, mode }: { userId: string; rol
   }, [client, refresh, role, userId]);
 
   const student = students?.find((item) => item.id === selected);
-  const label = mode === "events" ? "Events & Calendar" : "School Documents";
+  const label = mode === "events" ? "Events and calendar" : "School documents";
   return <div className="space-y-5">
-    <h1 className="page-title">{label}</h1>
-    {error ? <div className="card space-y-3 p-5"><p role="alert">{error}</p>
+    <header className="page-header"><div><h1 className="page-title">{label}</h1>
+      <p className="page-description">{mode === "events" ? "See upcoming dates and events shared by the school." : "Find and download the PDFs your school has shared."}</p></div></header>
+    {error ? <div className="card space-y-3 p-4"><p role="alert" className="notice notice-error">{error}</p>
       <button type="button" className="btn btn-secondary" onClick={() => { setError(""); setRefresh((value) => value + 1); }}>Retry</button></div>
       : !students ? <LoadingState variant="list">Checking student access…</LoadingState>
-        : !student ? <p className="muted">No linked student is available.</p> : <>
-          {students.length > 1 && <label className="card block p-4 text-sm font-semibold">Student
+        : !student ? <p className="empty-state">No linked student is available.</p> : <>
+          {students.length > 1 && <label className="block max-w-sm space-y-2 text-sm font-semibold">Student
             <select className="field" value={selected} onChange={(event) => {
               rememberFamilyChild(userId, event.target.value); setSelected(event.target.value);
             }}>{students.map((item) => <option key={item.id} value={item.id}>
-              {[item.first_name, item.middle_name, item.last_name].filter(Boolean).join(" ")}
+              {[item.first_name, item.middle_name, item.last_name].filter(Boolean).join(" ")} · {item.admission_no}
             </option>)}</select></label>}
           <PublicationsList key={student.id} mode={mode} client={client} role={role} student={student} />
         </>}
@@ -90,26 +92,26 @@ function PublicationsList({ mode, client, role, student }: { mode: Mode; client:
     finally { if (!controller.signal.aborted) setDownloading(""); }
   }
 
-  return <section className="card space-y-3 p-5">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-lg font-semibold">{mode === "events" ? "Upcoming events" : "Published documents"}</h2>
-      <button type="button" className="btn btn-secondary" onClick={() => load()}>Refresh</button>
-    </div>
-    {actionError && <p role="alert">{actionError}</p>}
-    {error ? <p role="alert">{error}</p> : !page ? <LoadingState variant="list">Loading school updates…</LoadingState>
-      : page.rows.length === 0 ? <p className="text-sm muted">{mode === "events" ? "No upcoming events have been shared." : "No school PDFs have been shared."}</p>
+  return <section className="card min-w-0 overflow-hidden">
+    <header className="panel-header">
+      <h2 className="section-title">{mode === "events" ? "Upcoming events" : "Published documents"}</h2>
+      <button type="button" className="btn btn-ghost" onClick={() => load()}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
+    </header>
+    {actionError && <p role="alert" className="notice notice-error m-4">{actionError}</p>}
+    {error ? <p role="alert" className="notice notice-error m-4">{error}</p> : !page ? <LoadingState variant="list" className="p-4">Loading school updates…</LoadingState>
+      : page.rows.length === 0 ? <p className="empty-state m-4">{mode === "events" ? "No upcoming events have been shared." : "No school PDFs have been shared."}</p>
       : <ul className="divide-y divide-[var(--border)]">
-        {page.mode === "events" ? page.rows.map((event) => <li key={event.id} className="space-y-1 py-4">
+        {page.mode === "events" ? page.rows.map((event) => <li key={event.id} className="space-y-1 p-4 sm:p-5">
           <h3 className="break-words font-semibold">{event.title}</h3>
-          <p className="text-sm muted">{displayTime(event)}{event.location && " · " + event.location}</p>
+          <p className="break-words text-xs muted">{displayTime(event)}{event.location && " · " + event.location}</p>
           {event.description && <p className="whitespace-pre-wrap break-words text-sm">{event.description}</p>}
-        </li>) : page.rows.map((document) => <li key={document.id} className="flex flex-wrap items-start justify-between gap-3 py-4">
+        </li>) : page.rows.map((document) => <li key={document.id} className="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
           <div className="min-w-0 break-words"><h3 className="font-semibold">{document.title}</h3>
             {document.description && <p className="whitespace-pre-wrap text-sm muted">{document.description}</p>}</div>
-          <button type="button" className="btn btn-secondary" disabled={Boolean(downloading)} onClick={() => void download(document)}>{downloading === document.id ? "Downloading…" : "Download PDF"}</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={Boolean(downloading)} onClick={() => void download(document)}><Download size={15} aria-hidden="true" />{downloading === document.id ? "Downloading…" : "Download PDF"}</button>
         </li>)}
       </ul>}
-    {(offset > 0 || page?.more) && <div className="flex gap-2">
+    {(offset > 0 || page?.more) && <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] p-4">
       <button type="button" className="btn btn-secondary" disabled={!offset} onClick={() => load(offset - 25)}>Previous</button>
       <button type="button" className="btn btn-secondary" disabled={!page?.more} onClick={() => load(offset + 25)}>Next</button>
     </div>}

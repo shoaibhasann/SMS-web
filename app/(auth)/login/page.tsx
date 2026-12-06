@@ -4,7 +4,7 @@ import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { AdminEmailOtpForm } from "@/components/auth/admin-email-otp-form";
 import { GuardianPhoneOtpForm } from "@/components/auth/phone-otp-form";
@@ -183,13 +183,7 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="login-hero-copy">
-            <p className="login-hero-title">Every school day,<br />in sync.</p>
-            <p>One place for attendance, homework and school updates.</p>
-          </div>
-          <svg className="login-wave" viewBox="0 0 160 1000" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M148 0C28 78 0 210 28 352C48 468 156 498 156 650C156 821 88 938 12 1000H160V0Z" fill="currentColor" />
-          </svg>
+          <p className="login-hero-copy">Attendance, homework and school updates.</p>
         </section>
 
         <section className="login-form-panel" aria-labelledby="login-heading">
@@ -202,10 +196,10 @@ export default function LoginPage() {
             <h1 id="login-heading" className="login-heading">Welcome back</h1>
             <p className="login-intro">Sign in to your school workspace.</p>
 
-            <div role="group" aria-label="Sign-in method" className={`mt-5 grid ${emailCodeEnabled ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1`}><SlidingIndicator className="rounded-lg bg-[var(--surface)] shadow-sm [--slider-disabled-opacity:.6]" />
+            <div role="group" aria-label="Sign-in method" className={`page-tabs mt-5 grid ${emailCodeEnabled ? "grid-cols-3" : "grid-cols-2"}`}><SlidingIndicator className="" />
               {(emailCodeEnabled ? methods : methods.slice(0, 2)).map(([value, title]) => <button key={value} type="button"
                 aria-pressed={method === value} disabled={busy} onClick={() => { setMethod(value); setError(""); dismissCallback(); }}
-                className={`min-h-11 rounded-lg px-2 py-2 text-xs font-semibold transition ${method === value ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "muted"}`}>{title}</button>)}
+                className="min-h-11 px-2 py-2 text-xs font-semibold">{title}</button>)}
             </div>
 
             {method === "admin-code" ? <AdminEmailOtpForm onBusyChange={setCodeBusy} onVerified={() => {
@@ -272,13 +266,13 @@ export default function LoginPage() {
               {!error && !callbackDismissed && <Suspense fallback={null}><CallbackNotice /></Suspense>}
 
               <button type="submit" disabled={busy} className="login-submit">
-                {loading ? <><Loader2 className="animate-spin" size={18} aria-hidden="true" /> Signing in…</> : <>Sign in <ArrowRight size={18} aria-hidden="true" /></>}
+                {loading ? <><Loader2 className="motion-safe:animate-spin" size={18} aria-hidden="true" /> Signing in…</> : "Sign in"}
               </button>
             </form>
 
             {resumeUserId && <div className="mt-3 space-y-2">
               <button type="button" onClick={resumeAuthenticator} disabled={busy} className="login-google">
-                {resuming ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <ShieldCheck size={18} aria-hidden="true" />}
+                {resuming ? <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden="true" /> : <ShieldCheck size={18} aria-hidden="true" />}
                 {resuming ? "Checking sign-in…" : "Continue with authenticator"}
               </button>
               <p className="text-center text-xs leading-5 muted">Resume the sign-in you already started in this browser.</p>
@@ -287,7 +281,7 @@ export default function LoginPage() {
             <div className="login-divider"><span />or continue with<span /></div>
 
             <button type="button" onClick={signInWithGoogle} disabled={busy} className="login-google">
-              {googleLoading ? <Loader2 className="animate-spin" size={19} aria-hidden="true" /> : (
+              {googleLoading ? <Loader2 className="motion-safe:animate-spin" size={19} aria-hidden="true" /> : (
                 <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-1.99 3.02v2.51h3.22c1.89-1.74 2.99-4.3 2.99-7.36Z" />
                   <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.61-2.41l-3.22-2.51c-.9.6-2.05.96-3.39.96-2.61 0-4.82-1.76-5.61-4.12H3.07v2.59A9.99 9.99 0 0 0 12 22Z" />

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { CheckCircle2, KeyRound, LockKeyhole, RefreshCw, UserRound } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { LoadingState } from "@/components/ui/skeleton";
 import { changeOwnPassword, PasswordChangeError, validatePasswordChange, type PasswordChange } from "@/lib/account/password";
 import { MIN_PASSWORD_LENGTH } from "@/lib/account/password-rule";
@@ -18,8 +19,9 @@ type Details = { name: string; email: string | null; verified: boolean; phone: s
 type SmsState = "enabled" | "disabled" | "unavailable";
 type Result = { details: Details } | { error: string };
 const emptyPassword = { currentPassword: "", newPassword: "", confirmation: "" };
-const buttonBase = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold transition disabled:opacity-50";
-const button = `${buttonBase} hover:bg-[var(--surface-2)]`;
+const button = "btn btn-secondary";
+const accountTabs = [{ id: "account", label: "Account" }, { id: "security", label: "Security" }] as const;
+const notificationTab = { id: "notifications", label: "Mobile notifications" } as const;
 const label = "block min-w-0 space-y-2 text-sm font-semibold";
 
 type AccountProps = { userId: string; role: UiRole; hasGuardianRole: boolean; hasStudentRole?: boolean };
@@ -31,6 +33,10 @@ export function AccountSettings(props: AccountProps) {
 function OwnAccountSettings({ userId, role, hasGuardianRole, hasStudentRole = role === "student" }: AccountProps) {
   const pushRoles: NativePushRole[] = [...(hasGuardianRole ? ["parent" as const] : []), ...(hasStudentRole ? ["student" as const] : [])];
   const [client] = useState(createClient);
+  const [tab, setTab] = useState<(typeof accountTabs)[number]["id"] | typeof notificationTab.id>("account");
+  const tabsId = useId();
+  const tabs = pushRoles.length ? [...accountTabs, notificationTab] : accountTabs;
+  const activeTab = tab === "notifications" && !pushRoles.length ? "account" : tab;
   const [result, setResult] = useState<{ version: number; result: Result }>();
   const [version, setVersion] = useState(0);
   const [password, setPassword] = useState<PasswordChange>(emptyPassword);
@@ -125,64 +131,77 @@ function OwnAccountSettings({ userId, role, hasGuardianRole, hasStudentRole = ro
     }
   }
 
-  return <div className="mx-auto max-w-4xl space-y-5">
-    <header>
-      <h1 className="page-title">Account settings</h1>
-      <p className="page-description">Review your sign-in details and manage your own password.</p></header>
-    {sessionChanged ? <section className="card space-y-3 p-5"><p role="alert" className="text-sm">Your account changed or signed out. Reopen settings after signing in.</p>
+  const passwordPanel = details && (
+    <section className="card space-y-4 p-5 sm:p-6" aria-labelledby="password-heading">
+      <div className="flex items-center gap-2"><KeyRound size={19} aria-hidden="true" /><h2 id="password-heading" className="section-title">Change password</h2></div>
+      {!details.email && details.phone ? smsState === "disabled" ? <p className="text-sm leading-6 muted">This guardian account signs in to the website with mobile OTP. The SMS Android app needs an app password, which needs mobile verification: the school office must enable mobile verification or add a verified email to your account before you can use the app.</p>
+        : <>
+        <p className="text-sm leading-6 muted">This guardian account signs in to the website with mobile OTP. To use the SMS Android app, set an app password in verified guardian contact settings, then sign in to the app with your mobile number and that password. If you lose that number, contact the school office to verify your identity.</p>
+        {smsState === "enabled" ? <Link href="/modules/profile?view=guardian" className={button}>Set app password</Link>
+          : smsState === "unavailable" ? <div className="space-y-3"><p role="alert" className="text-sm">App password setup could not be checked right now. Try again in a moment.</p>
+            <button type="button" className={button} onClick={() => setSmsAttempt((value) => value + 1)}><RefreshCw size={16} aria-hidden="true" /> Retry app password check</button></div>
+          : <p role="status" className="text-sm muted">Checking app password availability…</p>}</>
+        : details.oauthOnly ? <p className="text-sm leading-6 muted">This account uses {details.providers.join(" / ")}. If you have not set a school password, use password recovery first or continue with your existing sign-in method. The SMS Android app signs in with this email and a password.</p>
+        : !details.email || !details.verified ? <p className="text-sm leading-6 muted">A verified sign-in email is required to change a password. Contact your school to verify your account.</p>
+        : <form aria-label="Change your password" onSubmit={save} className="space-y-4">
+          <p className="text-[13px] leading-5 muted">Use at least {MIN_PASSWORD_LENGTH} characters. If your password is too long, choose a shorter one. Use your new password the next time you sign in.</p>
+          <fieldset disabled={saving || completed?.temporarySessionClosed === false} className="min-w-0 space-y-4">
+            <label className={label}><span>Current password</span><input required className="field" type="password" autoComplete="current-password" value={password.currentPassword}
+              onChange={(event) => editPassword("currentPassword", event.target.value)} /></label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={label}><span>New password</span><input required className="field" type="password" autoComplete="new-password" value={password.newPassword}
+                onChange={(event) => editPassword("newPassword", event.target.value)} /></label>
+              <label className={label}><span>Confirm new password</span><input required className="field" type="password" autoComplete="new-password" value={password.confirmation}
+                onChange={(event) => editPassword("confirmation", event.target.value)} /></label>
+            </div>
+            <div className="flex justify-end"><button type="submit" disabled={Boolean(completed)} className="btn btn-primary"><LockKeyhole size={16} aria-hidden="true" />{saving ? "Changing password…" : "Change password"}</button></div>
+          </fieldset>
+          {error && <p role="alert" className="notice notice-error">{error}</p>}
+          {completed && <div role="status" className="notice notice-success flex items-start gap-3">
+            <CheckCircle2 size={19} className="shrink-0" aria-hidden="true" />
+            <div className="space-y-1">
+              <h3 className="font-semibold">Password changed</h3>
+              <p>Use your new password next time you sign in. You may need to sign in again in other tabs.</p>
+              {!completed.temporarySessionClosed && <p>Your password changed, but temporary session cleanup could not be confirmed. Do not repeat the password change.</p>}
+            </div>
+          </div>}
+        </form>}
+      {details.email && <Link href="/forgot-password" className="btn btn-ghost btn-sm">Forgot your password?</Link>}
+    </section>
+  );
+
+  return <div className="mx-auto min-w-0 max-w-4xl space-y-5">
+    <header className="page-header">
+      <div><h1 className="page-title">Account settings</h1>
+      <p className="page-description">Review your sign-in details and manage account security.</p></div>
+    </header>
+    {sessionChanged ? <section className="card space-y-3 p-5"><p role="alert" className="notice notice-error">Your account changed or signed out. Reopen settings after signing in.</p>
       <Link href="/login" className={button}>Return to sign in</Link></section>
       : !current ? <LoadingState variant="form">Loading account settings…</LoadingState>
-      : "error" in current ? <section className="card space-y-3 p-5"><p role="alert" className="text-sm">{current.error}</p>
+      : "error" in current ? <section className="card space-y-3 p-5"><p role="alert" className="notice notice-error">{current.error}</p>
         <button type="button" className={button} onClick={() => setVersion((value) => value + 1)}><RefreshCw size={16} aria-hidden="true" /> Refresh account</button></section>
       : <>
-        <section className="card space-y-5 p-5 sm:p-6" aria-labelledby="account-details-heading">
-          <div className="flex items-center gap-2"><UserRound size={19} aria-hidden="true" /><h2 id="account-details-heading" className="font-semibold">Account details</h2></div>
-          <dl className="grid min-w-0 gap-5 sm:grid-cols-2">
-            {[["Name", current.details.name], ["Email", current.details.email ?? "No email linked"], ["School role", roleLabel(role)],
-              ["Verified mobile", current.details.phone ?? "No mobile verified"],
-              ["Email verification", current.details.verified ? "Verified" : "Not verified"], ["Sign-in methods", current.details.providers.length ? current.details.providers.map((provider) => provider === "email" ? "Email" : provider === "google" ? "Google" : provider).join(", ") : "School account"]].map(([title, value]) => <div key={title} className="min-w-0"><dt className="text-xs muted">{title}</dt><dd className="mt-1 break-words text-sm font-semibold">{value}</dd></div>)}
-          </dl>
-          <p className="text-xs leading-6 muted">School profile changes need school verification. Sign-in details cannot be edited on this page.</p>
-          {hasGuardianRole && <Link href="/modules/profile?view=guardian" className={`${button} text-blue-700 dark:text-blue-300`}>Verified guardian contact settings</Link>}
-        </section>
-        <AccountAuthenticator userId={userId} />
-        <NativePushSettings userId={userId} roles={pushRoles} />
-        <section className="card space-y-4 p-5 sm:p-6" aria-labelledby="password-heading">
-          <div className="flex items-center gap-2"><KeyRound size={19} aria-hidden="true" /><h2 id="password-heading" className="font-semibold">Change password</h2></div>
-          {!current.details.email && current.details.phone ? smsState === "disabled" ? <p className="text-sm leading-6 muted">This guardian account signs in to the website with mobile OTP. The SMS Android app needs an app password, which needs mobile verification: the school office must enable mobile verification or add a verified email to your account before you can use the app.</p>
-            : <>
-            <p className="text-sm leading-6 muted">This guardian account signs in to the website with mobile OTP. To use the SMS Android app, set an app password in verified guardian contact settings, then sign in to the app with your mobile number and that password. If you lose that number, contact the school office to verify your identity.</p>
-            {smsState === "enabled" ? <Link href="/modules/profile?view=guardian" className={`${button} text-blue-700 dark:text-blue-300`}>Set app password</Link>
-              : smsState === "unavailable" ? <div className="space-y-3"><p role="alert" className="text-sm">App password setup could not be checked right now. Try again in a moment.</p>
-                <button type="button" className={button} onClick={() => setSmsAttempt((value) => value + 1)}><RefreshCw size={16} aria-hidden="true" /> Retry app password check</button></div>
-              : <p role="status" className="text-sm muted">Checking app password availability…</p>}</>
-            : current.details.oauthOnly ? <p className="text-sm leading-6 muted">This account uses {current.details.providers.join(" / ")}. If you have not set a school password, use password recovery first or continue with your existing sign-in method. The SMS Android app signs in with this email and a password.</p>
-            : !current.details.email || !current.details.verified ? <p className="text-sm leading-6 muted">A verified sign-in email is required to change a password. Contact your school to verify your account.</p>
-            : <form aria-label="Change your password" onSubmit={save} className="space-y-4">
-              <p className="text-sm leading-6 muted">Use at least {MIN_PASSWORD_LENGTH} characters. If your password is too long, choose a shorter one. Use your new password the next time you sign in.</p>
-              <fieldset disabled={saving || completed?.temporarySessionClosed === false} className="min-w-0 space-y-4">
-                <label className={label}><span>Current password</span><input required className="field" type="password" autoComplete="current-password" value={password.currentPassword}
-                  onChange={(event) => editPassword("currentPassword", event.target.value)} /></label>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className={label}><span>New password</span><input required className="field" type="password" autoComplete="new-password" value={password.newPassword}
-                    onChange={(event) => editPassword("newPassword", event.target.value)} /></label>
-                  <label className={label}><span>Confirm new password</span><input required className="field" type="password" autoComplete="new-password" value={password.confirmation}
-                    onChange={(event) => editPassword("confirmation", event.target.value)} /></label>
-                </div>
-                <button type="submit" disabled={Boolean(completed)} className={`${buttonBase} account-primary`}><LockKeyhole size={16} aria-hidden="true" />{saving ? "Changing password…" : "Change password"}</button>
-              </fieldset>
-              {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
-              {completed && <div role="status" className="flex items-start gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-sm text-emerald-800 dark:text-emerald-200">
-                <CheckCircle2 size={19} className="shrink-0" aria-hidden="true" />
-                <div className="space-y-1">
-                  <h3 className="font-semibold">Password changed</h3>
-                  <p>Use your new password next time you sign in. You may need to sign in again in other tabs.</p>
-                  {!completed.temporarySessionClosed && <p>Your password changed, but temporary session cleanup could not be confirmed. Do not repeat the password change.</p>}
-                </div>
-              </div>}
-            </form>}
-          {current.details.email && <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Forgot your password?</Link>}
-        </section>
+        <WorkspaceTabs id={tabsId} label="Account settings views" tabs={tabs} value={activeTab} onChange={setTab} />
+        <WorkspaceTabPanel group={tabsId} tab="account" activeTab={activeTab} className="space-y-4">
+          <section className="card space-y-5 p-5 sm:p-6" aria-labelledby="account-details-heading">
+            <div className="flex items-center gap-2"><UserRound size={19} aria-hidden="true" /><h2 id="account-details-heading" className="section-title">Account details</h2></div>
+            <dl className="grid min-w-0 gap-5 sm:grid-cols-2">
+              {[["Name", current.details.name], ["Email", current.details.email ?? "No email linked"], ["School role", roleLabel(role)],
+                ["Verified mobile", current.details.phone ?? "No mobile verified"],
+                ["Email verification", current.details.verified ? "Verified" : "Not verified"], ["Sign-in methods", current.details.providers.length ? current.details.providers.map((provider) => provider === "email" ? "Email" : provider === "google" ? "Google" : provider).join(", ") : "School account"]].map(([title, value]) => <div key={title} className="min-w-0"><dt className="text-xs muted">{title}</dt><dd className="mt-1 break-words text-sm font-semibold">{value}</dd></div>)}
+            </dl>
+            <p className="text-xs leading-6 muted">School profile changes need school verification. Sign-in details cannot be edited on this page.</p>
+            {hasGuardianRole && <Link href="/modules/profile?view=guardian" className={button}>Verified guardian contact settings</Link>}
+          </section>
+          {phoneOnly && passwordPanel}
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel group={tabsId} tab="security" activeTab={activeTab} className="space-y-4">
+          {!phoneOnly && passwordPanel}
+          <AccountAuthenticator userId={userId} />
+        </WorkspaceTabPanel>
+        {pushRoles.length > 0 && <WorkspaceTabPanel group={tabsId} tab="notifications" activeTab={activeTab}>
+          <NativePushSettings userId={userId} roles={pushRoles} />
+        </WorkspaceTabPanel>}
       </>}
   </div>;
 }

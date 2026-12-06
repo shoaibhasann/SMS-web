@@ -7,6 +7,7 @@ import { addAcademicSetupRecord, loadAcademicSetup, type AcademicSetup, type Aca
 import { loadSchoolManagementAccess } from "@/lib/attendance/repository";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { SlidingIndicator } from "@/components/ui/sliding-indicator";
 
 const tabs = [
@@ -51,14 +52,14 @@ export function AdminAcademicSetupWorkspace({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="page-title">Academics &amp; Subjects</h1>
-        <p className="page-description">Set up the academic years, classes, sections and subjects used by enrollment and attendance.</p>
+      <header className="page-header">
+        <div><h1 className="page-title">Academics &amp; Subjects</h1>
+        <p className="page-description">Manage the years, classes, sections and subjects used for enrollment and attendance.</p></div>
       </header>
       {sessionChanged ? <p role="alert" className="text-sm text-danger">Your sign-in changed. Refresh to check access.</p> : error ? (
         <section className="card space-y-3 p-4">
           <p role="alert" className="text-sm text-danger">{error}</p>
-          <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)]" onClick={() => {
+          <button type="button" className="btn btn-secondary" onClick={() => {
             setError("");
             setAttempt((count) => count + 1);
           }}>Retry school access</button>
@@ -66,7 +67,7 @@ export function AdminAcademicSetupWorkspace({ userId }: { userId: string }) {
       ) : !access ? <LoadingState variant="form" className="text-sm muted">Checking school access…</LoadingState>
         : (
           <>
-            {access.schools.length !== 1 && <label className="card block space-y-2 p-4 text-sm font-semibold">
+            {access.schools.length !== 1 && <label className="block max-w-sm space-y-1.5 text-sm font-semibold">
               <span>School</span>
               <select className="field" value={school?.id ?? ""} disabled={saving}
                 onChange={(event) => setChosenSchool(event.target.value)}>
@@ -91,7 +92,8 @@ function SchoolAcademicSetup({ client, schoolId, userId, saving, setSaving }: {
   saving: boolean;
   setSaving: (value: boolean) => void;
 }) {
-  const [selectedTab, setSelectedTab] = useState<(typeof tabs)[number]>(tabs[0]);
+  const [selectedTab, setSelectedTab] = useState<(typeof tabs)[number]>(tabs[1]);
+  const [createOpen, setCreateOpen] = useState(false);
   const [setup, setSetup] = useState<AcademicSetup>();
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
@@ -142,6 +144,7 @@ function SchoolAcademicSetup({ client, schoolId, userId, saving, setSaving }: {
       if (error || data.user?.id !== userId) throw new Error("Your sign-in changed. Refresh to check access.");
       await addAcademicSetupRecord(client, schoolId, draft);
       form.reset();
+      setCreateOpen(false);
       setNotice({ text: "Saved to the school." });
       setSetup(undefined);
       setAttempt((count) => count + 1);
@@ -155,23 +158,50 @@ function SchoolAcademicSetup({ client, schoolId, userId, saving, setSaving }: {
 
   const rows = setup?.[selectedTab.key] ?? [];
   const current = setup?.years.find((year) => year.is_current);
+  const canCreate = selectedTab.key !== "sections" || activeClasses.length > 0;
   return (
-    <section className="card space-y-4 p-4 sm:p-6" aria-label="School academic setup">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="page-tabs flex flex-wrap gap-2" aria-label="Record type"><SlidingIndicator className="rounded-xl border border-[var(--border)] bg-blue-700 [--slider-disabled-opacity:.6]" />
-          {tabs.map((tab) => (
-            <button key={tab.key} type="button" aria-pressed={selectedTab.key === tab.key} disabled={saving}
-              className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold aria-pressed:bg-blue-700 aria-pressed:text-white disabled:opacity-60"
-              onClick={() => { setSelectedTab(tab); if (setup) setNotice(undefined); }}>{tab.label}</button>
-          ))}
-        </div>
-        <button type="button" disabled={saving} onClick={() => {
-          setNotice(undefined);
-          setSetup(undefined);
-          setAttempt((count) => count + 1);
-        }} className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] disabled:opacity-60">Refresh records</button>
+    <section className="min-w-0 space-y-4" aria-label="School academic setup">
+      <div className="page-tabs flex gap-4 overflow-x-auto border-b border-[var(--border)] px-1" aria-label="Record type"><SlidingIndicator className="" />
+        {tabs.map((tab) => (
+          <button key={tab.key} type="button" aria-pressed={selectedTab.key === tab.key} disabled={saving}
+            className="shrink-0 whitespace-nowrap font-semibold focus-visible:-outline-offset-2 disabled:opacity-60"
+            onClick={() => { setSelectedTab(tab); if (setup) setNotice(undefined); }}>{tab.label}</button>
+        ))}
       </div>
-      {notice && <p role={notice.error ? "alert" : "status"} className={`text-sm ${notice.error ? "text-danger" : "text-success"}`}>{notice.text}</p>}
+      {!createOpen && notice && <p role={notice.error ? "alert" : "status"} className={`notice ${notice.error ? "notice-error" : "notice-success"}`}>{notice.text}</p>}
+      <section className="card overflow-hidden">
+        <div className="panel-header border-b border-[var(--border)]">
+          <h2 className="section-title">{selectedTab.label}</h2>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={saving} onClick={() => {
+              setNotice(undefined);
+              setSetup(undefined);
+              setAttempt((count) => count + 1);
+            }} className="btn btn-secondary">Refresh records</button>
+            <button type="button" disabled={!setup || !canCreate || saving} aria-haspopup="dialog" className="btn btn-primary"
+              onClick={() => { setNotice(undefined); setCreateOpen(true); }}>Add {selectedTab.name}</button>
+          </div>
+        </div>
+        {!setup ? (!notice?.error && <LoadingState variant="table" className="p-5 text-sm muted">Loading school records…</LoadingState>) : rows.length ? (
+            <ul className="divide-y divide-[var(--border)]">
+              {rows.map((row) => (
+                <li key={row.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                  <div className="min-w-0">
+                    <strong className="break-words">{row.name}</strong>
+                    <p className="text-[13px] muted">
+                      {"start_date" in row && `${row.start_date} to ${row.end_date}`}
+                      {"sort_order" in row && `Order ${row.sort_order}`}
+                      {"class_id" in row && (setup.classes.find((item) => item.id === row.class_id)?.name ?? "Class unavailable")}
+                      {"code" in row && row.code}
+                    </p>
+                  </div>
+                  {"is_current" in row && row.is_current && <span className="badge text-success">Current</span>}
+                  {"is_active" in row && !row.is_active && <span className="badge">Inactive</span>}
+                </li>
+              ))}
+            </ul>
+        ) : <p className="empty-state m-4">{canCreate ? "No records yet." : "Add a class first to create a section."}</p>}
+      </section>
       {selectedTab.key !== "years" && (
         <AcademicSetupCsvImport key={selectedTab.key} client={client} schoolId={schoolId} kind={selectedTab.key}
           setup={setup} disabled={saving} refreshVersion={attempt} onBusyChange={setSaving} onImported={() => {
@@ -179,70 +209,51 @@ function SchoolAcademicSetup({ client, schoolId, userId, saving, setSaving }: {
             setAttempt((count) => count + 1);
           }} />
       )}
-      {!setup ? (!notice?.error && <LoadingState variant="table" className="text-sm muted">Loading school records…</LoadingState>) : (
-        <>
-          <h2 className="font-bold">{selectedTab.label}</h2>
-          {rows.length ? (
-            <ul className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
-              {rows.map((row) => (
-                <li key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
-                  <strong>{row.name}</strong>
-                  <span className="muted">
-                    {"start_date" in row && `${row.start_date} to ${row.end_date}${row.is_current ? " · Current" : ""}`}
-                    {"sort_order" in row && `Order ${row.sort_order}${row.is_active ? "" : " · Inactive"}`}
-                    {"class_id" in row && (setup.classes.find((item) => item.id === row.class_id)?.name ?? "Class unavailable")}
-                    {"code" in row && [row.code, row.is_active ? "" : "Inactive"].filter(Boolean).join(" · ")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="text-sm muted">No records yet.</p>}
-          {selectedTab.key === "years" && current && (
-            <AcademicYearActivation key={current.id} client={client} schoolId={schoolId} current={current}
-              years={setup.years} saving={saving} setSaving={setSaving} onActivated={() => {
-                setNotice({ text: "The next academic year is now active." });
-                setSetup(undefined);
-                setAttempt((count) => count + 1);
-              }} />
-          )}
-          {selectedTab.key === "sections" && !activeClasses.length
-            ? <p className="text-sm muted">Add a class first to create a section.</p>
-            : (
-              <form key={selectedTab.key} onSubmit={save}>
-                <fieldset disabled={saving} className="grid items-end gap-3 sm:grid-cols-2">
-                  <legend className="mb-2 font-bold">Add {selectedTab.name}</legend>
-                  <label className="block space-y-1 text-sm font-semibold">
-                    <span>Name</span><input required maxLength={100} name="name" className="field" />
-                  </label>
-                  {selectedTab.key === "years" && (
-                    <>
-                      <label className="block space-y-1 text-sm font-semibold"><span>Start date</span><input required type="date" name="startDate" className="field" /></label>
-                      <label className="block space-y-1 text-sm font-semibold"><span>End date</span><input required type="date" name="endDate" className="field" /></label>
-                      <p className="text-sm muted">{setup.years.length ? "This year will be saved without changing the current year." : "This first academic year will be set as current."}</p>
-                    </>
-                  )}
-                  {selectedTab.key === "classes" && (
-                    <label className="block space-y-1 text-sm font-semibold"><span>Display order</span><input required type="number" name="sortOrder" defaultValue={0} min={0} max={999} className="field" /></label>
-                  )}
-                  {selectedTab.key === "sections" && (
-                    <label className="block space-y-1 text-sm font-semibold"><span>Class</span><select required name="classId" defaultValue="" className="field">
-                      <option value="">Select class</option>
-                      {activeClasses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select></label>
-                  )}
-                  {selectedTab.key === "subjects" && (
-                    <label className="block space-y-1 text-sm font-semibold"><span>Subject code (optional)</span><input name="code" maxLength={30} className="field" /></label>
-                  )}
-                  <div className="sm:col-span-2">
-                    <button type="submit" className="btn btn-primary">
-                      {saving ? "Saving…" : `Add ${selectedTab.name}`}
-                    </button>
-                  </div>
-                </fieldset>
-              </form>
-            )}
-        </>
+      {selectedTab.key === "years" && setup && current && (
+        <AcademicYearActivation key={current.id} client={client} schoolId={schoolId} current={current}
+          years={setup.years} saving={saving} setSaving={setSaving} onActivated={() => {
+            setNotice({ text: "The next academic year is now active." });
+            setSetup(undefined);
+            setAttempt((count) => count + 1);
+          }} />
       )}
+      <WorkspaceDialog open={createOpen} title={`Add ${selectedTab.name}`} wide locked={saving} onClose={() => setCreateOpen(false)}>
+        {notice?.error && <p role="alert" className="notice notice-error mb-4">{notice.text}</p>}
+        {setup && canCreate && (
+          <form key={selectedTab.key} onSubmit={save}>
+            <fieldset disabled={saving} className="grid items-end gap-3 sm:grid-cols-2">
+              <legend className="sr-only">Add {selectedTab.name}</legend>
+              <label className="block space-y-1 text-sm font-semibold">
+                <span>Name</span><input data-dialog-autofocus required maxLength={100} name="name" className="field" />
+              </label>
+              {selectedTab.key === "years" && (
+                <>
+                  <label className="block space-y-1 text-sm font-semibold"><span>Start date</span><input required type="date" name="startDate" className="field" /></label>
+                  <label className="block space-y-1 text-sm font-semibold"><span>End date</span><input required type="date" name="endDate" className="field" /></label>
+                  <p className="text-[13px] muted">{setup.years.length ? "This year will be saved without changing the current year." : "This first academic year will be set as current."}</p>
+                </>
+              )}
+              {selectedTab.key === "classes" && (
+                <label className="block space-y-1 text-sm font-semibold"><span>Display order</span><input required type="number" name="sortOrder" defaultValue={0} min={0} max={999} className="field" /></label>
+              )}
+              {selectedTab.key === "sections" && (
+                <label className="block space-y-1 text-sm font-semibold"><span>Class</span><select required name="classId" defaultValue="" className="field">
+                  <option value="">Select class</option>
+                  {activeClasses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select></label>
+              )}
+              {selectedTab.key === "subjects" && (
+                <label className="block space-y-1 text-sm font-semibold"><span>Subject code (optional)</span><input name="code" maxLength={30} className="field" /></label>
+              )}
+              <div className="flex justify-end sm:col-span-2">
+                <button type="submit" className="btn btn-primary">
+                  {saving ? "Saving…" : `Add ${selectedTab.name}`}
+                </button>
+              </div>
+            </fieldset>
+          </form>
+        )}
+      </WorkspaceDialog>
     </section>
   );
 }

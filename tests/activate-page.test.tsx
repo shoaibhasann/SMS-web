@@ -42,7 +42,7 @@ it.each(["+91 98765 43210", "+919876543210", "09876543210", "98765-43210"])("sen
 it("tells a phone-only Guardian to set an app password on the website before using the Android app", () => {
   render(<ActivatePage />);
   fireEvent.click(screen.getByRole("button", { name: /^Guardian/ }));
-  expect(screen.getByText(/Signed in with a mobile number\? To use the SMS Android app, set an app password in Account settings → guardian contact settings, then sign in to the app with your mobile number and that password\./)).toBeInTheDocument();
+  expect(screen.getByText("Signed in with a mobile number? Open guardian contact settings from Account settings and set an app password. Use your mobile number and that password to sign in to the SMS Android app.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /Teacher/ }));
   expect(screen.queryByText(/set an app password/)).not.toBeInTheDocument();
 });

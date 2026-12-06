@@ -88,8 +88,7 @@ function FeeDetail({ id, kind, studentId, role, userId }: TargetProps) {
     <div className="space-y-6">
       <header className="page-header">
         <div>
-          <Link href={familyNotificationsHref(role)}
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--primary)] hover:underline">
+          <Link href={familyNotificationsHref(role)} className="btn btn-ghost btn-sm -ml-2 mb-1">
             <ArrowLeft size={16} aria-hidden="true" /> Back to notifications
           </Link>
           <h1 className="page-title">{title}</h1>
@@ -98,18 +97,18 @@ function FeeDetail({ id, kind, studentId, role, userId }: TargetProps) {
         {validTarget && !sessionChanged && (
           <button type="button" aria-label={refresh} disabled={!result}
             onClick={() => setAttempt((value) => value + 1)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold disabled:opacity-50">
+            className="btn btn-ghost">
             <RefreshCw size={15} aria-hidden="true" /> Refresh
           </button>
         )}
       </header>
       <section className="card min-w-0 overflow-hidden" aria-label={region} aria-busy={validTarget && !sessionChanged && !result}>
-        {sessionChanged ? <p role="alert" className="p-5 text-sm muted">Your sign-in changed. Reopen this {item} from Notifications.</p>
-          : !validTarget ? <p className="p-5 text-sm muted">{unavailable}</p>
+        {sessionChanged ? <p role="alert" className="notice notice-error m-4">Your sign-in changed. Reopen this {item} from Notifications.</p>
+          : !validTarget ? <p className="empty-state m-4">{unavailable}</p>
             : !result ? <LoadingState variant="form" label={`Loading ${description.toLowerCase()}…`} className="p-5" />
-              : "error" in result ? <div className="space-y-3 p-5"><p role="alert" className="text-sm text-danger">{result.error}</p>
+              : "error" in result ? <div className="space-y-3 p-4"><p role="alert" className="notice notice-error">{result.error}</p>
                 <button type="button" className="btn btn-secondary" onClick={() => setAttempt((value) => value + 1)}>Try again</button></div>
-                : !result.record ? <p className="p-5 text-sm muted">{unavailable}</p>
+                : !result.record ? <p className="empty-state m-4">{unavailable}</p>
                   : result.kind === "due" ? <FeeSummary fee={result.record} /> : <PaymentSummary payment={result.record} />}
       </section>
     </div>
@@ -118,7 +117,7 @@ function FeeDetail({ id, kind, studentId, role, userId }: TargetProps) {
 
 function PaymentSummary({ payment }: { payment: Payment }) {
   return (
-    <article className="min-w-0 space-y-4 break-words p-5">
+    <article className="min-w-0 space-y-5 break-words p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-xl font-bold">{payment.fee_name}</h2>
@@ -135,7 +134,7 @@ function PaymentSummary({ payment }: { payment: Payment }) {
 
 function FeeSummary({ fee }: { fee: Fee }) {
   return (
-    <article className="min-w-0 space-y-4 break-words p-5">
+    <article className="min-w-0 space-y-5 break-words p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-xl font-bold">{fee.fee_name}</h2>
@@ -145,11 +144,11 @@ function FeeSummary({ fee }: { fee: Fee }) {
           {fee.status === "overdue" ? "Overdue" : "Due"}
         </span>
       </div>
-      <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <div><dt className="font-semibold">Due date</dt><dd className="muted">
+      <dl className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-4">
+        <div><dt className="text-xs muted">Balance due</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{formatFeeMoney(fee.balance)}</dd></div>
+        <div><dt className="text-xs muted">Due date</dt><dd className="mt-1 text-sm font-semibold">
           <time dateTime={fee.due_date}>{dateFormat.format(new Date(`${fee.due_date}T00:00:00Z`))}</time>
         </dd></div>
-        <div><dt className="font-semibold">Balance due</dt><dd className="text-2xl font-bold tabular-nums">{formatFeeMoney(fee.balance)}</dd></div>
       </dl>
     </article>
   );

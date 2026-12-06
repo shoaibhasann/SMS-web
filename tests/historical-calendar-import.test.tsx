@@ -122,8 +122,10 @@ describe("historical calendar CSV manager", () => {
   });
   it("holds the parent school/calendar lock until discard and keeps success mounted during refresh", async () => {
     const user = userEvent.setup(); render(<SchoolAttendanceCalendar client={client} userId={uid} schoolId={schoolId} onLock={onLock} />);
-    await screen.findByRole("button", { name: "Set weekly rules" }); await reviewed(user);
-    expect(screen.getByRole("button", { name: "Set weekly rules" })).toBeDisabled(); expect(screen.getByRole("button", { name: "Reload calendar" })).toBeDisabled(); expect(onLock).toHaveBeenLastCalledWith(true);
+    const weeklyRules = await screen.findByRole("button", { name: "Set weekly rules" });
+    await user.click(screen.getByRole("tab", { name: "Historical import" }));
+    await reviewed(user);
+    expect(weeklyRules).toBeDisabled(); expect(screen.getByRole("button", { name: "Reload calendar" })).toBeDisabled(); expect(onLock).toHaveBeenLastCalledWith(true);
     const leaving = new Event("beforeunload", { cancelable: true }); fireEvent(window, leaving); expect(leaving.defaultPrevented).toBe(true);
     await acknowledge(user); await user.click(screen.getByRole("button", { name: "Confirm historical import" })); expect(await screen.findByRole("status")).toHaveTextContent("Historical calendar imported");
     await waitFor(() => expect(calendarLoad).toHaveBeenCalledTimes(2)); expect(screen.getByLabelText("Historical academic year")).toBeInTheDocument(); expect(onLock).toHaveBeenLastCalledWith(false);

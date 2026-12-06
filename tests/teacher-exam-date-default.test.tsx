@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TeachingAssignment } from "../lib/academic";
@@ -48,7 +48,9 @@ afterEach(() => vi.useRealTimers());
 it("defaults and resets the teacher exam date to the IST school date", async () => {
   const user = userEvent.setup();
   render(<TeacherModuleView module="exams" />);
-  const date = screen.getByLabelText("Date");
+  await user.click(screen.getByRole("button", { name: "New assessment" }));
+  const dialog = screen.getByRole("dialog", { name: "Create Exam / Test" });
+  const date = within(dialog).getByLabelText("Date");
   expect(date).toHaveValue("2026-11-12");
 
   fireEvent.change(date, { target: { value: "2026-11-20" } });
@@ -59,9 +61,10 @@ it("defaults and resets the teacher exam date to the IST school date", async () 
   await user.selectOptions(screen.getByLabelText("Section"), "section-a");
   await user.selectOptions(screen.getByLabelText("Subject"), "subject-a");
   await user.type(screen.getByLabelText("Maximum Marks"), "20");
-  await user.click(screen.getByRole("button", { name: "Create Exam" }));
+  await user.click(screen.getByRole("button", { name: "Create exam" }));
 
   await screen.findByText("Assessment created.");
   expect(mocks.inserts[0]).toMatchObject({ name: "Unit Test 2", assessment_date: "2026-11-20" });
-  expect(screen.getByLabelText("Date")).toHaveValue("2026-11-12");
+  await user.click(screen.getByRole("button", { name: "New assessment" }));
+  expect(within(screen.getByRole("dialog", { name: "Create Exam / Test" })).getByLabelText("Date")).toHaveValue("2026-11-12");
 });

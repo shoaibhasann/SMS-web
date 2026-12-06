@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Filter, RefreshCw, ShieldCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { LoadingState } from "@/components/ui/skeleton";
 import { auditModules, auditPageSize, defaultAuditFilters, listSchoolAuditEvents, validateAuditFilters,
@@ -13,7 +13,7 @@ type Access = Awaited<ReturnType<typeof loadSchoolManagementAccess>>;
 type Result<T> = { data: T } | { error: string };
 const dayFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const dayLabel = (value: string) => dayFormat.format(new Date(`${value}T00:00:00Z`));
-const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold transition hover:bg-[var(--surface-2)] disabled:opacity-50";
+const button = "btn btn-secondary";
 const label = "block min-w-0 space-y-2 text-sm font-semibold";
 const dateLabel = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit",
@@ -56,12 +56,9 @@ function AuditAccess({ userId }: { userId: string }) {
 
   return <div className="space-y-5">
     <header className="page-header">
-      <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)] text-[var(--primary)]"><ShieldCheck size={18} /></span>
-        <div>
-          <h1 className="page-title">Audit Logs</h1>
-          <p className="page-description max-w-3xl">Review recorded school actions and decisions. Times and date filters use IST. Records cannot be added, edited or deleted here.</p>
-        </div>
+      <div>
+        <h1 className="page-title">Audit logs</h1>
+        <p className="page-description">Review saved school actions and decisions. Times and filters use IST.</p>
       </div>
       <span className="badge">Read-only history</span>
     </header>
@@ -70,7 +67,7 @@ function AuditAccess({ userId }: { userId: string }) {
       : "error" in access ? <section className="card space-y-3 p-4"><p role="alert" className="text-sm">{access.error}</p>
         <button type="button" className={button} onClick={() => { setAccess(undefined); setRevision((value) => value + 1); }}>Reload school access</button></section>
       : <>
-        {schools.length !== 1 && <label className={`${label} card p-4`}><span>School</span>
+        {schools.length !== 1 && <label className={`${label} max-w-sm`}><span>School</span>
           <select aria-label="School" className="field max-w-xl" value={schoolId} onChange={(event) => setSchool(event.target.value)}>
             <option value="">Select school</option>{schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
@@ -110,7 +107,7 @@ function SchoolAuditHistory({ client, schoolId }: { client: Client; schoolId: st
 
   return <>
     <form aria-label="Audit history filters" onSubmit={apply} className="card space-y-4 p-4 sm:p-5">
-      <div className="flex items-center gap-2"><Filter size={17} aria-hidden="true" /><h2 className="font-semibold">Filter history</h2></div>
+      <h2 className="section-title">Filter history</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.3fr_auto] xl:items-end">
         <label className={label}><span>From (IST)</span><input className="field" type="date" required value={draft.from}
           onChange={(event) => setDraft((current) => ({ ...current, from: event.target.value }))} /></label>
@@ -122,23 +119,23 @@ function SchoolAuditHistory({ client, schoolId }: { client: Client; schoolId: st
         </select></label>
         <button type="submit" className="btn btn-primary">Apply filters</button>
       </div>
-      <p className="text-xs leading-5 muted">Choose up to 366 days. Filters take effect when you select Apply filters.</p>
-      {invalid && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{invalid}</p>}
+      <p className="text-xs muted">Choose a date range of up to 366 days.</p>
+      {invalid && <p role="alert" className="notice notice-error">{invalid}</p>}
     </form>
     <section className="card overflow-hidden" aria-labelledby={headingId} aria-busy={!result}>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] p-4 sm:px-5">
-        <div><h2 id={headingId} className="font-semibold">Recorded activity</h2>
+      <header className="panel-header">
+        <div><h2 id={headingId} className="section-title">Recorded activity</h2>
           <p className="mt-1 text-xs leading-5 muted">{dayLabel(query.filters.from)} to {dayLabel(query.filters.to)} · {auditModules.find(({ key }) => key === query.filters.module)?.label ?? "All covered modules"} · newest first</p></div>
-        <button type="button" className={button} onClick={() => setQuery((current) => ({ ...current, cursors: [null], revision: current.revision + 1 }))}>
+        <button type="button" className="btn btn-ghost" onClick={() => setQuery((current) => ({ ...current, cursors: [null], revision: current.revision + 1 }))}>
           <RefreshCw size={16} aria-hidden="true" /> Refresh history</button>
       </header>
       {!result ? <LoadingState variant="table" className="p-4 sm:p-5">Loading audit history…</LoadingState>
-        : "error" in result ? <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300 sm:p-5">{result.error}</p>
-        : !result.data.events.length ? <p className="p-4 text-sm muted sm:p-5">No recorded activity matches these filters.</p>
+        : "error" in result ? <p role="alert" className="p-4 text-sm text-danger sm:p-5">{result.error}</p>
+        : !result.data.events.length ? <p className="empty-state mx-4 mb-4">No recorded activity matches these filters.</p>
         : <ol aria-label="Audit events" className="divide-y divide-[var(--border)]">
           {result.data.events.map((event) => <li key={event.id} className="grid gap-3 p-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-5 sm:p-5">
             <div><time dateTime={event.occurred_at} className="block text-xs leading-5 muted">{dateLabel.format(new Date(event.occurred_at))} IST</time>
-              <span className="mt-2 inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{auditModules.find(({ key }) => key === event.module)?.label}</span></div>
+              <span className="badge mt-2">{auditModules.find(({ key }) => key === event.module)?.label}</span></div>
             <div className="min-w-0"><h3 className="break-words text-sm font-semibold">{event.action}</h3>
               <p className="mt-1 break-words text-sm">{event.record_label}</p>
               <p className="mt-2 break-words text-xs muted">Recorded by {event.actor_name ?? "School account (name unavailable)"}</p>

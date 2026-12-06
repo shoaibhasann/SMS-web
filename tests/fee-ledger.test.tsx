@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FeeLedgerWorkspace } from "../components/finance/fee-ledger";
@@ -25,12 +25,14 @@ describe("server fee reconciliation ledger", () => {
     const read = vi.spyOn(fees, "getOfficeFeeLedger").mockResolvedValueOnce(ledger()).mockResolvedValueOnce({ ...ledger(), rows: [{ ...row, demand_id: "demand-b", student_name: "QA Ledger Last" }] });
     const { client } = provider();
     render(<FeeLedgerWorkspace client={client} schoolId="school-a" academicYearId="year-a" />);
-    await screen.findByText("QA Ledger One · A-001");
+    const table = await screen.findByRole("table", { name: "Fee demand ledger" });
+    expect(within(table).getByRole("row", { name: /QA Ledger One/ })).toHaveTextContent("A-001");
     expect(screen.getByText("₹25,900.00")).toBeInTheDocument();
     expect(screen.getByText(/Totals cover all 26 demands/)).toBeInTheDocument();
     expect(read).toHaveBeenCalledWith(client, "school-a", "year-a", null, 25, 0);
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await screen.findByText("QA Ledger Last · A-001");
+    const lastRow = await screen.findByRole("row", { name: /QA Ledger Last/ });
+    expect(lastRow).toHaveTextContent("A-001");
     expect(read).toHaveBeenLastCalledWith(client, "school-a", "year-a", null, 25, 25);
     expect(screen.getByText("₹25,900.00")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
@@ -54,7 +56,8 @@ describe("server fee reconciliation ledger", () => {
     act(() => authEvent("SIGNED_OUT", null));
     await act(async () => { complete(ledger()); await pending; });
     expect(screen.getByRole("alert")).toHaveTextContent("Sign in with a school finance account");
-    expect(screen.queryByText("QA Ledger One · A-001")).not.toBeInTheDocument();
+    expect(screen.queryByText("QA Ledger One")).not.toBeInTheDocument();
+    expect(screen.queryByText("A-001")).not.toBeInTheDocument();
     expect(screen.queryByText("₹25,900.00")).not.toBeInTheDocument();
   });
 });

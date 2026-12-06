@@ -15,6 +15,7 @@ import { admitRosterStudent, RosterWriteError } from "@/lib/students/roster";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingState } from "@/components/ui/skeleton";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type Client = ReturnType<typeof createClient>;
 type Access = Awaited<ReturnType<typeof loadSchoolManagementAccess>>;
@@ -24,8 +25,12 @@ type Load<T> = { data: T; error?: never } | { data?: never; error: string };
 type SaveState = { message: string; error?: boolean };
 
 const label = "block space-y-2 text-sm font-semibold";
-const button = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-60";
-const link = "inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-blue-600 underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:no-underline dark:text-blue-400";
+const button = "btn btn-secondary";
+const tabs = [
+  { id: "roster", label: "Class roster" },
+  { id: "placements", label: "Placements" },
+  { id: "withdrawals", label: "Withdrawals" },
+] as const;
 const reconcileNote = "Reload the roster before another admission. The previous request may already have saved; keep the same admission number while checking.";
 
 function ReadFailure({ error, onRetry }: { error: string; onRetry: () => void }) {
@@ -85,7 +90,7 @@ function RosterWorkspace({ userId, view }: { userId: string; view: "students" | 
           <h1 className="page-title">{view === "admissions" ? "Admissions" : "Students"}</h1>
           <p className="page-description">{view === "admissions" ? "Admit a student or import a reviewed CSV into the current academic year, then verify the saved class register." : "Manage student enrollment by class and section."}</p>
         </div>
-        {view === "students" && <div ref={setHeaderActions} />}
+        <div ref={setHeaderActions} />
       </header>
       {sessionChanged ? <p role="alert" className="card p-4 text-sm text-danger">Your account changed. Reload this page to check access again.</p>
         : !access ? <LoadingState variant="form" className="text-sm muted">Checking school access…</LoadingState>
@@ -189,6 +194,7 @@ function SectionRoster({ client, userId, schoolId, academicYearId, classId, sect
   headerActions: HTMLDivElement | null;
 }) {
   const [roster, setRoster] = useState<Load<RosterStudent[]>>();
+  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("roster");
   const [refresh, setRefresh] = useState(0);
   const [admissionNumber, setAdmissionNumber] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -258,69 +264,67 @@ function SectionRoster({ client, userId, schoolId, academicYearId, classId, sect
     }
   }
 
-  return (
-    <>
-      {view === "students" && headerActions && createPortal(
-        <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={busy || mustReconcile}
-          onClick={(event) => { event.currentTarget.focus(); setRosterNotice(""); setAdmitOpen(true); }}>
-          <UserPlus size={17} aria-hidden="true" /> Add student
-        </button>, headerActions,
-      )}
-      <section className="card space-y-4 p-4" aria-label="Current class roster">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">Current class roster</h2>
-          <div className="flex flex-wrap gap-2">
-            {view === "students" && setup.years.some((year) => !year.is_current && year.start_date > setup.year.end_date) &&
-              <button type="button" className={button} disabled={busy || !roster?.data?.length}
-                onClick={() => { setRosterNotice(""); setPromoting(true); }}>Promote this section</button>}
-            <button type="button" className={button} disabled={busy || !roster} onClick={reloadRoster}>Reload roster</button>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-x-6">
-          {view === "admissions" && <button type="button" className={link} aria-haspopup="dialog" disabled={busy || mustReconcile}
-            onClick={(event) => { event.currentTarget.focus(); setRosterNotice(""); setAdmitOpen(true); }}>
-            <UserPlus size={17} aria-hidden="true" /> Admit a student
-          </button>}
-          <button type="button" className={link} aria-haspopup="dialog" onClick={(event) => { event.currentTarget.focus(); setRosterNotice(""); setImportOpen(true); }}>
+  const classRoster = (
+    <section className="card space-y-4 p-4" aria-label="Current class roster">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">Current class roster</h2>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button} disabled={busy || !roster} onClick={reloadRoster}>Reload roster</button>
+          <button type="button" className={button} aria-haspopup="dialog" onClick={(event) => { event.currentTarget.focus(); setRosterNotice(""); setImportOpen(true); }}>
             <Upload size={17} aria-hidden="true" /> Import students from CSV
           </button>
         </div>
-        {mustReconcile && !admitOpen && <p className="text-sm leading-6 muted">{reconcileNote}</p>}
-        {rosterNotice && <p role="status" className="text-sm">{rosterNotice}</p>}
-        {!roster ? <LoadingState variant="table" className="text-sm muted">Loading roster…</LoadingState>
-          : !roster.data ? <p role="alert" className="text-sm text-danger">{roster.error}</p>
-          : !roster.data.length ? <p className="text-sm muted">No active students are enrolled in this section.</p>
-          : <ul className="divide-y divide-[var(--border)]">
-              {roster.data.map((student) => <li key={student.id}
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 break-words py-3 text-sm">
-                <div>
-                  <p className="font-semibold">{studentName(student)}</p>
-                  <p className="muted">{student.admission_no}</p>
-                </div>
-                {view === "students" && <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={busy} aria-label={`Edit details for ${studentName(student)}`}
-                    onClick={() => { setRosterNotice(""); setDetailsStudent(student); }}
-                    className="btn btn-ghost btn-sm">Edit details</button>
-                  <button type="button" disabled={busy} aria-label={`Change placement for ${studentName(student)}`}
-                    onClick={() => { setRosterNotice(""); setPlacementStudent(student); }}
-                    className="btn btn-ghost btn-sm">Change placement</button>
-                  <button type="button" disabled={busy} aria-label={`Withdraw ${studentName(student)}`}
-                    onClick={() => { setRosterNotice(""); setWithdrawalStudent(student); }}
-                    className="btn btn-ghost btn-sm text-[var(--danger)]">Withdraw</button>
-                </div>}
-              </li>)}
-            </ul>}
-        <Link href="/modules/guardian-invitations" className="inline-block text-sm font-semibold text-blue-600 dark:text-blue-400">
-          Open guardian invitations
-        </Link>
-      </section>
+      </div>
+      {mustReconcile && !admitOpen && <p className="text-sm leading-6 muted">{reconcileNote}</p>}
+      {!roster ? <LoadingState variant="table" className="text-sm muted">Loading roster…</LoadingState>
+        : !roster.data ? <p role="alert" className="text-sm text-danger">{roster.error}</p>
+        : !roster.data.length ? <p className="empty-state">No active students are enrolled in this section.</p>
+        : <ul className="divide-y divide-[var(--border)]">
+            {roster.data.map((student) => <li key={student.id}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 break-words py-3 text-sm">
+              <div>
+                <p className="font-semibold">{studentName(student)}</p>
+                <p className="muted">{student.admission_no}</p>
+              </div>
+              {view === "students" && <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} aria-label={`Edit details for ${studentName(student)}`}
+                  aria-haspopup="dialog" onClick={(event) => { event.currentTarget.focus(); setRosterNotice(""); setDetailsStudent(student); }}
+                  className="btn btn-ghost btn-sm">Edit details</button>
+                <button type="button" disabled={busy} aria-label={`Change placement for ${studentName(student)}`}
+                  aria-haspopup="dialog" onClick={(event) => { event.currentTarget.focus(); setRosterNotice(""); setPlacementStudent(student); }}
+                  className="btn btn-ghost btn-sm">Change placement</button>
+                <button type="button" disabled={busy} aria-label={`Withdraw ${studentName(student)}`}
+                  aria-haspopup="dialog" onClick={(event) => { event.currentTarget.focus(); setRosterNotice(""); setWithdrawalStudent(student); }}
+                  className="btn btn-ghost btn-sm text-[var(--danger)]">Withdraw</button>
+              </div>}
+            </li>)}
+          </ul>}
+      <Link href="/modules/guardian-invitations" className="btn btn-ghost btn-sm">
+        Open guardian invitations
+      </Link>
+    </section>
+  );
+
+  return (
+    <>
+      {headerActions && createPortal(
+        <button type="button" className="btn btn-primary" aria-haspopup="dialog" disabled={busy || mustReconcile}
+          onClick={(event) => { event.currentTarget.focus(); setRosterNotice(""); setAdmitOpen(true); }}>
+          <UserPlus size={17} aria-hidden="true" /> {view === "students" ? "Add student" : "Admit a student"}
+        </button>, headerActions,
+      )}
+      {view === "students" && <WorkspaceTabs id="class-roster" label="Student roster" tabs={tabs} value={tab} onChange={setTab} disabled={busy} />}
+      {rosterNotice && <p role="status" className="notice notice-success">{rosterNotice}</p>}
+      {view === "students" ? <WorkspaceTabPanel group="class-roster" tab="roster" activeTab={tab}>
+        {classRoster}
+      </WorkspaceTabPanel> : classRoster}
 
       <WorkspaceDialog open={admitOpen} title="Admit a student" locked={busy} onClose={() => setAdmitOpen(false)}>
         <form className="space-y-4" onSubmit={(event) => void admitStudent(event)}>
           <fieldset className="grid gap-4 sm:grid-cols-2" disabled={busy || mustReconcile || !roster?.data}>
             <label className={label}>
               <span>Admission number</span>
-              <input className="field" value={admissionNumber} maxLength={64} required
+              <input className="field" data-dialog-autofocus value={admissionNumber} maxLength={64} required
                 onChange={(event) => setAdmissionNumber(event.target.value)} />
             </label>
             <label className={label}>
@@ -361,12 +365,21 @@ function SectionRoster({ client, userId, schoolId, academicYearId, classId, sect
           disabled={busy || mustReconcile || !roster?.data} onBusyChange={importBusyChange} onImported={reloadRoster} />
       </WorkspaceDialog>
 
-      {view === "students" && <><StudentWithdrawalHistory client={client} context={{ schoolId, academicYearId, classId, sectionId }}
-        currentAcademicYearId={setup.year.id} revision={refresh}
-        busy={busy} onBusyChange={onBusyChange}
-        onReinstated={(record) => { setRosterNotice(`${record.student_name} was reinstated.`); reloadRoster(); }} />
-        <StudentPlacementHistory client={client} context={{ schoolId, academicYearId, classId, sectionId }}
-          years={setup.years.filter((year) => year.start_date <= setup.year.start_date)} revision={refresh} /></>}
+      {view === "students" && <>
+        <WorkspaceTabPanel group="class-roster" tab="placements" activeTab={tab} className="space-y-4">
+          {setup.years.some((year) => !year.is_current && year.start_date > setup.year.end_date) &&
+            <button type="button" className={button} aria-haspopup="dialog" disabled={busy || !roster?.data?.length}
+              onClick={(event) => { event.currentTarget.focus(); setRosterNotice(""); setPromoting(true); }}>Promote this section</button>}
+          <StudentPlacementHistory client={client} context={{ schoolId, academicYearId, classId, sectionId }}
+            years={setup.years.filter((year) => year.start_date <= setup.year.start_date)} revision={refresh} />
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel group="class-roster" tab="withdrawals" activeTab={tab}>
+          <StudentWithdrawalHistory client={client} context={{ schoolId, academicYearId, classId, sectionId }}
+            currentAcademicYearId={setup.year.id} revision={refresh}
+            busy={busy} onBusyChange={onBusyChange}
+            onReinstated={(record) => { setRosterNotice(`${record.student_name} was reinstated.`); reloadRoster(); }} />
+        </WorkspaceTabPanel>
+      </>}
       {placementStudent && (
         <StudentPlacementDialog client={client} source={{ schoolId, academicYearId, classId, sectionId }}
           currentYear={setup.year} years={setup.years} classes={setup.classes} sections={setup.sections} student={placementStudent}

@@ -5,10 +5,9 @@ const duty = (coverage: boolean) => coverage ? "Temporary cover" : "Class teache
 /** The section whose register is open, named with the teacher's duty for it. */
 export function AttendanceClassBadge({ label, coverage }: { label: string; coverage: boolean }) {
   return (
-    <p className="inline-flex flex-wrap items-center gap-x-2 rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-sm">
-      <span className="font-semibold text-blue-700 dark:text-blue-300">{duty(coverage)}</span>
-      <span aria-hidden="true" className="muted">·</span>
-      <span className="font-bold">{label}</span>
+    <p className="inline-flex flex-wrap items-center gap-2 text-sm">
+      <span className={`badge ${coverage ? "text-warning" : ""}`}>{duty(coverage)}</span>
+      <span className="break-words font-semibold">{label}</span>
     </p>
   );
 }
@@ -26,8 +25,8 @@ export function AttendanceClassPicker({ options, value, disabled = false, onChan
             ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}>
             <input type="radio" name="attendance-class" value={option.id} checked={checked} disabled={disabled}
               onChange={() => onChange(option.id)} className="sr-only" />
-            <span className="font-bold">{option.label}</span>
-            <span className="text-xs muted">{duty(option.coverage)}</span>
+            <span className="break-words font-semibold">{option.label}</span>
+            <span className="text-[13px] muted">{duty(option.coverage)}</span>
           </label>
         );
       })}

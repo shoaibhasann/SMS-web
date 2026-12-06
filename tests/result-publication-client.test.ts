@@ -96,10 +96,12 @@ describe("result publication RPC boundary", () => {
     const doc = document.implementation.createHTMLDocument(), popup = { document: doc, focus: vi.fn(), print: vi.fn(), opener: {} };
     const opened = vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
     try {
-      printPublishedResult(familyResult({ published_at: "2026-11-05T19:30:00Z" }));
+      printPublishedResult(familyResult({ published_at: "2026-11-05T19:30:00Z", roll_no: null }));
       const printed = doc.body.textContent ?? "";
       expect(printed).toContain("6 Nov 2026"); expect(printed).toContain("IST"); expect(printed).toContain("5 Nov 2026");
       expect(printed).not.toContain("2026-11-05T19:30"); expect(printed).not.toContain("2026-11-05");
+      expect(printed).toContain("Not recorded");
+      expect(doc.title).toMatch(/ · published assessment result$/);
     } finally { opened.mockRestore(); }
   });
   it("reports blocked print windows explicitly", () => {

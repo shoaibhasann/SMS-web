@@ -60,6 +60,7 @@ async function homeworkDraft() {
 async function classLogDraft() {
   const user = userEvent.setup();
   render(<AcademicWorkspace module="class-logs" />);
+  await user.click(await screen.findByRole("tab", { name: "Log editor" }));
   const topic = await screen.findByRole("textbox", { name: "Topic / Chapter *" });
   await user.type(topic, "Fractions draft typed by teacher");
   return () => screen.queryByRole("textbox", { name: "Topic / Chapter *" });

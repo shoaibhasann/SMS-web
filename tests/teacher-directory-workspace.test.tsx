@@ -39,9 +39,10 @@ describe("TeacherDirectoryWorkspace", () => {
   it("retries a failed staff list and colours link status", async () => {
     api.staff.mockRejectedValueOnce(new Error("offline"));
     render(<TeacherDirectoryWorkspace userId={userId} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("The staff directory could not be loaded.");
-    expect(screen.getByText("Linked")).toHaveClass("badge", "text-success");
+    expect(await screen.findByText("Linked")).toHaveClass("badge", "text-success");
     expect(screen.getByText("Awaiting link")).toHaveClass("badge", "text-warning");
+    fireEvent.click(screen.getByRole("tab", { name: "Non-teaching staff" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The staff directory could not be loaded.");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("No non-teaching staff have been added to this school.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

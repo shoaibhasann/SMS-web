@@ -67,30 +67,30 @@ function HomeworkDetail({ activityId, role, userId }: Props) {
     <div className="space-y-6">
       <header className="page-header">
         <div>
-          <Link href={familyNotificationsHref(role)}
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--primary)] hover:underline">
+          <h1 className="page-title">Homework</h1>
+          <p className="page-description">{role === "parent" ? "Review your child’s homework and due date." : "Review your homework and submit your work."}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={familyNotificationsHref(role)} className="btn btn-secondary">
             <ArrowLeft size={16} aria-hidden="true" /> Back to notifications
           </Link>
-          <h1 className="page-title">Homework</h1>
-          <p className="page-description">Homework set by your child’s teacher.</p>
+          {validId && !sessionChanged && (
+            <button type="button" aria-label="Refresh homework" disabled={refreshing}
+              onClick={() => setAttempt((value) => value + 1)} className="btn btn-ghost">
+              <RefreshCw size={15} aria-hidden="true" className={refreshing ? "motion-safe:animate-spin" : undefined} />
+              {refreshing && result ? "Refreshing…" : "Refresh"}
+            </button>
+          )}
         </div>
-        {validId && !sessionChanged && (
-          <button type="button" aria-label="Refresh homework" disabled={refreshing}
-            onClick={() => setAttempt((value) => value + 1)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold disabled:opacity-50">
-            <RefreshCw size={15} aria-hidden="true" className={refreshing ? "motion-safe:animate-spin" : undefined} />
-            {refreshing && result ? "Refreshing…" : "Refresh"}
-          </button>
-        )}
       </header>
       <section className="card min-w-0 overflow-hidden" aria-label="Requested homework" aria-busy={validId && !sessionChanged && refreshing}>
-        {sessionChanged ? <p role="alert" className="p-5 text-sm muted">Your sign-in changed. Reopen this homework from Notifications.</p>
-          : !validId ? <p className="p-5 text-sm muted">{unavailable}</p>
+        {sessionChanged ? <p role="alert" className="notice notice-error m-4">Your sign-in changed. Reopen this homework from Notifications.</p>
+          : !validId ? <p className="empty-state m-4">{unavailable}</p>
             : !result ? <LoadingState variant="form" label="Loading homework…" className="p-5" />
               : "error" in result ? <div className="space-y-3 p-5"><p role="alert" className="text-sm text-danger">{result.error}</p>
                 <button type="button" className="btn btn-secondary" disabled={refreshing} onClick={() => setAttempt((value) => value + 1)}>Try again</button></div>
                 : result.homework ? <HomeworkArticle homework={result.homework} role={role} userId={userId} />
-                  : <p className="p-5 text-sm muted">{unavailable}</p>}
+                  : <p className="empty-state m-4">{unavailable}</p>}
       </section>
     </div>
   );
@@ -99,17 +99,17 @@ function HomeworkDetail({ activityId, role, userId }: Props) {
 function HomeworkArticle({ homework, role, userId }: { homework: Homework; role: FamilyNotificationRole; userId: string }) {
   const { academic_year_id, class_id, school_id, section_id, student_id, subject_id } = homework;
   return (
-    <article className="min-w-0 space-y-4 break-words p-5">
-      <h2 className="text-xl font-bold">{homework.title}</h2>
-      {homework.description && <p className="whitespace-pre-wrap text-sm">{homework.description}</p>}
-      <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <div><dt className="font-semibold">Added</dt><dd className="muted">
-          <time dateTime={homework.created_at}>{dateFormat.format(new Date(homework.created_at))}</time>
-        </dd></div>
-        {homework.due_date && <div><dt className="font-semibold">Due</dt><dd className="muted">
+    <article className="min-w-0 space-y-5 break-words p-4 sm:p-6">
+      <h2 className="text-xl font-semibold">{homework.title}</h2>
+      <dl className="flex flex-wrap items-start gap-x-6 gap-y-3 rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-4">
+        {homework.due_date && <div><dt className="text-[13px] font-semibold muted">Due</dt><dd className="font-semibold tabular-nums">
           <time dateTime={homework.due_date}>{dateFormat.format(new Date(`${homework.due_date}T00:00:00Z`))}</time>
         </dd></div>}
+        <div><dt className="text-[13px] font-semibold muted">Added</dt><dd className="tabular-nums">
+          <time dateTime={homework.created_at}>{dateFormat.format(new Date(homework.created_at))}</time>
+        </dd></div>
       </dl>
+      {homework.description && <p className="whitespace-pre-wrap text-[15px] leading-6">{homework.description}</p>}
       {role === "student" && (
         school_id && academic_year_id && class_id && section_id && subject_id && student_id
           ? <StudentHomeworkSubmission key={`${userId}:${student_id}:${homework.id}`} userId={userId}

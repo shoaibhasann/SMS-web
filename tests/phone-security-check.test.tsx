@@ -17,8 +17,10 @@ describe("phone security check", () => {
   it("forwards successful proof and clears expired proof without exposing the OTP", () => {
     const onToken = vi.fn();
     render(<PhoneSecurityCheck siteKey="public-key" onToken={onToken} />);
+    const challenge = screen.getByRole("group", { name: "Mobile sign-in security check" });
     expect(renderWidget).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Load security SDK" }));
+    expect(renderWidget).toHaveBeenCalledWith(challenge, expect.any(Object));
     expect(options.sitekey).toBe("public-key");
     expect(options.action).toBe("guardian-otp");
     act(() => { options.callback("proof"); options["expired-callback"](); });

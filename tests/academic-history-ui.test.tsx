@@ -61,7 +61,7 @@ describe("academic history and draft safety", () => {
   it("defaults to current-year scope and applies older year/date at the data boundary", async () => {
     const user = userEvent.setup();
     render(<AcademicWorkspace module="class-logs" />);
-    await screen.findByText("My Academic Logs");
+    await screen.findByText("My academic logs");
     expect(mocks.logs).toHaveBeenLastCalledWith(expect.objectContaining({ teacherId: "teacher-a", academicYearIds: ["year-a"] }));
     await user.selectOptions(screen.getByRole("combobox", { name: "History year" }), "year-old");
     fireEvent.change(screen.getByLabelText("History date"), { target: { value: "2025-11-01" } });
@@ -91,7 +91,10 @@ describe("academic history and draft safety", () => {
     mocks.logs.mockResolvedValue([{ ...source, updated_at: "2026-11-05T13:00:00Z", topic: "New external lesson" }]);
     mocks.activities.mockResolvedValue([homework, { ...homework, id: "homework-b", title: "External task" }]);
     await user.click(screen.getByRole("button", { name: "Apply history filters" }));
-    await screen.findByText("New external lesson");
+    await user.click(screen.getByRole("tab", { name: "Saved work" }));
+    expect(await screen.findByText("New external lesson")).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "Log editor" }));
+    expect(screen.getByRole("textbox", { name: "Topic / Chapter *" })).toBe(topic);
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409", message: "Changed" } });
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
     await screen.findByText(/Your draft is kept/);
@@ -116,7 +119,7 @@ describe("academic history and draft safety", () => {
     await act(async () => { finishSave({ data: "log-a", error: null }); });
     await screen.findByText("A later external save");
     expect(topic).toHaveValue("");
-    expect(screen.getByText("Create Daily Academic Log")).toBeInTheDocument();
+    expect(screen.getByText("Create daily academic log")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
   });
 
@@ -128,7 +131,7 @@ describe("academic history and draft safety", () => {
     const details = screen.getByRole("textbox", { name: "Homework Details" });
     await user.clear(details); await user.type(details, "My preserved work");
     mocks.activities.mockRejectedValueOnce(new Error("Academic activities: completeness could not be verified."));
-    await user.click(screen.getByRole("button", { name: "Update Homework" }));
+    await user.click(screen.getByRole("button", { name: "Update homework" }));
     await screen.findByText(/completeness could not be verified/);
     expect(details).toHaveValue("My preserved work");
     expect(mocks.rpc).not.toHaveBeenCalledWith("save_academic_log", expect.anything());
@@ -154,11 +157,13 @@ describe("academic history and draft safety", () => {
     await user.clear(details); await user.type(details, "Still my draft");
     mocks.logs.mockResolvedValue([{ ...source, updated_at: "2026-11-05T15:00:00Z" }]);
     mocks.activities.mockResolvedValue([{ ...homework, title: "External saved work" }]);
+    await user.click(screen.getByRole("tab", { name: "Work history" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "History year" }), "all");
     await user.click(screen.getByRole("button", { name: "Apply history filters" }));
     await screen.findByRole("button", { name: /External saved work/ });
+    await user.click(screen.getByRole("tab", { name: "Editor" }));
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409", message: "Changed" } });
-    await user.click(screen.getByRole("button", { name: "Update Homework" }));
+    await user.click(screen.getByRole("button", { name: "Update homework" }));
     await screen.findByText(/Your draft is kept/);
     expect(details).toHaveValue("Still my draft");
     expect(mocks.rpc).toHaveBeenCalledWith("save_academic_log", expect.objectContaining({ p_log: expect.objectContaining({ expected_updated_at: source.updated_at }) }));

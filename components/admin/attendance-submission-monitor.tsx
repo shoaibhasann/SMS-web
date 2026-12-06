@@ -126,8 +126,9 @@ export function AttendanceSubmissionMonitor({ schoolId, userId, settings = false
 
   return (
     <section className="card" aria-labelledby={headingId} aria-busy={loading}>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3 sm:px-5">
-        <h2 id={headingId} className="section-title">Today’s attendance progress</h2>
+      <header className="panel-header border-b border-[var(--border)]">
+        <div><h2 id={headingId} className="section-title">Today’s attendance progress</h2>
+          <p className="mt-1 text-xs muted">Track each section’s saved marks for today.</p></div>
         <button type="button" className="btn btn-ghost" disabled={disabled || sessionChanged} onClick={refresh}
           aria-label="Refresh attendance progress"><RefreshCw size={15} aria-hidden="true" /> Refresh</button>
       </header>
@@ -143,7 +144,7 @@ export function AttendanceSubmissionMonitor({ schoolId, userId, settings = false
           : !record ? <LoadingState variant="list" className="p-4 text-sm muted">Loading attendance progress…</LoadingState>
             : <>
               <div className="space-y-2 px-4 py-3 sm:px-5">
-                {record.roster_issue_count > 0 && <p role="alert" className="text-sm text-warning">
+                {record.roster_issue_count > 0 && <p role="alert" className="notice notice-warning">
                   {record.roster_issue_count} roster {record.roster_issue_count === 1 ? "record needs" : "records need"} a valid active class and section. Review the student placements to complete the school register.
                 </p>}
                 {record.calendar_day?.is_working === false && <p role="status" className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold">
@@ -156,7 +157,7 @@ export function AttendanceSubmissionMonitor({ schoolId, userId, settings = false
                 {record.session_state !== "active" ? <p className="text-sm muted">{record.session_state === "outside_dates"
                   ? "Today is outside the current academic year dates."
                   : "Set exactly one current academic year to monitor today’s registers."}</p>
-                  : record.calendar_day?.is_working === false ? null : record.sections.length === 0 ? <p className="text-sm muted">{record.roster_issue_count > 0
+                  : record.calendar_day?.is_working === false ? null : record.sections.length === 0 ? <p className="empty-state">{record.roster_issue_count > 0
                     ? "Fix the student placements to see their attendance registers."
                     : "No enrolled sections need attendance today."}</p>
                     : <ul className="divide-y divide-[var(--border)]">
@@ -172,7 +173,7 @@ export function AttendanceSubmissionMonitor({ schoolId, userId, settings = false
                               ? "[&::-moz-progress-bar]:bg-[var(--success)] [&::-webkit-progress-value]:bg-[var(--success)]"
                               : "[&::-moz-progress-bar]:bg-[var(--attention)] [&::-webkit-progress-value]:bg-[var(--attention)]"}`} />}
                           <div className="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-2 sm:col-start-3">
-                            {section.is_pending && <span className="text-xs font-semibold text-warning">Pending</span>}
+                            {section.is_pending && <span className="badge text-warning">Pending</span>}
                             <span className={`badge ${section.status === "complete" ? "text-success" : "text-warning"}`}>{statusLabels[section.status]}</span>
                           </div>
                         </li>
@@ -256,7 +257,7 @@ function CutoffEditor({ client, schoolId, record, disabled, onSaved, onBusyChang
         setTime(record.cutoff_time ?? ""); setExpectedRevision(record.revision); setReason(""); setError(""); setEditing(true);
       }}>Configure cutoff</button>
         : <form onSubmit={save} className="w-full space-y-3 border-t border-[var(--border)] pt-3 pb-2" aria-label="Attendance cutoff settings">
-          <h3 className="font-bold">Attendance cutoff</h3>
+          <h3 className="section-title">Attendance cutoff</h3>
           <p className="text-sm muted">Choose the daily submission time in IST. Sections still incomplete after this time show as Pending here; no reminders are sent. Leave the time empty to turn off the Pending status after cutoff.</p>
           <label className="block max-w-xs space-y-2 text-sm font-semibold">Daily cutoff (IST)
             <input ref={cutoffInput} type="time" className="field" value={time} disabled={disabled || saving} onChange={(event) => setTime(event.target.value)} />

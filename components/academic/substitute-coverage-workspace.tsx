@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { loadSchoolManagementAccess } from "@/lib/attendance/repository";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingState } from "@/components/ui/skeleton";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type Setup = {
   year: { id: string; name: string; start_date: string; end_date: string };
@@ -16,7 +17,8 @@ type Setup = {
     revoke_reason: string | null; status: "active" | "scheduled" | "expired" | "revoked" | "invalid" }[];
 };
 type Access = Awaited<ReturnType<typeof loadSchoolManagementAccess>>;
-const button = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
+const button = "btn btn-secondary";
+const tabs = [{ id: "history", label: "Coverage history" }, { id: "assign", label: "Assign coverage" }] as const;
 const label = "block min-w-0 space-y-2 text-sm font-semibold";
 const statusLabels = { active: "Active", scheduled: "Scheduled", expired: "Expired", revoked: "Revoked", invalid: "Invalid" } as const;
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
@@ -60,6 +62,7 @@ export function SubstituteCoverageWorkspace({ userId, assignmentRevision = 0 }: 
   const setup = result?.key === key ? result.setup : undefined;
   const loadError = result?.key === key ? result.error : undefined;
   const assignment = setup?.assignments.find((item) => item.id === assignmentId);
+  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("history");
   const selectedRemoval = setup?.coverages.find((item) => item.id === removal);
   const dirty = Boolean(assignmentId || substituteId || start || end || reason || removal);
   const [checkedSetup, setCheckedSetup] = useState<Setup>();
@@ -167,9 +170,9 @@ export function SubstituteCoverageWorkspace({ userId, assignmentRevision = 0 }: 
 
   return <section className="card space-y-4 p-4 sm:p-5" aria-labelledby={headingId}>
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 id={headingId} className="text-lg font-bold">Substitute attendance coverage</h2>
+      <div><h2 id={headingId} className="section-title">Substitute attendance coverage</h2>
         <p className="mt-1 text-sm muted">Assign temporary class-teacher attendance duties for a date range in IST.</p></div>
-      <button type="button" className={button} disabled={busy || (dirty && !loadError) || sessionChanged} onClick={() => {
+      <button type="button" className="btn btn-ghost" disabled={busy || (dirty && !loadError) || sessionChanged} onClick={() => {
         // A failed reload hides the draft controls, so Refresh is the way out and drops the draft.
         clear(); setMessage(undefined); setRevision((value) => value + 1);
       }}>Refresh coverage</button>
@@ -183,18 +186,39 @@ export function SubstituteCoverageWorkspace({ userId, assignmentRevision = 0 }: 
                 clear(); setSchoolId(event.target.value); setMessage(undefined);
               }}><option value="">Select school</option>{access.schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select>
             </label>}
-            {message && <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-red-700 dark:text-red-300" : "muted"}`}>{message.text}
+            {message && <p role={message.error ? "alert" : "status"} className={`notice ${message.error ? "notice-error" : "notice-success"}`}>{message.text}
               {message.error && dirty && !loadError && <span className="mt-1 block muted">{removal
                 ? "Choose Keep coverage to close this confirmation and enable Refresh coverage."
                 : "Your draft is kept. Choose Cancel coverage draft to enable Refresh coverage."}</span>}
             </p>}
             {!schoolId ? <p className="text-sm muted">Select a school to manage coverage.</p>
-              : loadError ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">{loadError}
+              : loadError ? <p role="alert" className="text-sm text-danger">{loadError}
                 {dirty && <span className="mt-1 block muted">Refreshing discards your unsaved coverage draft.</span>}</p>
                 : !setup ? <LoadingState variant="list" className="text-sm muted">Loading substitute coverage…</LoadingState>
                   : <>
+                    <WorkspaceTabs id={headingId} label="Substitute attendance coverage" tabs={tabs} value={tab} onChange={setTab} />
+                    <WorkspaceTabPanel group={headingId} tab="history" activeTab={tab}>
+                    <div className="space-y-3"><h3 className="section-title">Coverage history</h3>
+                      {setup.coverages.length === 0 ? <p className="empty-state">No substitute attendance coverage recorded for this school.</p>
+                        : <ul className="divide-y divide-[var(--border)]">{setup.coverages.map((item) => <li key={item.id} className="space-y-2 py-3">
+                          <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words font-semibold">{item.class_name} / {item.section_name} · {item.substitute_teacher_name}</p>
+                            <p className="mt-1 text-sm muted">{displayDate(item.starts_on)} to {displayDate(item.ends_on)} IST · Covering {item.source_teacher_name}</p></div>
+                            <span className={`badge${item.status === "active" ? " text-success" : ""}`}>{statusLabels[item.status]}</span></div>
+                          <p className="break-words text-sm muted">{item.reason}</p>
+                          {item.revoke_reason && <p className="break-words text-sm muted">Revoke reason · {item.revoke_reason}</p>}
+                          {!item.revoked_at && item.status !== "revoked" && <button type="button" className="btn btn-ghost btn-sm text-danger" disabled={busy || dirty} onClick={() => { setRemoval(item.id); setRevokeReason(""); setMessage(undefined); }}>Revoke coverage</button>}
+                          {selectedRemoval?.id === item.id && <form aria-label="Revoke substitute coverage" onSubmit={revoke} className="space-y-3 rounded-[var(--radius)] border border-[var(--danger)]/40 p-3">
+                            <p className="text-sm">End {item.substitute_teacher_name}’s attendance access for this coverage?</p>
+                            <label className={label}>Revoke reason<textarea required minLength={5} maxLength={300} className="field min-h-20" value={revokeReason} disabled={busy} onChange={(event) => setRevokeReason(event.target.value)} /></label>
+                            <div className="flex flex-wrap gap-2"><button className="btn btn-danger-solid" type="submit" disabled={busy || revokeReason.trim().length < 5}>Confirm revoke coverage</button>
+                              <button className={button} type="button" disabled={busy} onClick={() => setRemoval(undefined)}>Keep coverage</button></div>
+                          </form>}
+                        </li>)}</ul>}
+                    </div>
+                    </WorkspaceTabPanel>
+                    <WorkspaceTabPanel group={headingId} tab="assign" activeTab={tab}>
                     <form aria-label="Assign substitute attendance coverage" onSubmit={create} className="space-y-4 rounded-xl border border-[var(--border)] p-4">
-                      <p className="text-sm muted">{setup.year.name} · Coverage starts from today or a later date in this session.</p>
+                      <p className="text-xs muted">{setup.year.name} · Coverage starts from today or a later date in this session.</p>
                       <fieldset disabled={busy || Boolean(selectedRemoval)} className="grid gap-4 sm:grid-cols-2">
                         <label className={label}>Class-teacher assignment<select required className="field" value={assignmentId} onChange={(event) => { setAssignmentId(event.target.value); setSubstituteId(""); }}>
                           <option value="">Select class-teacher assignment</option>{setup.assignments.map((item) => <option key={item.id} value={item.id}>{item.class_name} / {item.section_name} · {item.teacher_name}</option>)}
@@ -209,23 +233,7 @@ export function SubstituteCoverageWorkspace({ userId, assignmentRevision = 0 }: 
                           {dirty && <button type="button" className={button} onClick={clear}>Cancel coverage draft</button>}</div>
                       </fieldset>
                     </form>
-                    <div className="space-y-3"><h3 className="font-bold">Coverage history</h3>
-                      {setup.coverages.length === 0 ? <p className="text-sm muted">No substitute attendance coverage recorded for this school.</p>
-                        : <ul className="divide-y divide-[var(--border)]">{setup.coverages.map((item) => <li key={item.id} className="space-y-2 py-3">
-                          <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words font-semibold">{item.class_name} / {item.section_name} · {item.substitute_teacher_name}</p>
-                            <p className="mt-1 text-sm muted">{displayDate(item.starts_on)} to {displayDate(item.ends_on)} IST · Covering {item.source_teacher_name}</p></div>
-                            <span className={`badge${item.status === "active" ? " text-success" : ""}`}>{statusLabels[item.status]}</span></div>
-                          <p className="break-words text-sm muted">{item.reason}</p>
-                          {item.revoke_reason && <p className="break-words text-sm muted">Revoke reason · {item.revoke_reason}</p>}
-                          {!item.revoked_at && item.status !== "revoked" && <button type="button" className={button} disabled={busy || dirty} onClick={() => { setRemoval(item.id); setRevokeReason(""); setMessage(undefined); }}>Revoke coverage</button>}
-                          {selectedRemoval?.id === item.id && <form aria-label="Revoke substitute coverage" onSubmit={revoke} className="space-y-3 rounded-xl border border-red-300 p-3 dark:border-red-800">
-                            <p className="text-sm">End {item.substitute_teacher_name}’s attendance access for this coverage?</p>
-                            <label className={label}>Revoke reason<textarea required minLength={5} maxLength={300} className="field min-h-20" value={revokeReason} disabled={busy} onChange={(event) => setRevokeReason(event.target.value)} /></label>
-                            <div className="flex flex-wrap gap-2"><button className={button} type="submit" disabled={busy || revokeReason.trim().length < 5}>Confirm revoke coverage</button>
-                              <button className={button} type="button" disabled={busy} onClick={() => setRemoval(undefined)}>Keep coverage</button></div>
-                          </form>}
-                        </li>)}</ul>}
-                    </div>
+                    </WorkspaceTabPanel>
                   </>}
           </>}
   </section>;

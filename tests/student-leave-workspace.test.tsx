@@ -101,6 +101,8 @@ describe("student leave workspace", () => {
     render(<StudentLeaveWorkspace role="parent" userId="guardian-a" />);
     await user.selectOptions(await screen.findByRole("combobox", { name: "Select child" }), "child-b");
     expect(screen.getByRole("combobox", { name: "Select child" })).toHaveValue("child-b");
+    expect(screen.getByRole("tab", { name: "Leave history" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("button", { name: "New leave request" }));
     fireEvent.change(screen.getByLabelText("Start date", { exact: true }), { target: { value: "2026-11-15" } });
     fireEvent.change(screen.getByLabelText("End date", { exact: true }), { target: { value: "2026-11-17" } });
     await user.type(screen.getByRole("textbox", { name: "Leave reason" }), "Travel with the family");
@@ -114,6 +116,7 @@ describe("student leave workspace", () => {
     const user = userEvent.setup(); const store = fakeStore();
     const view = render(<StudentLeaveWorkspace role="parent" userId="guardian-a" />);
     await user.selectOptions(await screen.findByLabelText("Select child"), "child-b");
+    await user.click(await screen.findByRole("tab", { name: "Request leave" }));
     fillRequest("Guardian requested travel");
     await user.click(screen.getByRole("button", { name: "Submit leave request" }));
     await screen.findByText(/Leave request saved/);
@@ -133,6 +136,7 @@ describe("student leave workspace", () => {
   it("retains the same idempotency key after an interrupted acknowledgement and rotates it for a changed payload", async () => {
     const user = userEvent.setup(); const store = fakeStore(); store.loseSubmitAck();
     render(<StudentLeaveWorkspace role="parent" userId="guardian-a" />);
+    await user.click(await screen.findByRole("tab", { name: "Request leave" }));
     await screen.findByLabelText("Leave reason"); fillRequest();
     await user.click(screen.getByRole("button", { name: "Submit leave request" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be confirmed");
@@ -140,6 +144,7 @@ describe("student leave workspace", () => {
     await user.click(screen.getByRole("button", { name: "Submit leave request" }));
     await screen.findByText(/Leave request saved/);
     expect(store.rows).toHaveLength(1);
+    await user.click(screen.getByRole("tab", { name: "Request leave" }));
     fillRequest("A different family visit");
     await user.click(screen.getByRole("button", { name: "Submit leave request" }));
     await screen.findByText("A different family visit");
@@ -152,12 +157,14 @@ describe("student leave workspace", () => {
   it("locks child/context and duplicate submits while saving", async () => {
     const user = userEvent.setup(); const store = fakeStore(); const finish = store.deferSubmit();
     render(<StudentLeaveWorkspace role="parent" userId="guardian-a" />);
+    await user.click(await screen.findByRole("tab", { name: "Request leave" }));
     await screen.findByLabelText("Leave reason"); fillRequest();
     const form = screen.getByLabelText("Leave reason").closest("form")!;
     fireEvent.submit(form); fireEvent.submit(form);
     expect(screen.getByLabelText("Select child")).toBeDisabled();
     expect(screen.getByLabelText("Leave reason")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Refresh linked students" })).toBeDisabled();
+    await user.click(screen.getByRole("tab", { name: "Leave history" }));
     expect(screen.getByRole("button", { name: "Refresh leave history" })).toBeDisabled();
     expect(mocks.rpc.mock.calls.filter(([name]) => name === "submit_student_leave")).toHaveLength(1);
     await act(async () => { finish(); });
@@ -183,6 +190,7 @@ describe("student leave workspace", () => {
     const user = userEvent.setup(); fakeStore();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<StudentLeaveWorkspace role="parent" userId="guardian-a" />);
+    await user.click(await screen.findByRole("tab", { name: "Request leave" }));
     await screen.findByLabelText("Leave reason"); fillRequest("Keep this unsaved reason");
     await user.selectOptions(screen.getByLabelText("Select child"), "child-b");
     expect(screen.getByLabelText("Select child")).toHaveValue("child-a");
@@ -377,7 +385,9 @@ it("points a newly submitted request back to complete history when viewing an ol
   const row=request({student_id:child.id,status:"approved",reviewed_by:"principal-a",reviewer_name:"QA Principal",review_note:"Approved old request",reviewed_at:"2026-11-06T12:00:00Z"});
   mocks.rpc.mockImplementation(async(name:string)=>({data:name==="submit_student_leave"?requestId(30):row,error:null}));
   render(<StudentLeaveWorkspace role="parent" userId="guardian-a" initialChildId={child.id} initialRequestId={row.id} />);
-  await screen.findByText("Approved old request");fillRequest();await userEvent.click(screen.getByRole("button",{name:"Submit leave request"}));
+  await screen.findByText("Approved old request");
+  await userEvent.click(screen.getByRole("tab", { name: "Request leave" }));
+  fillRequest();await userEvent.click(screen.getByRole("button",{name:"Submit leave request"}));
   expect(await screen.findByText(/Open All leave history to follow the new request/)).toBeInTheDocument();
   expect(screen.getByRole("link",{name:"All leave history"})).toHaveAttribute("href",`/modules/student-leave?view=guardian&child=${child.id}`);
 });
@@ -393,7 +403,9 @@ it.each([
     ? (++submits===1?{data:null,error:{message:"Connection interrupted"}}:{data:requestId(30),error:null})
     : args.p_request_id===requestId(30)?lookup(row):{data:row,error:null});
   render(<StudentLeaveWorkspace role="parent" userId="guardian-a" initialChildId={child.id} initialRequestId={row.id} />);
-  await screen.findByText("Approved old request");fillRequest();
+  await screen.findByText("Approved old request");
+  await userEvent.click(screen.getByRole("tab", { name: "Request leave" }));
+  fillRequest();
   await userEvent.click(screen.getByRole("button",{name:"Submit leave request"}));
   expect(await screen.findByRole("alert")).toHaveTextContent("could not be confirmed");
   await userEvent.click(screen.getByRole("button",{name:"Submit leave request"}));

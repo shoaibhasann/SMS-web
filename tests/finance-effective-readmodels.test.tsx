@@ -77,6 +77,7 @@ describe("effective office finance read models", () => {
     api.summary.mockResolvedValue({ ...summary, advance: { invalid: false, invalid_count: 0, received_amount: "1000.00", reversed_amount: "0.00", allocated_amount: "600.00", refunded_amount: "150.00", balance_amount: "250.00", reserved_amount: "50.00", available_amount: "200.00" },
       collections: { ...summary.collections, gross_amount: "1400.00", refund_amount: "150.00", today_refund: "150.00", month_refund: "150.00", net_amount: "1150.00" } });
     database(); render(<AdminFinanceWorkspace mode="reports" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Collections" }));
     const totals = within(await screen.findByRole("region", { name: "School advance credit totals" }));
     expect(totals.getByText("Available student credit").nextElementSibling).toHaveTextContent("₹200.00");
     expect(totals.getByText("Reserved for unpaid refunds").nextElementSibling).toHaveTextContent("₹50.00");
@@ -88,6 +89,7 @@ describe("effective office finance read models", () => {
   it("reads only the latest receipts page for Finance Reports and labels it as a sample", async () => {
     api.page.mockResolvedValue({ rows: [active, original], count: 57 });
     const db = database(); render(<AdminFinanceWorkspace mode="reports" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Collections" }));
     const latest = within((await screen.findByRole("heading", { name: "Latest receipts" })).closest("section")!);
     expect(await latest.findByText("QA-CURRENT-300")).toBeInTheDocument();
     expect(latest.getAllByText("QA Pupil")).toHaveLength(2);
@@ -143,10 +145,11 @@ describe("effective office finance read models", () => {
     vi.stubGlobal("URL", TestURL); vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<AdminFinanceWorkspace mode="invoices" initialReceiptNo="QA-OLD-100" />);
     await user.click(await screen.findByRole("button", { name: "View QA-OLD-100" }));
-    const detail = within(screen.getByRole("heading", { name: "Receipt QA-OLD-100" }).closest("section")!);
+    const detail = within(screen.getByRole("dialog", { name: "Receipt QA-OLD-100" }));
     expect(detail.getByText("Original receipt amount").nextElementSibling).toHaveTextContent("₹100.00");
     expect(detail.getByText("Credited amount").nextElementSibling).toHaveTextContent("₹0.00");
     expect(detail.getByText("FC-REV-001")).toBeVisible(); expect(detail.getByText(/does not send a bank refund/)).toBeVisible();
+    await user.click(detail.getByRole("button", { name: "Close" }));
     await user.click(screen.getByRole("button", { name: "Download QA-OLD-100 as CSV" }));
     const receiptCsv = await readBlob(blobs[0]);
     for (const line of ["\"Original amount\",\"₹100.00\"", "\"Credited amount\",\"₹0.00\"", "\"Reversed amount\",\"₹100.00\"", "\"Reversal reference\",\"FC-REV-001\"", "\"Status\",\"reversed\""]) expect(receiptCsv).toContain(line);

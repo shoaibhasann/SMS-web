@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/client";
 import { BrandLogo } from "@/components/ui/brand-logo";
 
 const primaryButton = "login-submit";
-const textButton = "inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300 disabled:opacity-50";
+const textButton = "btn btn-ghost";
 
 function subscribeToHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
@@ -28,17 +28,20 @@ export function GuardianMobileInvitation() {
   const token = hash?.match(/^#token=([a-f0-9]{64})$/)?.[1];
 
   return <main className="grid min-h-screen place-items-center bg-[var(--bg)] p-4 sm:p-6">
-    <section className="card w-full max-w-lg overflow-hidden" aria-labelledby="mobile-invite-heading">
-      <header className="border-b border-[var(--border)] bg-[var(--surface-2)] p-5 sm:p-7">
-        <p className="flex items-center gap-3 text-[30px] font-black leading-none tracking-[-0.045em]"><BrandLogo size={36} />SMS</p>
-        <h1 id="mobile-invite-heading" className="mt-3 page-title">Guardian mobile invitation</h1>
+    <section className="card w-full min-w-0 max-w-lg" aria-labelledby="mobile-invite-heading">
+      <header className="space-y-4 p-5 pb-0 sm:p-7 sm:pb-0">
+        <p className="flex items-center gap-2.5 text-lg font-semibold"><BrandLogo size={32} />SMS</p>
+        <div>
+          <h1 id="mobile-invite-heading" className="page-title">Guardian mobile invitation</h1>
+          <p className="page-description">Link your verified mobile to your child’s school records.</p>
+        </div>
       </header>
       <div className="space-y-5 p-5 sm:p-7">
         {hash === null ? <LoadingState variant="form">Opening invitation…</LoadingState>
           : token ? <MobileInviteForm key={token} token={token} />
           : <>
             <p className="text-sm muted">Open the original mobile invitation shared privately by your school.</p>
-            <Link href="/login" className={textButton}>Back to sign in</Link>
+            <Link href="/login" className="btn btn-secondary">Back to sign in</Link>
           </>}
       </div>
     </section>
@@ -121,15 +124,15 @@ function MobileInviteForm({ token }: { token: string }) {
 
   if (account === undefined) return <LoadingState variant="form">Checking your sign-in…</LoadingState>;
   if (destination) return <div className="space-y-3">
-    <p role="status" className="text-sm muted">Invitation accepted. Opening attendance…</p>
-    <Link href={destination} className={textButton}>Open attendance</Link>
+    <p role="status" className="notice notice-success">Invitation accepted. Opening attendance…</p>
+    <Link href={destination} className="btn btn-primary">Open attendance</Link>
   </div>;
 
   const phone = account?.phone_confirmed_at && normalizeIndianMobile(account.phone ?? "");
   return <>
     {error && <p role="alert" className="login-error">{error}</p>}
     {account ? <div className="space-y-4">
-      <p className="break-words text-sm muted">Signed in as <strong>{phone || account.email || "your account"}</strong>.</p>
+      <p className="break-words rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-3 text-sm muted">Signed in as <strong>{phone || account.email || "your account"}</strong>.</p>
       {phone && !account.is_anonymous ? <>
         <p className="text-sm muted">Accept this invitation to link your school account and view the child’s attendance history.</p>
         <button type="button" className={primaryButton} disabled={pending} onClick={() => void accept()}>Accept invitation</button>

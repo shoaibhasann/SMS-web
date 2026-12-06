@@ -17,8 +17,8 @@ export default function NotFound() {
           <h1 className="not-found-title">We can’t find that page</h1>
           <p className="not-found-text">The link may be broken, or the page may have moved.</p>
           <div className="not-found-actions">
-            <HomeLink className="login-submit" />
-            <GoBackLink className="login-google" />
+            <HomeLink className="btn btn-primary min-h-11" />
+            <GoBackLink className="btn btn-secondary min-h-11" />
           </div>
         </main>
 

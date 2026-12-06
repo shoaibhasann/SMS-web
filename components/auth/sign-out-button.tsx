@@ -31,6 +31,6 @@ export function SignOutButton({ className }: { className?: string }) {
 
   return <>
     <button type="button" className={className} onClick={signOut} disabled={pending}>{pending ? "Signing out…" : "Sign out"}</button>
-    {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+    {error && <p role="alert" className="notice notice-error w-full">{error}</p>}
   </>;
 }

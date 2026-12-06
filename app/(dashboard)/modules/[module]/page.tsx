@@ -250,7 +250,7 @@ function ModuleContent() {
         <section className="card space-y-3 p-5">
           <h1 className="page-title">Attendance</h1>
           <p className="page-description">Your attendance summary is available on the dashboard. The detailed read-only register is part of the next phase.</p>
-          <a href="/dashboard" className="inline-block text-sm font-semibold text-blue-600">View dashboard</a>
+          <a href="/dashboard" className="inline-block text-sm font-semibold text-[var(--primary)]">View dashboard</a>
         </section>
       </AppShell>
     );
@@ -360,10 +360,7 @@ function ModuleContent() {
   if (moduleName === "notifications" && (access.role === "parent" || access.role === "student")) {
     return (
       <AppShell key={access.userId} userId={access.userId} role={access.role}>
-        <div className="space-y-5">
-          <h1 className="page-title">Notifications</h1>
-          <FamilyNotificationInbox key={`${access.userId}:${access.role}`} userId={access.userId} role={access.role} />
-        </div>
+        <FamilyNotificationInbox key={`${access.userId}:${access.role}`} userId={access.userId} role={access.role} />
       </AppShell>
     );
   }
