@@ -134,12 +134,12 @@ describe("effective office finance read models", () => {
     expect(detail.getByText("FC-REV-001")).toBeVisible(); expect(detail.getByText(/does not send a bank refund/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Download QA-OLD-100 as CSV" }));
     const receiptCsv = await readBlob(blobs[0]);
-    for (const line of ["Original amount,₹100.00", "Credited amount,₹0.00", "Reversed amount,₹100.00", "Reversal reference,FC-REV-001", "Status,reversed"]) expect(receiptCsv).toContain(line);
+    for (const line of ["\"Original amount\",\"₹100.00\"", "\"Credited amount\",\"₹0.00\"", "\"Reversed amount\",\"₹100.00\"", "\"Reversal reference\",\"FC-REV-001\"", "\"Status\",\"reversed\""]) expect(receiptCsv).toContain(line);
     await user.click(screen.getByRole("button", { name: /^Invoices$/ }));
     fireEvent.change(screen.getByPlaceholderText("Search invoices"), { target: { value: "" } });
     await user.click(await screen.findByRole("button", { name: "Download invoice as CSV" }));
     const invoiceCsv = await readBlob(blobs[1]);
-    for (const line of ["Original subtotal,\"₹1,000.00\"", "Approved fee changes,−₹100.00", "Effective total,₹900.00", "Credited payments,₹300.00", "Pending,₹600.00", "Reversed,₹100.00"]) expect(invoiceCsv).toContain(line);
+    for (const line of ["\"Original subtotal\",\"₹1,000.00\"", "\"Approved fee changes\",\"−₹100.00\"", "\"Effective total\",\"₹900.00\"", "\"Credited payments\",\"₹300.00\"", "\"Pending\",\"₹600.00\"", "\"Reversed\",\"₹100.00\""]) expect(invoiceCsv).toContain(line);
     expect(original.amount).toBe("100.00"); expect(position.amount).toBe("1000.00");
   });
 

@@ -19,7 +19,9 @@ describe("fee documents", () => {
 
   it("escapes CSV cells and neutralises spreadsheet formulas", () => {
     const csv = feeDocumentCsv({ title: "Fee receipt R-1", schoolName: "Alpha, \"North\"", rows: [["Student", "=HYPERLINK(\"x\")"], ["Amount", "₹1,000.00"]] });
-    expect(csv.split("\r\n")).toEqual(["Field,Value", "School,\"Alpha, \"\"North\"\"\"", "Document,Fee receipt R-1", "Student,\"'=HYPERLINK(\"\"x\"\")\"", "Amount,\"₹1,000.00\"", ""]);
+    expect(csv.split("\r\n")).toEqual(["\"Field\",\"Value\"", "\"School\",\"Alpha, \"\"North\"\"\"", "\"Document\",\"Fee receipt R-1\"", "\"Student\",\"'=HYPERLINK(\"\"x\"\")\"", "\"Amount\",\"₹1,000.00\"", ""]);
+    // A ";" inside a value stays in one quoted cell for locales that split on semicolons.
+    expect(feeDocumentCsv({ title: "T", schoolName: "S", rows: [["Student", "A;=1+1"]] })).toContain("\"Student\",\"A;=1+1\"");
   });
 
   it("prints names as text in a separate window and detaches the opener", () => {

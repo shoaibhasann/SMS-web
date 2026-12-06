@@ -492,6 +492,7 @@ describe("timetable under the complete recovered schema", () => {
       const period = randomUUID();
       await legacy.query("insert into public.timetables(id,school_id,academic_year_id,class_id,section_id,teacher_id,subject_id,day_of_week,period_no) values($1,$2,$3,$4,$5,$6,$7,1,1)", [period, id.schoolA, id.yearA, id.classA, id.sectionA, id.teacherRecordA, id.subjectA]);
       for (const step of (await readRecoverySources(await readRecoveryManifest())).filter((step) => step.kind === "pending")) await legacy.exec(step.sql);
+      await legacy.exec("insert into auth.sessions(id,user_id) select id,id from auth.users on conflict(id) do nothing");
       await legacy.exec("begin");
       const view = (await actor<{ value: Week }>(id.adminA, "select public.get_office_timetable($1,$2,$3,null) as value", [id.schoolA, id.yearA, id.classA], "authenticated", legacy)).rows[0].value;
       expect(view.rows).toHaveLength(1);

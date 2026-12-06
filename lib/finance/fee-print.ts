@@ -41,7 +41,8 @@ export function printFeeDocument({ title, schoolName, rows }: FeeDocument) {
 function csvCell(value: string) {
   // Spreadsheet apps run cells that start with these characters as formulas.
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll("\"", "\"\"")}"` : safe;
+  // Quote every cell so a locale that splits on ";" or tab cannot start a new cell inside a value.
+  return `"${safe.replaceAll("\"", "\"\"")}"`;
 }
 
 export function feeDocumentCsv({ title, schoolName, rows }: FeeDocument) {

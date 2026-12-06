@@ -1479,6 +1479,22 @@
       "version": "20261206091000",
       "name": "require_live_staff_session",
       "provenance": "Local forward source requiring a live native Auth session for staff AAL1 requests when MFA is optional (SEC-02)."
+    },
+    {
+      "path": "supabase/migrations/20261206120000_audit_run1_hardening.sql",
+      "sha256": "722d46751818dc6e10c04b3a8208cf89f1688a765c48a2b45ec93edd29778607",
+      "kind": "pending",
+      "version": "20261206120000",
+      "name": "audit_run1_hardening",
+      "provenance": "Local forward source for security audit run 1 fixes (per-network auth request throttle, family notice/timetable/absence live-session readers, teacher notice backdating)."
+    },
+    {
+      "path": "supabase/migrations/20261206120100_family_fee_live_session.sql",
+      "sha256": "d662e86b15fed881d69430ef5436b0ddf5d578132f2129d22c21c0167aaa9dbd",
+      "kind": "pending",
+      "version": "20261206120100",
+      "name": "family_fee_live_session",
+      "provenance": "Local forward source requiring a live native session for family fee and fee adjustment readers (security audit run 1)."
     }
   ],
   "excluded": [
@@ -1517,5 +1533,5 @@
     "sha256": "a83536d73026177787fe6c08018914d658c5aef1cb3b4db8bfa985dd4d6a1ca9",
     "scope": "Synthetic local managed-service contract; not real Supabase Auth/Storage."
   },
-  "order_sha256": "6257d833fec8b483e739f90eb5255ef2680c6f11619a3027ef340b5f7ba7ad30"
+  "order_sha256": "14f52596a678999d0f8f57ad0cd2965466ff2f0f69060feb53d119966098d120"
 }

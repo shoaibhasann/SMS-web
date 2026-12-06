@@ -50,10 +50,11 @@ describe("auth endpoint throttle", () => {
     await attempt("recovery_request", null, "a@school.example");
     await attempt("recovery_request", null, "b@school.example");
     expect(await advisoryLocks()).toHaveLength(2);
+    // With a client network, a request bucket is per (target, network): one network lock plus one target-network lock.
     await attempt("recovery_request", "203.0.113.7", "a@school.example");
-    expect(await advisoryLocks()).toHaveLength(3);
+    expect(await advisoryLocks()).toHaveLength(4);
     await attempt("recovery_mfa", "203.0.113.7", "a@school.example");
-    expect(new Set(await advisoryLocks()).size).toBe(5);
+    expect(new Set(await advisoryLocks()).size).toBe(6);
   });
 
   it("accepts only a hex digest for the client, never a raw address", async () => {
@@ -63,12 +64,17 @@ describe("auth endpoint throttle", () => {
     }
   });
 
-  it("limits a target email independently of the client IP, case-insensitively", async () => {
+  it("limits email requests per target and client network, so one network cannot lock out another (audit run 1)", async () => {
+    for (let i = 0; i < 3; i++) expect(await attempt("admin_email_request", "198.51.100.7", i % 2 ? "Admin@School.example" : " admin@school.example")).toBe(true);
+    expect(await attempt("admin_email_request", "198.51.100.7", "ADMIN@school.example")).toBe(false);
+    expect(await attempt("admin_email_request", "198.51.100.200", "ADMIN@school.example")).toBe(true);
+    expect(await attempt("admin_email_request", "198.51.100.7", "other@school.example")).toBe(true);
+    for (let i = 0; i < 3; i++) expect(await attempt("recovery_request", null, "admin@school.example")).toBe(true);
+    expect(await attempt("recovery_request", null, "admin@school.example")).toBe(false);
+  });
+
+  it("keeps code verification limited per target email across networks", async () => {
     const ips = (i: number) => `198.51.100.${i + 1}`;
-    for (let i = 0; i < 3; i++) expect(await attempt("admin_email_request", ips(i), i % 2 ? "Admin@School.example" : " admin@school.example")).toBe(true);
-    expect(await attempt("admin_email_request", "198.51.100.200", "ADMIN@school.example")).toBe(false);
-    expect(await attempt("admin_email_request", "198.51.100.200", "other@school.example")).toBe(true);
-    expect(await attempt("recovery_request", null, "admin@school.example")).toBe(true);
     for (let i = 0; i < 10; i++) expect(await attempt("admin_email_verify", ips(i), "admin@school.example")).toBe(true);
     expect(await attempt("admin_email_verify", "198.51.100.250", "admin@school.example")).toBe(false);
   });

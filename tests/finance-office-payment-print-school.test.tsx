@@ -156,7 +156,7 @@ describe("single receipt and invoice documents", () => {
     expect(blobs[0].type).toBe("text/csv;charset=utf-8");
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("RCPT-0001.csv");
     const csv = await readBlob(blobs[0]);
-    expect(csv).toContain("School,Alpha Public School"); expect(csv).toContain("Receipt number,RCPT-0001"); expect(csv).toContain("Admission number,ADM-1");
+    expect(csv).toContain("\"School\",\"Alpha Public School\""); expect(csv).toContain("\"Receipt number\",\"RCPT-0001\""); expect(csv).toContain("\"Admission number\",\"ADM-1\"");
   });
 
   it("prints one invoice with its billing period and advance-credit line", async () => {

@@ -26,6 +26,8 @@ export async function laterFeeRedefinitionFiles(appliedSuffixes: readonly string
   const later: string[] = [];
   for (const file of files.filter((name) => name > credit)) {
     const sql = (await readFile(new URL(file, directory), "utf8")).toLowerCase();
+    // A redefinition that needs full-schema session helpers is tested on the complete replay instead.
+    if (sql.includes("-- fee-fixture: complete-replay-only")) continue;
     if (definedFunctions(sql).some((name) => created.has(name)) && !creditOnly.some((object) => sql.includes(object))) later.push(file);
   }
   return later;
