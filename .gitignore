@@ -16,3 +16,12 @@ coverage/
 .claude/
 .mcp.json
 *.local.md
+
+# Playwright E2E
+/e2e/.auth/
+/test-results/
+/playwright-report/
+# Local agent skills
+/.agents/
+/skills-lock.json
+/.codex-aria/

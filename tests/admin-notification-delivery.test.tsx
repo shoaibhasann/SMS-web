@@ -36,7 +36,7 @@ describe("school mobile delivery monitor", () => {
     expect(setHeader).toHaveBeenCalledWith("Authorization", "Bearer token-actor");
     expect(screen.getByText("Accepted by Firebase").parentElement).toHaveTextContent("8");
     expect(screen.getByText("Phone receipt is verified separately")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Notices & Circulars" })).toHaveAttribute("href", "/modules/notices");
+    expect(screen.getByRole("link", { name: "Notices" })).toHaveAttribute("href", "/modules/notices");
 
     rpcResponse({ data: null, error: { code: "XX000", message: "internal error" } });
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
