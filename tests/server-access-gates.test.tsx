@@ -1,20 +1,23 @@
-import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DashboardPage from "@/app/(dashboard)/dashboard/page";
 import LegacyAcademicPage from "@/app/(dashboard)/modules/academic/page";
 
-const { getUser, profile, roles, eq, security } = vi.hoisted(() => ({
-  getUser: vi.fn(), profile: vi.fn(), roles: vi.fn(), eq: vi.fn(), security: vi.fn(),
+const { getUser, profile, roles, eq, security, summaryRpc } = vi.hoisted(() => ({
+  getUser: vi.fn(), profile: vi.fn(), roles: vi.fn(), eq: vi.fn(), security: vi.fn(), summaryRpc: vi.fn(),
 }));
 vi.mock("@/lib/auth/staff-mfa", async (original) => ({ ...await original<typeof import("@/lib/auth/staff-mfa")>(), readStaffMfaStatus: security }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); }, useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({
   auth: { getUser },
+  rpc: summaryRpc,
   from: (table: string) => ({ select: () => ({ eq: (column: string, value: string) => {
     eq(table, column, value);
     return table === "profiles" ? { maybeSingle: profile } : roles();
   } }) }),
 }) }));
+vi.mock("@/components/layout/app-shell", () => ({ AppShell: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/dashboard/role-dashboard", () => ({
   RoleDashboard: ({ role, userId, schoolId, hasGuardianRole }: { role: string; userId: string; schoolId: string | null; hasGuardianRole: boolean }) =>
     <section aria-label="Authorized dashboard">{role}/{userId}/{schoolId ?? "global"}/{String(hasGuardianRole)}</section>,
@@ -32,6 +35,22 @@ describe("server role gates", () => {
   it.each(["enroll", "challenge", "sign_in"])("redirects MFA %s before reading school profile or roles", async (action) => {
     security.mockResolvedValueOnce({ user_id: "verified-user", allowed: false, action });
     await expect(DashboardPage()).rejects.toThrow("redirect:/mfa?next=%2Fdashboard");
+    expect(getUser).not.toHaveBeenCalled(); expect(eq).not.toHaveBeenCalled();
+  });
+
+  it("shows only the authorized school summary and unlock action before admin step-up", async () => {
+    security.mockResolvedValueOnce({ user_id: "verified-user", profile_school_id: "school-a", allowed: false, action: "challenge", dashboard_allowed: true });
+    summaryRpc.mockResolvedValueOnce({ data: { students: 42, teachers: 12, classes: 5, sections: 6, attendance_today: 21, absent_today: 4 }, error: null });
+    render(await DashboardPage());
+    expect(screen.getByRole("heading", { level: 1 }).querySelector("time")).toHaveAttribute("datetime", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    const overview = within(screen.getByRole("region", { name: "School overview" }));
+    expect(overview.getByRole("heading", { name: "Today" })).toBeInTheDocument();
+    expect(overview.getByText("Total students").nextElementSibling).toHaveTextContent("42");
+    expect(overview.getByText("Absent today").nextElementSibling).toHaveClass("dashboard-value-attention");
+    expect(screen.getByRole("link", { name: "Unlock full workspace" })).toHaveAttribute("href", "/mfa?next=%2Fdashboard&stepup=1");
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.queryByRole("region", { name: "Authorized dashboard" })).not.toBeInTheDocument();
+    expect(summaryRpc).toHaveBeenCalledExactlyOnceWith("get_my_school_admin_dashboard_summary");
     expect(getUser).not.toHaveBeenCalled(); expect(eq).not.toHaveBeenCalled();
   });
   it("redirects unauthenticated access before querying authority records", async () => {

@@ -23,7 +23,7 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 vi.mock("@/components/layout/app-shell", () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock("@/components/admin/admin-finance-workspace", () => ({
-  AdminFinanceWorkspace: ({ mode, requestedSchoolId }: { mode: string; requestedSchoolId?: string }) => <section aria-label="Office finance workspace">{mode}:{requestedSchoolId ?? "default"}</section>,
+  AdminFinanceWorkspace: ({ mode, requestedSchoolId, initialFeeTab }: { mode: string; requestedSchoolId?: string; initialFeeTab?: string }) => <section aria-label="Office finance workspace">{mode}:{requestedSchoolId ?? "default"}{initialFeeTab && `:${initialFeeTab}`}</section>,
 }));
 
 beforeEach(() => {
@@ -40,5 +40,11 @@ describe("finance routes honour the chosen school", () => {
     currentModule = module; currentSearch = "school=school-b";
     render(<ModulePage />);
     expect(await screen.findByRole("region", { name: "Office finance workspace" })).toHaveTextContent(`${mode}:school-b`);
+  });
+
+  it("opens issue demands for the requested school from the opening balances link", async () => {
+    currentModule = "fees"; currentSearch = "school=school-b&tab=issue-demands";
+    render(<ModulePage />);
+    expect(await screen.findByRole("region", { name: "Office finance workspace" })).toHaveTextContent("fees:school-b:issue-demands");
   });
 });

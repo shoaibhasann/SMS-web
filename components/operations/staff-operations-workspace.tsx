@@ -69,7 +69,7 @@ export function StaffOperationsWorkspace({ module, role, userId }: Props) {
       : access?.error ? <div className="card space-y-3 p-5"><p role="alert">{access.error}</p>
         <button type="button" className="btn btn-secondary" onClick={() => { setAccess(undefined); setAttempt(value => value + 1); }}>Retry</button></div>
       : !access ? <LoadingState variant="form">Checking school access…</LoadingState> : <>
-        {!teacher && <div className="card p-4"><Field title="School"><select className="field" value={schoolId ?? ""} disabled={locked || access.schools?.length === 1} onChange={event => setSelected(event.target.value)}>
+        {!teacher && access.schools?.length !== 1 && <div className="card p-4"><Field title="School"><select className="field" value={schoolId ?? ""} disabled={locked} onChange={event => setSelected(event.target.value)}>
           <option value="">Choose a school</option>
           {access.schools?.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
         </select></Field></div>}

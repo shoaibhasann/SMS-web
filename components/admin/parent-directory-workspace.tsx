@@ -43,7 +43,7 @@ function ParentDirectory({ userId }: { userId: string }) {
     {changed ? <p role="alert" className="card p-4 text-sm text-danger">Your account changed. Reopen this directory to verify access.</p>
       : error ? <div className="card space-y-3 p-4"><p role="alert" className="text-sm text-danger">{error}</p><button className={button} onClick={() => { setError(""); setRevision(value => value + 1); }}>Retry school access</button></div>
         : !access ? <LoadingState variant="form">Checking school access…</LoadingState>
-          : <><label className="card block space-y-2 p-4 text-sm font-semibold"><span>School</span><select className="field" value={schoolId} disabled={access.schools.length === 1} onChange={event => setSchool(event.target.value)}><option value="">Select school</option>{access.schools.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          : <>{access.schools.length !== 1 && <label className="card block space-y-2 p-4 text-sm font-semibold"><span>School</span><select className="field" value={schoolId} onChange={event => setSchool(event.target.value)}><option value="">Select school</option>{access.schools.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
             {schoolId ? <SchoolGuardians key={schoolId} client={client} userId={userId} schoolId={schoolId} canManage={access.schoolAdminIds.includes(schoolId)} /> : <p className="text-sm muted">Select an authorized school to view its guardians.</p>}
           </>}
   </div>;

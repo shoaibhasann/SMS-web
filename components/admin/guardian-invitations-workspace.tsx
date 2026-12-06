@@ -104,15 +104,15 @@ export function GuardianInvitationsWorkspace({ userId }: { userId: string }) {
         }} />
         : <>
           <div className="page-tabs flex flex-wrap gap-2" role="group" aria-label="Guardian workflows"><SlidingIndicator className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] [--slider-disabled-opacity:.6]" />{([["invites", "Invitations and child access"], ["recovery", "Account recovery"]] as const).map(([key, title]) => <button key={key} type="button" aria-pressed={view === key} disabled={busy} className={`${button} ${view === key ? "bg-[var(--surface-2)] text-[var(--primary)]" : ""}`} onClick={() => setView(key)}>{title}</button>)}</div>
-          <section className="card p-4">
+          {schools.length !== 1 && <section className="card p-4">
             <label className={label}>School
-              <select className="field" value={schoolId} disabled={busy || schools.length === 1}
+              <select className="field" value={schoolId} disabled={busy}
                 onChange={(event) => setSchool(event.target.value)}>
                 <option value="">Select school</option>
                 {schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
-          </section>
+          </section>}
           {schoolId ? <>
             {view === "recovery" ? <GuardianRecoveryWorkspace client={client} userId={userId} schoolId={schoolId} busy={busy} onBusyChange={setBusy} /> : <>
             {canManageLinkedAccess && <GuardianAccessWorkspace key={`guardian-access:${schoolId}`} client={client}

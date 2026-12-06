@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RoleDashboard } from "../components/dashboard/role-dashboard";
+import { getNavigationModules } from "../lib/modules";
 
 // web-shell#3 / web-shell#5: dashboard tiles say exactly what they count, and a failed read
 // shows an unavailable state instead of 0 or an empty-state claim (DASHBOARD-QA D-06, UI-02).
@@ -146,8 +147,10 @@ describe("admin dashboard failed reads", () => {
     try {
       render(<RoleDashboard role="admin" schoolId="school" userId="admin-user" />);
       expect(await screen.findByText("Recent academic logs could not be loaded. Refresh to try again.")).toHaveAttribute("role", "alert");
-      expect(screen.getByText("Recent learning activity could not be loaded.")).toBeInTheDocument();
-      expect(screen.queryByText("No academic activity has been recorded yet.")).not.toBeInTheDocument();
+      const activity = within(screen.getByRole("region", { name: "Learning activity preview" }));
+      expect(activity.getByRole("alert")).toHaveTextContent("Recent academic logs could not be loaded.");
+      expect(activity.queryByText("No academic activity has been recorded yet.")).not.toBeInTheDocument();
+      expect(activity.queryByText("No homework records available yet.")).not.toBeInTheDocument();
       expect(screen.getByText("No school notices available yet.")).toBeInTheDocument();
     } finally { logged.mockRestore(); }
   });
@@ -229,10 +232,9 @@ describe("guardian wording on dashboards", () => {
     expect(screen.queryByText(/\bparent\b/i)).not.toBeInTheDocument();
   });
 
-  it("labels the admin count of family adults Total Guardians", async () => {
-    resolveQuery = (query) => ok([], query.table === "parents" ? 7 : 0);
-    render(<RoleDashboard role="admin" schoolId="school" userId="admin-user" />);
-    expect(await screen.findByText("Total Guardians")).toBeInTheDocument();
-    expect(screen.queryByText("Total Parents")).not.toBeInTheDocument();
+  it("labels the admin family directory Guardians in navigation", () => {
+    const modules = getNavigationModules("admin");
+    expect(modules.find(({ key }) => key === "parents")?.label).toBe("Guardians");
+    expect(modules.some(({ label }) => /\bparents?\b/i.test(label))).toBe(false);
   });
 });

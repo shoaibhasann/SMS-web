@@ -20,7 +20,8 @@ describe("Office official attendance workspace", () => {
   it("shows own-school current weighted pupil-days with real labels and shared PDF action", async () => {
     render(<OfficialAttendanceReports {...props} />);
     const monthly = await screen.findByRole("article", { name: "Monthly attendance" }); expect(within(monthly).getByText("90%")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "School" })).toBeDisabled(); expect(screen.getByRole("combobox", { name: "School" })).toHaveValue(school);
+    expect(screen.queryByRole("combobox", { name: "School" })).not.toBeInTheDocument();
+    expect(report).toHaveBeenCalledWith(client, user, expect.objectContaining({ schoolId: school }), expect.any(AbortSignal));
     expect(screen.getByRole("combobox", { name: "Academic year" })).toHaveValue(year.id); expect(screen.getByRole("combobox", { name: "Reporting month" })).toHaveValue("2026-11-01");
     expect(within(monthly).getByText("Working pupil-days")).toBeInTheDocument(); expect(screen.getAllByText("Closed pupil-days excluded")).toHaveLength(2); expect(screen.getAllByText(/individual percentages are not averaged/)).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Download PDF" })); await waitFor(() => expect(download).toHaveBeenCalledWith(client, user, officeReport(), expect.any(AbortSignal)));

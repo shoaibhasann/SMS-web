@@ -12,6 +12,7 @@ const data: AssignmentData = { year: { id: "year", name: "2026" }, teachers: [{ 
   subjects: [{ id: "subject", name: "Mathematics" }], rows: [row],
 };
 const access: AssignmentAccess = { userId: "user", schools: [{ id: "a", name: "School A", canManage: true, teacherId: null }] };
+const twoSchools = { ...access, schools: [...access.schools, { ...access.schools[0], id: "b", name: "School B" }] };
 function repository(value: AssignmentAccess = access): TeachingAssignmentRepository {
   return {
     access: vi.fn().mockResolvedValue(value), load: vi.fn().mockResolvedValue(data),
@@ -58,8 +59,10 @@ describe("administrator and principal assignment workflow", () => {
     await waitFor(() => expect(repo.load).toHaveBeenCalledTimes(2));
   });
   it("keeps failed draft values and focuses an announced error without a success message", async () => {
-    const user = userEvent.setup(); const repo = repository(); vi.mocked(repo.save).mockRejectedValue(new Error("No successful save was confirmed. Refresh before retrying."));
-    render(<TeachingAssignmentManager repository={repo} />); await fill(user);
+    const user = userEvent.setup(); const repo = repository(twoSchools); vi.mocked(repo.save).mockRejectedValue(new Error("No successful save was confirmed. Refresh before retrying."));
+    render(<TeachingAssignmentManager repository={repo} />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "School" }), "a");
+    await fill(user);
     await user.click(screen.getByRole("button", { name: "Add Assignment" }));
     expect(await screen.findByRole("alert")).toHaveFocus();
     expect(screen.getByRole("combobox", { name: "Teacher" })).toHaveValue("teacher");
@@ -69,8 +72,10 @@ describe("administrator and principal assignment workflow", () => {
     expect(screen.getByRole("combobox", { name: "School" })).toBeEnabled();
   });
   it("guards immediate duplicate submission and locks form/school while saving", async () => {
-    const user = userEvent.setup(); const repo = repository(); const pending = deferred<void>(); vi.mocked(repo.save).mockReturnValue(pending.promise);
-    render(<TeachingAssignmentManager repository={repo} />); await fill(user);
+    const user = userEvent.setup(); const repo = repository(twoSchools); const pending = deferred<void>(); vi.mocked(repo.save).mockReturnValue(pending.promise);
+    render(<TeachingAssignmentManager repository={repo} />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "School" }), "a");
+    await fill(user);
     const form = screen.getByRole("form", { name: "Teaching assignment" }); fireEvent.submit(form); fireEvent.submit(form);
     expect(repo.save).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("combobox", { name: "Teacher" })).toBeDisabled();

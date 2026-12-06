@@ -2,11 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { RoleDashboard } from "@/components/dashboard/role-dashboard";
-import { DashboardGreeting, DashboardMetric } from "@/components/dashboard/dashboard-primitives";
+import { DashboardDateTitle } from "@/components/dashboard/dashboard-primitives";
 import { AppShell } from "@/components/layout/app-shell";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { resolveUiRole, toUiRole } from "@/lib/auth/roles";
 import { readActiveSchoolAccess } from "@/lib/auth/access";
+import { schoolDate } from "@/lib/attendance/types";
 import { dashboardStepUpPath, mfaPath, StaffMfaRequiredError } from "@/lib/auth/staff-mfa";
 
 const overviewMetrics = [
@@ -32,11 +33,23 @@ export default async function DashboardPage() {
           return (
             <AppShell key={user_id} role="admin" userId={user_id} overviewSchoolId={profile_school_id}>
               <div className="sms-dashboard">
-                <DashboardGreeting title="School Admin Dashboard"
-                  description="Your school overview. Verify your authenticator to open records and manage the school."
-                  href={dashboardStepUpPath} action="Unlock full workspace" />
-                <section aria-label="School overview" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {overviewMetrics.map(([key, label]) => <DashboardMetric key={key} label={label} value={data[key]} attention={key === "absent_today" && data[key] > 0} />)}
+                <header className="page-header">
+                  <div>
+                    <DashboardDateTitle date={schoolDate()} />
+                    <p className="page-description">Your school overview. Verify your authenticator to open records and manage the school.</p>
+                  </div>
+                  <Link href={dashboardStepUpPath} className="btn btn-primary">Unlock full workspace</Link>
+                </header>
+                <section aria-label="School overview" className="card w-full max-w-lg p-4">
+                  <h2 className="section-title mb-3">Today</h2>
+                  <dl className="dashboard-admin-figures">
+                    {overviewMetrics.map(([key, label]) => (
+                      <div key={key}>
+                        <dt>{label}</dt>
+                        <dd className={key === "absent_today" && data[key] > 0 ? "dashboard-value-attention" : undefined}>{data[key]}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </section>
               </div>
             </AppShell>

@@ -8,6 +8,14 @@ import { schoolDate } from "@/lib/attendance/types";
 import { LoadingState, Skeleton } from "@/components/ui/skeleton";
 import "./dashboard.css";
 
+const dashboardDateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+export function DashboardDateTitle({ date }: { date: string }) {
+  const [weekday, day, month] = dashboardDateFormat.formatToParts(new Date(`${date}T00:00:00Z`))
+    .filter(({ type }) => type !== "literal").map(({ value }) => value);
+  return <h1 className="page-title"><time dateTime={date}>{weekday}, {day} {month}</time></h1>;
+}
+
 export function DashboardGreeting({ title, description, href, action, children }: {
   title: string; description: string; href: string; action: string; children?: ReactNode;
 }) {
@@ -39,8 +47,8 @@ export function DashboardMetric({ label, value, context, icon: Icon, featured = 
     </article>
   );
 }
-export function DashboardViewAll({ href, children = "View all" }: { href: string; children?: ReactNode }) {
-  return <Link className="btn btn-ghost btn-sm shrink-0" href={href}>{children}</Link>;
+export function DashboardViewAll({ href, children = "View all", prefetch }: { href: string; children?: ReactNode; prefetch?: boolean }) {
+  return <Link className="btn btn-ghost btn-sm shrink-0" href={href} prefetch={prefetch}>{children}</Link>;
 }
 export function DashboardActions({ actions }: { actions: { label: string; href: string; icon: ReactNode }[] }) {
   return <div className="dashboard-actions">{actions.map((action) => <Link key={action.href} href={action.href}><span className="dashboard-action-icon">{action.icon}</span><span>{action.label}</span></Link>)}</div>;

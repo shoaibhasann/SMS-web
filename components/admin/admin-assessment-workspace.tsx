@@ -431,13 +431,13 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
       {error && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
       {message && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">{message}</div>}
 
-      <section className="card p-5" aria-label="Assessment school">
+      {schools.length !== 1 && <section className="card p-5" aria-label="Assessment school">
         <label className="block max-w-xl space-y-1.5 text-sm font-medium">School
           <select value={schoolId} disabled={loading || markSaving || schools.length <= 1} onChange={(event) => chooseSchool(event.target.value)} className="field w-full">
             <option value="">Choose school</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
           </select>
         </label>
-      </section>
+      </section>}
 
       {schools.length > 1 && !schoolId ? <p className="card p-5 text-sm muted">Choose a school to manage assessments.</p> : <>
 

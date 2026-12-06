@@ -183,11 +183,10 @@ describe("guardian invitation administration", () => {
     const user = userEvent.setup();
     render(<ModulePage />);
     expect(await screen.findByRole("main", { name: "principal" })).toBeInTheDocument();
-    const school = await screen.findByRole("combobox", { name: "School" });
-    expect(school).toHaveValue("north");
-    expect(screen.queryByRole("heading", { name: "Manage linked guardians" })).not.toBeInTheDocument();
-    expect(within(school).queryByRole("option", { name: "South School" })).not.toBeInTheDocument();
     const student = await screen.findByRole("combobox", { name: "Student" });
+    expect(screen.queryByRole("combobox", { name: "School" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Manage linked guardians" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "South School" })).not.toBeInTheDocument();
     expect(within(student).getAllByRole("option").map((item) => item.textContent)).toEqual([
       "Select student",
       "Pupil One · QA-001",

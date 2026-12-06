@@ -28,7 +28,7 @@ export function SchoolDataImport({ school }: { school: { id: string; name: strin
     { name: "Historical calendar", href: "#attendance-calendar",
       detail: "Open the historical calendar import to fill missing past working days and holidays for a saved academic year.",
       templates: [{ name: "Historical calendar", filename: "historical-school-calendar-template.csv", csv: `${historicalCalendarCsvHeader}\n` }] },
-    { name: "Opening fee balances", href: `/modules/fees?school=${encodeURIComponent(school.id)}`,
+    { name: "Opening fee balances", href: `/modules/fees?school=${encodeURIComponent(school.id)}&tab=issue-demands`,
       detail: "Choose Opening balances under bulk demands. Reconcile outstanding debt against the school ledger before posting. Payment and receipt history needs a separate migration.",
       templates: [{ name: "Opening balances", filename: "opening-balances-template.csv", csv: openingBalanceCsvTemplate }] },
   ];

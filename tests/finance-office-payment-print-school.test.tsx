@@ -181,13 +181,16 @@ describe("office finance layout and accessibility", () => {
     const user = userEvent.setup(); database(); render(<AdminFinanceWorkspace mode="fees" />);
     const row = (await screen.findByText("10 May 2026")).closest("tr")!;
     expect(within(row).getByText("pending")).toHaveClass("badge", "text-warning");
-    await user.click(screen.getByRole("button", { name: "Record payment" }));
+    const trigger = screen.getByRole("button", { name: "Record payment" });
+    expect(trigger.closest("header")).toContainElement(screen.getByRole("heading", { name: "Fees" }));
+    await user.click(trigger);
     const dialog = within(screen.getByRole("dialog", { name: "Record payment" }));
     expect(dialog.getByRole("searchbox", { name: "Find student or fee" })).toHaveFocus();
     await user.selectOptions(dialog.getByRole("combobox", { name: "Student fee record" }), "fee-may");
     expect(dialog.getByRole("spinbutton", { name: "Amount" })).toHaveAccessibleDescription("Balance due ₹1,000.00 · INR, up to 2 decimals");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Record payment" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it("names the filters, marks the pressed document type and shows one focused detail at a time", async () => {

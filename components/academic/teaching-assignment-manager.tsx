@@ -150,9 +150,9 @@ export function TeachingAssignmentManager({ repository: suppliedRepository, onCh
           setMessage(null); setAccessVersion((value) => value + 1); setDataVersion((value) => value + 1);
         }}>Refresh assignments</button>
       </div>
-      <label className="mt-5 block text-sm font-semibold">School<select className={field} value={schoolId} disabled={busy || dirty || pendingRemoval !== null} onChange={(event) => {
+      {!(access.schools.length === 1 && school?.canManage) && <label className="mt-5 block text-sm font-semibold">School<select className={field} value={schoolId} disabled={busy || dirty || pendingRemoval !== null} onChange={(event) => {
         setSchoolId(event.target.value); setSearch(""); setTeacherFilter(""); cancel();
-      }}><option value="">Select school</option>{access.schools.map((item) => <option key={item.id} value={item.id}>{item.name}{item.canManage ? "" : ", my assignments"}</option>)}</select></label>
+      }}><option value="">Select school</option>{access.schools.map((item) => <option key={item.id} value={item.id}>{item.name}{item.canManage ? "" : ", my assignments"}</option>)}</select></label>}
       {dirty && <p className="mt-2 text-xs muted">Save or cancel this assignment before changing school or refreshing.</p>}
     </section>
     {message && <div ref={messageElement} tabIndex={-1} role={message.error ? "alert" : "status"}

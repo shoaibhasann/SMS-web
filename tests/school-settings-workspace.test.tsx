@@ -46,7 +46,7 @@ describe("real school settings workspace", () => {
     expect(within(imports).getByText("Second QA School", { selector: "strong" })).toBeVisible();
     await user.click(screen.getByText("Export school data"));
     expect(screen.getByRole("link", { name: "Download archive" })).toHaveAttribute("href", `/api/school-data/export?school=${schoolB}`);
-    expect(screen.getByRole("link", { name: "Open opening fee balances" })).toHaveAttribute("href", `/modules/fees?school=${schoolB}`);
+    expect(screen.getByRole("link", { name: "Open opening fee balances" })).toHaveAttribute("href", `/modules/fees?school=${schoolB}&tab=issue-demands`);
     expect(screen.getByRole("link", { name: "Students CSV template" })).toHaveAttribute("download", "students-template.csv");
     act(() => mocks.auth.mock.calls[0][0]("SIGNED_OUT", null));
     expect(screen.queryByText("Import school data")).not.toBeInTheDocument();

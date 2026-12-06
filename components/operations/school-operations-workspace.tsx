@@ -74,7 +74,7 @@ export function SchoolOperationsWorkspace({ kind, role, userId, initialChildId }
             {current.students && current.students.length > 1 && <Field label="Child"><select className="field" value={selectedChild?.id ?? ""} onChange={event => { setChild(event.target.value); rememberFamilyChild(userId, event.target.value); }}>{current.students.map(row => <option key={row.id} value={row.id}>{studentName(row)} · {row.admission_no}</option>)}</select></Field>}
             {selectedChild ? <FamilyRecords key={`${kind}:${selectedChild.id}:${attempt}`} client={client} kind={kind} role={role} userId={userId} student={selectedChild} /> : <p className="card p-5 text-sm muted">No linked pupil is available for this account.</p>}
           </> : <>
-            <Field label="School"><select className="field" value={selectedSchool?.id ?? ""} disabled={locked || current.schools?.length === 1} onChange={event => setSchool(event.target.value)}><option value="">Choose a school</option>{current.schools?.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
+            {current.schools?.length !== 1 && <Field label="School"><select className="field" value={selectedSchool?.id ?? ""} disabled={locked} onChange={event => setSchool(event.target.value)}><option value="">Choose a school</option>{current.schools?.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>}
             {selectedSchool ? <OfficeRecords key={`${kind}:${selectedSchool.id}:${attempt}`} client={client} kind={kind} userId={userId} schoolId={selectedSchool.id} onLockChange={setLocked} /> : <p className="muted">Choose an authorized school to continue.</p>}
           </>}
   </div>;

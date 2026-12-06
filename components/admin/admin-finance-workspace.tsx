@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { BadgeIndianRupee, Download, Eye, Printer, ReceiptText, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -16,6 +16,8 @@ import { manualPaymentMethods as paymentMethods, manualPaymentLabel as paymentLa
 import { downloadFeeDocumentCsv, formatIstDateTime, formatSchoolDay, printFeeDocument, statusTone, type FeeDocument } from "@/lib/finance/fee-print";
 import { LoadingState, Skeleton } from "@/components/ui/skeleton";
 import { SlidingIndicator } from "@/components/ui/sliding-indicator";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { WorkspaceTabPanel, WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 type FeeRecord = FeeLedgerRow & { id: string };
 type PaymentRecord = OfficeFeeReceipt;
@@ -26,6 +28,13 @@ type FeeStructureRecord = FeeStructure & { amount: number; frequency: string; ac
 type DemandStudent = Student & { enrollments: { class_id: string }[] };
 type PaymentAttempt = { requestId: string; feeId: string; amount: string; method: string; reference: string };
 type OfficeReceipt = { payment_id: string; receipt_no: string };
+
+const feeTabs = [
+  { id: "student-fees", label: "Student fees" },
+  { id: "issue-demands", label: "Issue demands" },
+  { id: "corrections", label: "Corrections" },
+  { id: "fee-structures", label: "Fee structures" },
+] as const;
 
 const frequencyLabels: Record<string, string> = { monthly: "Monthly", quarterly: "Quarterly", half_yearly: "Half-yearly", yearly: "Yearly", one_time: "One-time", custom: "Custom" };
 // Only these frequencies have a per-pupil demand limit (custom has none).
@@ -97,7 +106,13 @@ function ReceiptStatus({ payment }: { payment: PaymentRecord }) {
   return <div className="space-y-1"><span className={statusTone(payment.status)}>{payment.status.replaceAll("_", " ")}</span>{payment.reversed_at && <p className="text-xs muted">Reversed {new Date(payment.reversed_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>}{payment.reversal_reference && <p className="max-w-52 break-all text-xs muted">{payment.reversal_reference}</p>}</div>;
 }
 
-export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab, requestedSchoolId }: { mode: "fees" | "invoices" | "reports"; initialReceiptNo?: string; initialTab?: "invoices" | "receipts"; requestedSchoolId?: string }) {
+export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab, initialFeeTab, requestedSchoolId }: {
+  mode: "fees" | "invoices" | "reports";
+  initialReceiptNo?: string;
+  initialTab?: "invoices" | "receipts";
+  initialFeeTab?: "issue-demands";
+  requestedSchoolId?: string;
+}) {
   const [supabase] = useState(createClient);
   const latestRequest = useRef(0);
   const mounted = useRef(true);
@@ -144,6 +159,8 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
   const [localMessage, setLocalMessage] = useState("");
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentRecord | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<FeeRecord | null>(null);
+  const feeTabGroup = useId();
+  const [feeTab, setFeeTab] = useState<(typeof feeTabs)[number]["id"]>(initialFeeTab ?? "student-fees");
   const [invoiceTab, setInvoiceTab] = useState<"invoices" | "receipts">(initialReceiptNo ? "receipts" : initialTab ?? "invoices");
   const [financeSearch, setFinanceSearch] = useState(initialReceiptNo);
   const [financeStatus, setFinanceStatus] = useState("All");
@@ -541,7 +558,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
   }
 
   const labels = {
-    fees: { title: "Fee Records", subtitle: "School-scoped fee assignments and balances." },
+    fees: { title: "Fees", subtitle: "Manage student fee balances and record payments received by the school." },
     invoices: { title: "Invoices & Receipts", subtitle: "Existing payment receipts recorded for this school." },
     reports: { title: "Finance Reports", subtitle: "Totals calculated from the school’s existing fee and payment records." },
   }[mode];
@@ -554,27 +571,31 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
           <p className="page-description">{labels.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-        {financeSchools.length > 1 && <form method="get" action={`/modules/${mode === "reports" ? "finance-reports" : mode}`}>
-          <label className="block space-y-1 text-xs font-semibold muted">Finance school
-            <select name="school" value={schoolId} disabled={loading || paymentSaving || demandSaving || feeChangeBusy}
-              onChange={(event) => event.currentTarget.form?.requestSubmit()} className="field min-h-11 text-sm">
-              {financeSchools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
-            </select>
-          </label>
-        </form>}
-        <Link href="/modules/advance-credit" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold text-blue-700 hover:bg-[var(--surface-2)] dark:text-blue-300">Advance credit</Link>
-        <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)]">
-          <RefreshCw size={16} /> Refresh
-        </button>
+          {financeSchools.length > 1 && <form method="get" action={`/modules/${mode === "reports" ? "finance-reports" : mode}`}>
+            <label className="block space-y-1 text-xs font-semibold muted">Finance school
+              <select name="school" value={schoolId} disabled={loading || paymentSaving || demandSaving || feeChangeBusy}
+                onChange={(event) => event.currentTarget.form?.requestSubmit()} className="field text-sm">
+                {financeSchools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
+              </select>
+            </label>
+          </form>}
+          {mode === "fees" && <button type="button" aria-haspopup="dialog" disabled={loading || feeChangeBusy || (!payableFees.length && !paymentAttempt)}
+            onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); openPayment(); }} className="btn btn-primary">
+            {paymentAttempt ? "Resume payment request" : "Record payment"}
+          </button>}
+          <Link href="/modules/advance-credit" className="btn btn-secondary">Advance credit</Link>
+          <button type="button" aria-label="Refresh" onClick={() => void load()} className="btn btn-ghost">
+            <RefreshCw size={16} aria-hidden="true" />{mode !== "fees" && "Refresh"}
+          </button>
         </div>
       </header>
 
-      {error && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
-      {financeSummary && financeSummary.invalid_count > 0 && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-900 dark:text-amber-200">{financeSummary.invalid_count} financial records need reconciliation. Overall totals are unavailable; flagged fees cannot be paid or changed.</p>}
-      {localMessage && <div role="status" className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 text-sm text-sky-800 dark:text-sky-200">{localMessage}</div>}
-      {savedReceipt && <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-sm">
+      {error && <div role="alert" className="rounded-[var(--radius)] bg-[var(--danger-soft)] p-4 text-sm text-danger">{error}</div>}
+      {financeSummary && financeSummary.invalid_count > 0 && <p role="alert" className="rounded-[var(--radius)] bg-[var(--attention-soft)] p-4 text-sm text-warning">{financeSummary.invalid_count} financial records need reconciliation. Overall totals are unavailable; flagged fees cannot be paid or changed.</p>}
+      {localMessage && <div role="status" className="rounded-[var(--radius)] bg-[var(--success-soft)] p-4 text-sm text-success">{localMessage}</div>}
+      {savedReceipt && <div role="status" className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] bg-[var(--success-soft)] p-4 text-sm">
         <span>Payment saved. Receipt <strong className="break-all">{savedReceipt.receipt_no}</strong></span>
-        <Link href={`/modules/invoices?receipt=${encodeURIComponent(savedReceipt.receipt_no)}&school=${encodeURIComponent(schoolId)}`} className="font-semibold text-blue-700 underline dark:text-blue-300">View receipt</Link>
+        <Link href={`/modules/invoices?receipt=${encodeURIComponent(savedReceipt.receipt_no)}&school=${encodeURIComponent(schoolId)}`} className="font-semibold text-[var(--primary)] underline">View receipt</Link>
       </div>}
 
       {mode === "reports" && (
@@ -602,87 +623,108 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
 
       {mode === "fees" && (
         <>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[["Today's net collections", money(collectedToday)], ["Monthly net collections", money(collectedThisMonth)], ["Pending Fees", pendingFeeCount], ["Overdue Fees", overdueFeeCount]].map(([label, value]) => <article key={String(label)} className="card p-4"><p className="text-xs font-semibold muted">{label}</p><p className="mt-2 text-2xl font-black">{loading ? <Skeleton className="h-8 w-24" /> : value}</p></article>)}
-        </div>
-        <section className="card p-5">
-          <h2 className="font-bold">Fee structures</h2>
-          <form onSubmit={createFeeStructure} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="space-y-1.5 text-sm font-medium">Fee Category<select value={structureName} onChange={(event) => setStructureName(event.target.value)} className="field">{["Admission Fee", "Tuition Fee", "Annual Fee", "Transport", "Other"].map((item) => <option key={item}>{item}</option>)}</select></label>
-            <label className="space-y-1.5 text-sm font-medium">Frequency<select value={structureFrequency} onChange={(event) => setStructureFrequency(event.target.value)} className="field"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half_yearly">Half-yearly</option><option value="yearly">Yearly</option><option value="custom">Custom</option></select></label>
-            <label className="space-y-1.5 text-sm font-medium">Amount<input required type="number" min="0.01" step="0.01" value={structureAmount} onChange={(event) => setStructureAmount(event.target.value)} className="field" /></label>
-            <button disabled={!currentYearId || feeChangeBusy || structureSaving} className="btn btn-primary self-end">{structureSaving ? "Saving…" : "Add Fee Structure"}</button>
-          </form>
-          {!loading && !currentYearId && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A current academic year is required to add fee structures.</p>}
-          <div className="mt-4 flex flex-wrap gap-2">{structureRows.filter((structure) => Number(structure.amount) > 0).map((structure) => <span key={structure.id} className="rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium">{structure.name} · {frequencyLabels[structure.frequency] ?? structure.frequency} · {money(Number(structure.amount))}</span>)}</div>
-        </section>
-        {schoolId && userId && currentYearId && <FeeBatchWorkspace client={supabase} schoolId={schoolId} userId={userId} academicYearId={currentYearId}
-          structures={structureRows} disabled={loading || paymentSaving || demandSaving || feeChangeBusy} onPosted={() => { void load(); }} />}
-        {schoolId && userId && <FeeChangeWorkspace client={supabase} schoolId={schoolId} userId={userId} canReview={canReviewChanges}
-          demands={fees} payments={payments} disabled={loading || paymentSaving || demandSaving} onBusyChange={setFeeChangeBusy} onChanged={() => { void load(); }} />}
-        <section className="card space-y-4 p-5">
-          <div>
-            <h2 className="font-bold">Issue a fee demand</h2>
-            <p className="mt-1 text-sm muted">Assign a current-year fee structure to one enrolled student for a billing month.</p>
+          <div className="card overflow-hidden">
+            <dl aria-label="Fee summary" aria-busy={loading} className="grid grid-cols-2 gap-px bg-[var(--border)] sm:grid-cols-4">
+              {[
+                { label: "Collected today", value: money(collectedToday) },
+                { label: "Collected this month", value: money(collectedThisMonth) },
+                { label: "Pending", value: pendingFeeCount },
+                { label: "Overdue", value: overdueFeeCount, attention: typeof overdueFeeCount === "number" && overdueFeeCount > 0 },
+              ].map(({ label, value, attention }) => (
+                <div key={label} className="min-w-0 bg-[var(--surface)] px-4 py-3">
+                  <dt className="text-xs muted">{label}</dt>
+                  <dd className={`mt-1 wrap-anywhere text-lg font-semibold tabular-nums ${attention ? "text-warning" : ""}`}>
+                    {loading ? <Skeleton className="h-6 w-20" /> : value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <form onSubmit={issueDemand} className="space-y-3">
-            <fieldset disabled={loading || demandSaving || feeChangeBusy} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="space-y-1.5 text-sm font-medium">Enrolled student
-                <select required value={demandStudentId} onChange={(event) => {
-                  setDemandStudentId(event.target.value);
-                  setDemandStructureId("");
-                }} className="field">
-                  <option value="">Choose student</option>
-                  {demandStudents.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.admission_no}</option>)}
-                </select>
-              </label>
-              <label className="space-y-1.5 text-sm font-medium">Fee structure
-                <select required value={demandStructureId} onChange={(event) => setDemandStructureId(event.target.value)} className="field">
-                  <option value="">Choose structure</option>
-                  {demandStructures.map((structure) => <option key={structure.id} value={structure.id}>{structure.name} · {frequencyLabels[structure.frequency] ?? structure.frequency} · {money(Number(structure.amount))}</option>)}
-                </select>
-              </label>
-              <label className="space-y-1.5 text-sm font-medium">Billing month
-                <input required type="month" value={billingPeriod} onChange={(event) => setBillingPeriod(event.target.value)} className="field" />
-                {demandLimitHint ? <span className="block text-xs font-normal muted">{demandLimitHint}</span> : null}
-              </label>
-              <label className="space-y-1.5 text-sm font-medium">Due date
-                <input type="date" value={demandDueDate} onChange={(event) => setDemandDueDate(event.target.value)} className="field" />
-              </label>
-            </fieldset>
-            <button type="submit" disabled={loading || demandSaving || feeChangeBusy || !demandStudentId || !demandStructureId} className="btn btn-primary">
-              {demandSaving ? "Issuing demand…" : "Issue demand"}
-            </button>
-          </form>
-        </section>
-        <section className="card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4"><h2 className="font-bold">Student fee records</h2>
-            <button type="button" disabled={loading || feeChangeBusy || (!payableFees.length && !paymentAttempt)} onClick={openPayment} className="btn btn-primary">
-              {paymentAttempt ? "Resume payment request" : "Record payment"}
-            </button>
-          </div>
-          <div className="grid gap-2 border-b border-[var(--border)] p-4 sm:grid-cols-3">
-            <label className="relative"><Search size={16} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 muted" /><input value={financeSearch} onChange={(event) => setFinanceSearch(event.target.value)} aria-label="Search student or fee" placeholder="Search student or fee" className="field pl-9" /></label>
-            <select aria-label="Filter by student" value={financeStudent} onChange={(event) => setFinanceStudent(event.target.value)} className="field"><option value="All">All students</option>{Object.values(students).map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}</select>
-            <select aria-label="Filter by status" value={financeStatus} onChange={(event) => setFinanceStatus(event.target.value)} className="field"><option value="All">All statuses</option>{[...new Set(fees.map((fee) => fee.status))].map((status) => <option key={status} value={status}>{status}</option>)}</select>
-          </div>
-          {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading fee records…</LoadingState> : fees.length === 0 ? <p className="p-5 text-sm muted">No fee records found.</p> : (
-            <div className="overflow-x-auto" role="region" aria-label="Fee records" tabIndex={0}>
-              <table className="w-full min-w-[840px] text-left text-sm">
-                <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Period</th><th className="p-3 text-right">Amount</th><th className="p-3 text-right">Paid</th><th className="p-3 text-right">Balance</th><th className="p-3">Due</th><th className="p-3">Status</th></tr></thead>
-                <tbody className="divide-y divide-[var(--border)]">{filteredFees.map((fee) => {
-                  const student = students[fee.student_id];
-                  return <tr key={fee.id}>
-                    <td className="p-3 font-semibold">{student?.name ?? "Student"}<span className="block text-xs muted">{student?.admission_no ?? ""}</span></td>
-                    <td className="p-3">{fee.fee_name}</td>
-                    <td className="p-3">{fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "Not recorded"}</td>
-                    <td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.net_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.paid_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.balance)}</td><td className="p-3 whitespace-nowrap">{fee.due_date ? formatSchoolDay(fee.due_date) : "Not recorded"}</td><td className="p-3"><span className={statusTone(fee.status)}>{fee.status.replaceAll("_", " ")}</span></td>
-                  </tr>;
-                })}{!filteredFees.length && <tr><td className="p-5 text-sm muted" colSpan={8}>No fee records match the selected filters.</td></tr>}</tbody>
-              </table>
-            </div>
-          )}
-        </section>
+          <WorkspaceTabs id={feeTabGroup} label="Fees" tabs={feeTabs} value={feeTab} onChange={setFeeTab} />
+          <WorkspaceTabPanel group={feeTabGroup} activeTab={feeTab} tab="student-fees">
+            <section className="card overflow-hidden">
+              <header className="panel-header border-b border-[var(--border)]">
+                <h2 className="section-title">Student fee records</h2>
+              </header>
+              <div className="grid items-center gap-2 border-b border-[var(--border)] p-4 sm:grid-cols-3">
+                <label className="relative"><Search size={16} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 muted" /><input value={financeSearch} onChange={(event) => setFinanceSearch(event.target.value)} aria-label="Search student or fee" placeholder="Search student or fee" className="field !mt-0 pl-9" /></label>
+                <select aria-label="Filter by student" value={financeStudent} onChange={(event) => setFinanceStudent(event.target.value)} className="field"><option value="All">All students</option>{Object.values(students).map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}</select>
+                <select aria-label="Filter by status" value={financeStatus} onChange={(event) => setFinanceStatus(event.target.value)} className="field"><option value="All">All statuses</option>{[...new Set(fees.map((fee) => fee.status))].map((status) => <option key={status} value={status}>{status}</option>)}</select>
+              </div>
+              {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading fee records…</LoadingState> : fees.length === 0 ? <p className="p-5 text-sm muted">No fee records found.</p> : (
+                <div className="table-scroll" role="region" aria-label="Fee records" tabIndex={0}>
+                  <table className="w-full min-w-[840px] text-left text-sm">
+                    <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Period</th><th className="p-3 numeric">Amount</th><th className="p-3 numeric">Paid</th><th className="p-3 numeric">Balance</th><th className="p-3">Due</th><th className="p-3">Status</th></tr></thead>
+                    <tbody className="divide-y divide-[var(--border)]">{filteredFees.map((fee) => {
+                      const student = students[fee.student_id];
+                      return <tr key={fee.id}>
+                        <td className="p-3 font-semibold">{student?.name ?? "Student"}<span className="block text-xs muted">{student?.admission_no ?? ""}</span></td>
+                        <td className="p-3">{fee.fee_name}</td>
+                        <td className="p-3">{fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "Not recorded"}</td>
+                        <td className="p-3 numeric tabular-nums whitespace-nowrap">{money(fee.net_amount)}</td><td className="p-3 numeric tabular-nums whitespace-nowrap">{money(fee.paid_amount)}</td><td className="p-3 numeric tabular-nums whitespace-nowrap">{money(fee.balance)}</td><td className="p-3 whitespace-nowrap">{fee.due_date ? formatSchoolDay(fee.due_date) : "Not recorded"}</td><td className="p-3"><span className={statusTone(fee.status)}>{fee.status.replaceAll("_", " ")}</span></td>
+                      </tr>;
+                    })}{!filteredFees.length && <tr><td className="p-5 text-sm muted" colSpan={8}>No fee records match the selected filters.</td></tr>}</tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </WorkspaceTabPanel>
+          <WorkspaceTabPanel group={feeTabGroup} activeTab={feeTab} tab="issue-demands" className="space-y-4">
+            <section className="card space-y-4 p-5">
+              <div>
+                <h2 className="font-bold">Issue a fee demand</h2>
+                <p className="mt-1 text-sm muted">Assign a current-year fee structure to one enrolled student for a billing month.</p>
+              </div>
+              <form onSubmit={issueDemand} className="space-y-3">
+                <fieldset disabled={loading || demandSaving || feeChangeBusy} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="space-y-1.5 text-sm font-medium">Enrolled student
+                    <select required value={demandStudentId} onChange={(event) => {
+                      setDemandStudentId(event.target.value);
+                      setDemandStructureId("");
+                    }} className="field">
+                      <option value="">Choose student</option>
+                      {demandStudents.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.admission_no}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1.5 text-sm font-medium">Fee structure
+                    <select required value={demandStructureId} onChange={(event) => setDemandStructureId(event.target.value)} className="field">
+                      <option value="">Choose structure</option>
+                      {demandStructures.map((structure) => <option key={structure.id} value={structure.id}>{structure.name} · {frequencyLabels[structure.frequency] ?? structure.frequency} · {money(Number(structure.amount))}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1.5 text-sm font-medium">Billing month
+                    <input required type="month" value={billingPeriod} onChange={(event) => setBillingPeriod(event.target.value)} className="field" />
+                    {demandLimitHint ? <span className="block text-xs font-normal muted">{demandLimitHint}</span> : null}
+                  </label>
+                  <label className="space-y-1.5 text-sm font-medium">Due date
+                    <input type="date" value={demandDueDate} onChange={(event) => setDemandDueDate(event.target.value)} className="field" />
+                  </label>
+                </fieldset>
+                <button type="submit" disabled={loading || demandSaving || feeChangeBusy || !demandStudentId || !demandStructureId} className="btn btn-primary">
+                  {demandSaving ? "Issuing demand…" : "Issue demand"}
+                </button>
+              </form>
+            </section>
+            {schoolId && userId && currentYearId && <FeeBatchWorkspace client={supabase} schoolId={schoolId} userId={userId} academicYearId={currentYearId}
+              structures={structureRows} disabled={loading || paymentSaving || demandSaving || feeChangeBusy} onPosted={() => { void load(); }} />}
+          </WorkspaceTabPanel>
+          <WorkspaceTabPanel group={feeTabGroup} activeTab={feeTab} tab="corrections">
+            {schoolId && userId && <FeeChangeWorkspace client={supabase} schoolId={schoolId} userId={userId} canReview={canReviewChanges}
+              demands={fees} payments={payments} disabled={loading || paymentSaving || demandSaving} onBusyChange={setFeeChangeBusy} onChanged={() => { void load(); }} />}
+          </WorkspaceTabPanel>
+          <WorkspaceTabPanel group={feeTabGroup} activeTab={feeTab} tab="fee-structures">
+            <section className="card p-5">
+              <h2 className="font-bold">Fee structures</h2>
+              <form onSubmit={createFeeStructure} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="space-y-1.5 text-sm font-medium">Fee Category<select value={structureName} onChange={(event) => setStructureName(event.target.value)} className="field">{["Admission Fee", "Tuition Fee", "Annual Fee", "Transport", "Other"].map((item) => <option key={item}>{item}</option>)}</select></label>
+                <label className="space-y-1.5 text-sm font-medium">Frequency<select value={structureFrequency} onChange={(event) => setStructureFrequency(event.target.value)} className="field"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half_yearly">Half-yearly</option><option value="yearly">Yearly</option><option value="custom">Custom</option></select></label>
+                <label className="space-y-1.5 text-sm font-medium">Amount<input required type="number" min="0.01" step="0.01" value={structureAmount} onChange={(event) => setStructureAmount(event.target.value)} className="field" /></label>
+                <button disabled={!currentYearId || feeChangeBusy || structureSaving} className="btn btn-primary self-end">{structureSaving ? "Saving…" : "Add Fee Structure"}</button>
+              </form>
+              {!loading && !currentYearId && <p className="mt-2 text-xs text-warning">A current academic year is required to add fee structures.</p>}
+              <div className="mt-4 flex flex-wrap gap-2">{structureRows.filter((structure) => Number(structure.amount) > 0).map((structure) => <span key={structure.id} className="badge">{structure.name} · {frequencyLabels[structure.frequency] ?? structure.frequency} · {money(Number(structure.amount))}</span>)}</div>
+            </section>
+          </WorkspaceTabPanel>
         </>
       )}
 
@@ -773,13 +815,13 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
         </div>
         {selectedReceipt.status === "reversed" && <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">This corrects a recorded entry; it does not send a bank refund. The original receipt amount remains in the audit history.</p>}
       </section>}
-      {paymentDialogOpen && <div role="dialog" aria-modal="true" aria-labelledby="office-payment-title" onKeyDown={(event) => { if (event.key === "Escape" && !paymentSaving) setPaymentDialogOpen(false); }} className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/55 p-4 sm:items-center">
-        <form onSubmit={recordPayment} className="w-full max-w-lg space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl">
-          <div><h2 id="office-payment-title" className="text-lg font-bold">Record payment</h2><p className="mt-1 text-sm muted">Enter a payment already received by the school.</p></div>
-          {paymentError && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{paymentError}</p>}
+      {mode === "fees" && <WorkspaceDialog open={paymentDialogOpen} title="Record payment" titleId="office-payment-title"
+        description="Enter a payment already received by the school." locked={paymentSaving} onClose={() => setPaymentDialogOpen(false)}>
+        {paymentDialogOpen && <form onSubmit={recordPayment} className="space-y-4">
+          {paymentError && <p role="alert" className="text-sm text-danger">{paymentError}</p>}
           <fieldset disabled={paymentSaving || paymentReview || Boolean(paymentAttempt)} className="space-y-4">
             <label className="block space-y-1.5 text-sm font-medium">Find student or fee
-              <input type="search" autoFocus={!paymentAttempt} value={paymentSearch} onChange={(event) => setPaymentSearch(event.target.value)} placeholder="Name, admission no., fee or month" className="field" />
+              <input type="search" data-dialog-autofocus={!paymentAttempt ? "" : undefined} value={paymentSearch} onChange={(event) => setPaymentSearch(event.target.value)} placeholder="Name, admission no., fee or month" className="field" />
             </label>
             <label className="block space-y-1.5 text-sm font-medium">Student fee record
               <select required value={selectedFeeId} onChange={(event) => setSelectedFeeId(event.target.value)} className="field">
@@ -802,7 +844,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
               <input required maxLength={120} value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} className="field" />
             </label>}
           </fieldset>
-          {paymentReview && reviewFee && <section aria-label="Review payment" className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-4 text-sm">
+          {paymentReview && reviewFee && <section aria-label="Review payment" className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface-2)] p-4 text-sm">
             <h3 className="font-bold">Review before saving</h3>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               {([["Student", feeStudent(reviewFee).name], ["Admission no.", feeStudent(reviewFee).admission], ["Fee", reviewFee.fee_name],
@@ -811,15 +853,14 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
                 .map(([label, value]) => <div key={label} className="contents"><dt className="muted">{label}</dt><dd className="break-all font-semibold">{value}</dd></div>)}
             </dl>
           </section>}
-          <div className="flex justify-end gap-2">
-            <button type="button" disabled={paymentSaving} onClick={() => setPaymentDialogOpen(false)} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">Close</button>
-            {paymentReview && !paymentAttempt && <button type="button" disabled={paymentSaving} onClick={() => setPaymentReview(false)} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">Edit</button>}
-            <button type="submit" autoFocus={Boolean(paymentAttempt)} disabled={paymentSaving} className="btn btn-primary">
+          <div className="flex flex-wrap justify-end gap-2">
+            {paymentReview && !paymentAttempt && <button type="button" disabled={paymentSaving} onClick={() => setPaymentReview(false)} className="btn btn-secondary">Edit</button>}
+            <button type="submit" data-dialog-autofocus={paymentAttempt ? "" : undefined} disabled={paymentSaving} className="btn btn-primary">
               {paymentSaving ? "Recording…" : paymentAttempt ? "Retry payment request" : paymentReview ? "Confirm and save" : "Save payment"}
             </button>
           </div>
-        </form>
-      </div>}
+        </form>}
+      </WorkspaceDialog>}
     </div>
   );
 }

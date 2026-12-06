@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "../components/layout/app-shell";
 import { StaffMfaRequiredError, type StaffMfaStatus } from "@/lib/auth/staff-mfa";
@@ -6,11 +7,11 @@ import { SchoolAccessDeniedError } from "@/lib/auth/access";
 import { roleLabel } from "@/lib/auth/roles";
 import { modules, roleLabels } from "@/lib/modules";
 
-const { getUser, signOut, unsubscribe, subscribe, replace, refresh, push, shellAccess } = vi.hoisted(() => ({
-  getUser: vi.fn(), signOut: vi.fn(), unsubscribe: vi.fn(), subscribe: vi.fn(), replace: vi.fn(), refresh: vi.fn(), push: vi.fn(), shellAccess: vi.fn(),
+const { getUser, signOut, unsubscribe, subscribe, replace, refresh, push, shellAccess, usePathname } = vi.hoisted(() => ({
+  getUser: vi.fn(), signOut: vi.fn(), unsubscribe: vi.fn(), subscribe: vi.fn(), replace: vi.fn(), refresh: vi.fn(), push: vi.fn(), shellAccess: vi.fn(), usePathname: vi.fn(),
 }));
 const shellRouter = { replace, refresh, push };
-vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: () => shellRouter }));
+vi.mock("next/navigation", () => ({ usePathname, useRouter: () => shellRouter }));
 vi.mock("@/lib/auth/access", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/auth/access")>(), readActiveSchoolAccess: shellAccess }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: { getUser, signOut, onAuthStateChange: subscribe } }) }));
 vi.mock("@/components/ui/theme-toggle", () => ({ ThemeToggle: () => <span>Theme options</span> }));
@@ -30,6 +31,8 @@ function deferred<T>() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  usePathname.mockReturnValue("/dashboard");
+  localStorage.clear();
   authCallbacks.clear();
   shellAccess.mockImplementation(async () => {
     const user = (await getUser()).data.user;
@@ -241,6 +244,34 @@ describe("AppShell session lifecycle", () => {
   });
 });
 
+it("remembers collapsed groups and exposes the active group across desktop and mobile", async () => {
+  const user = userEvent.setup();
+  const initial = render(<AppShell role="admin">Workspace</AppShell>);
+  const group = await screen.findByRole("button", { name: "People" });
+  expect(group).toHaveAttribute("aria-expanded", "true");
+  group.focus();
+  await user.keyboard("{Enter}");
+  expect(group).toHaveAttribute("aria-expanded", "false");
+  expect(within(screen.getByRole("group", { name: "People" })).queryByRole("link", { name: "Students" })).not.toBeInTheDocument();
+  initial.unmount();
+
+  const view = render(<AppShell role="admin">Workspace</AppShell>);
+  expect(await screen.findByRole("button", { name: "People" })).toHaveAttribute("aria-expanded", "false");
+  usePathname.mockReturnValue("/modules/students");
+  view.rerender(<AppShell role="admin">Workspace</AppShell>);
+  const desktop = within(await screen.findByRole("navigation", { name: "Workspace pages" }));
+  expect(desktop.getByRole("button", { name: "People" })).toHaveAttribute("aria-expanded", "true");
+  expect(desktop.getByRole("link", { name: "Students" })).toHaveAttribute("aria-current", "page");
+
+  const menu = document.getElementById("workspace-menu") as HTMLDialogElement;
+  menu.showModal = () => menu.setAttribute("open", "");
+  await user.click(screen.getByRole("button", { name: "More" }));
+  const mobile = within(screen.getByRole("dialog", { name: "Workspace menu" }));
+  await user.click(mobile.getByRole("button", { name: "People" }));
+  expect(mobile.getByRole("button", { name: "People" })).toHaveAttribute("aria-expanded", "false");
+  expect(desktop.getByRole("button", { name: "People" })).toHaveAttribute("aria-expanded", "false");
+});
+
 it("finds only pages available to the active role and opens the first match with Enter", async () => {
   render(<AppShell role="parent">Workspace</AppShell>);
   await screen.findByRole("button", { name: "Find a page" });
@@ -260,12 +291,12 @@ it("finds only pages available to the active role and opens the first match with
   fireEvent.change(field, { target: { value: "advance credit" } });
   expect(search.getByRole("link", { name: /Advance credit/ })).toHaveAttribute("href", "/modules/advance-credit?view=guardian");
   fireEvent.change(field, { target: { value: "receipts" } });
-  expect(search.getByRole("link", { name: /Invoices & Receipts/ })).toHaveAttribute("href", "/modules/invoices?view=guardian");
+  expect(search.getByRole("link", { name: /Receipts/ })).toHaveAttribute("href", "/modules/invoices?view=guardian");
   fireEvent.submit(search.getByRole("search"));
   expect(push).toHaveBeenLastCalledWith("/modules/invoices?view=guardian");
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  fireEvent.change(field, { target: { value: "leave requests" } });
-  expect(search.getByRole("link", { name: /Leave requests/ })).toHaveAttribute("href", "/modules/student-leave?view=guardian");
+  fireEvent.change(field, { target: { value: "student leave" } });
+  expect(search.getByRole("link", { name: /Student leave/ })).toHaveAttribute("href", "/modules/student-leave?view=guardian");
   fireEvent.change(field, { target: { value: "timetable" } });
   expect(search.getByRole("link", { name: /^Timetable/ })).toHaveAttribute("href", "/modules/timetable?view=guardian");
   fireEvent.submit(search.getByRole("search"));
@@ -280,7 +311,7 @@ it.each([
 ] as const)("uses the correct receipt scope across %s navigation and shortcuts", async (role, href) => {
   render(<AppShell role={role}>Workspace</AppShell>);
   await screen.findByRole("button", { name: "Find a page" });
-  const receipts = screen.getAllByRole("link", { name: "Invoices & Receipts" });
+  const receipts = screen.getAllByRole("link", { name: "Receipts" });
   expect(receipts.length).toBeGreaterThanOrEqual(2);
   for (const link of receipts) expect(link).toHaveAttribute("href", href);
   await screen.findByText("teacher@example.test");
@@ -289,7 +320,7 @@ it.each([
 it("keeps receipt navigation outside the teacher workspace", async () => {
   render(<AppShell role="teacher">Workspace</AppShell>);
   await screen.findByRole("button", { name: "Find a page" });
-  expect(screen.queryByRole("link", { name: "Invoices & Receipts" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Receipts" })).not.toBeInTheDocument();
   await screen.findByText("teacher@example.test");
 });
 
@@ -304,7 +335,7 @@ it.each([
   render(<AppShell role="teacher">Workspace</AppShell>);
   const nav = await screen.findByRole("navigation", { name: "Workspace pages" });
   expect(within(nav).getByRole("link", { name: "Attendance" })).toBeInTheDocument();
-  expect(within(nav).queryAllByRole("link", { name: "Invoices & Receipts" })).toHaveLength(financeVisible ? 1 : 0);
+  expect(within(nav).queryAllByRole("link", { name: "Receipts" })).toHaveLength(financeVisible ? 1 : 0);
   expect(within(nav).queryAllByRole("link", { name: "Finance Reports" })).toHaveLength(financeVisible ? 1 : 0);
 });
 
@@ -316,7 +347,7 @@ it.each([
   render(<AppShell role="principal">Workspace</AppShell>);
   const nav = await screen.findByRole("navigation", { name: "Workspace pages" });
   expect(within(nav).getByRole("link", { name: "Students" })).toBeInTheDocument();
-  for (const name of ["Exam / Marks", "Result Report", "Profile"]) {
+  for (const name of ["Marks entry", "Result reports", "Profile"]) {
     await waitFor(() => expect(within(nav).queryAllByRole("link", { name })).toHaveLength(teacherVisible ? 1 : 0));
   }
 });
@@ -329,7 +360,7 @@ it.each([
 ] as const)("shows %s leave requests navigation with the correct scope", async (role, href) => {
   render(<AppShell role={role}>Workspace</AppShell>);
   await screen.findByRole("button", { name: "Find a page" });
-  const links = screen.getAllByRole("link", { name: "Leave requests" });
+  const links = screen.getAllByRole("link", { name: "Student leave" });
   expect(links.length).toBeGreaterThanOrEqual(1);
   for (const link of links) expect(link).toHaveAttribute("href", href);
   await screen.findByText("teacher@example.test");

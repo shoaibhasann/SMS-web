@@ -73,14 +73,14 @@ export function TeacherDirectoryWorkspace({ userId }: { userId: string }) {
           <button className={button} type="button" onClick={() => { setAccess(undefined); setAttempt((value) => value + 1); }}>Try again</button>
         </div>
         : <>
-          <label className={`card p-4 ${label}`}>
+          {schools.length !== 1 && <label className={`card p-4 ${label}`}>
             <span>School</span>
-            <select className="field" value={schoolId} disabled={busy || schools.length === 1}
+            <select className="field" value={schoolId} disabled={busy}
               onChange={(event) => setSchool(event.target.value)}>
               <option value="">Select school</option>
               {schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
-          </label>
+          </label>}
           {schoolId
             ? <SchoolDirectory key={schoolId} client={client} schoolId={schoolId} busy={busy} setBusy={setBusy} />
             : <p className="text-sm muted">Select a school to open its teacher directory.</p>}

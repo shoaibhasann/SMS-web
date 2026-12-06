@@ -477,7 +477,7 @@ describe("student leave request route", () => {
   it("keeps family and office leave navigation aligned with permissions while retaining staff leave", () => {
     for (const role of ["admin", "principal", "student", "parent"] as const) {
       expect(canAccessModule(role, "student-leave")).toBe(true);
-      expect(getVisibleModules(role).some((module) => module.key === "student-leave" && module.label === "Leave requests")).toBe(true);
+      expect(getVisibleModules(role).some((module) => module.key === "student-leave" && module.label === "Student leave")).toBe(true);
     }
     for (const role of ["teacher", "finance", "reception"] as const) {
       expect(canAccessModule(role, "student-leave")).toBe(false);

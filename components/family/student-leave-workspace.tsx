@@ -224,7 +224,7 @@ function ReviewLeaveAccess({ client, userId }: { client: Client; userId: string 
       : result.error ? <div className="card space-y-3 p-5"><p role="alert" className="text-sm text-red-700 dark:text-red-300">{result.error}</p><button type="button" className={button} onClick={() => setAttempt((value) => value + 1)}>Retry school access</button></div>
         : <>
           <section className="card flex flex-col gap-4 p-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between" aria-label="Leave review school access">
-            <div className={`${label} min-w-0 sm:max-w-xl sm:flex-1`}><label htmlFor="student-leave-school">School</label><select id="student-leave-school" className="field" value={schoolId} disabled={busy || schools.length === 1} onChange={(event) => setSelected(event.target.value)}><option value="">Choose school</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></div>
+            {schools.length !== 1 && <div className={`${label} min-w-0 sm:max-w-xl sm:flex-1`}><label htmlFor="student-leave-school">School</label><select id="student-leave-school" className="field" value={schoolId} disabled={busy} onChange={(event) => setSelected(event.target.value)}><option value="">Choose school</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></div>}
             <button type="button" className={button} disabled={busy} onClick={() => setAttempt((value) => value + 1)}><RefreshCw size={15} aria-hidden="true" /> Refresh school access</button>
           </section>
           {schoolId ? <StudentLeaveReview key={schoolId} client={client} schoolId={schoolId} userId={userId} onBusyChange={setBusy} />

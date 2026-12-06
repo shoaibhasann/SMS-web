@@ -18,6 +18,7 @@ import { FamilyNotificationBell } from "@/components/notifications/family-notifi
 type ModuleItem = Pick<ReturnType<typeof getVisibleModules>[number], "key" | "label" | "icon"> & { group: string };
 
 const groups = ["People", "Academics", "Assessment", "Finance", "Communication", "Operations", "System"];
+const navigationStorageKey = "sms-navigation-collapsed-groups";
 const quickLinks: Record<UiRole, readonly string[]> = {
   admin: ["students", "attendance", "fees"],
   principal: ["students", "attendance", "notices"],
@@ -43,10 +44,13 @@ function moduleHref(role: UiRole, key: string) {
   return `/modules/${key}`;
 }
 
-function Navigation({ role, modules, currentKey, onNavigate }: {
+function Navigation({ role, modules, currentKey, collapsedGroups, closedActiveGroup, onToggle, onNavigate }: {
   role: UiRole;
   modules: ModuleItem[];
   currentKey?: string;
+  collapsedGroups: string[];
+  closedActiveGroup?: string;
+  onToggle: (group: string, open: boolean, active: boolean) => void;
   onNavigate?: () => void;
 }) {
   const teachingOnly = role === "teacher" && modules.every((item) => canAccessModule("teacher", item.key));
@@ -62,10 +66,18 @@ function Navigation({ role, modules, currentKey, onNavigate }: {
       {navigationGroups.map((group) => {
         const items = modules.filter((item) => teachingOnly || item.group === group);
         if (!items.length) return null;
+        const active = items.some((item) => item.key === currentKey);
+        const open = active ? closedActiveGroup !== group : !collapsedGroups.includes(group);
+        const groupId = `${baseId}-${group}`;
         return (
-          <div key={group} role="group" aria-labelledby={`${baseId}-${group}`} className="space-y-0.5">
-            <p id={`${baseId}-${group}`} className="px-2.5 pb-1 text-xs font-medium muted">{group}</p>
-            {items.map((item) => {
+          <div key={group} role="group" aria-labelledby={groupId} className="space-y-0.5">
+            <button type="button" id={groupId} aria-expanded={open} aria-controls={`${groupId}-links`}
+              className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2.5 text-left text-xs font-semibold text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] ${focus}`}
+              onClick={() => onToggle(group, open, active)}>
+              {group}
+              {open ? <Icons.ChevronDown aria-hidden="true" size={14} /> : <Icons.ChevronRight aria-hidden="true" size={14} />}
+            </button>
+            <div id={`${groupId}-links`} hidden={!open} className="space-y-0.5">{items.map((item) => {
               const Icon = Icons[item.icon];
               const selected = currentKey === item.key;
               return (
@@ -76,12 +88,21 @@ function Navigation({ role, modules, currentKey, onNavigate }: {
                   <span className="min-w-0 flex-1 leading-5">{item.label}</span>
                 </Link>
               );
-            })}
+            })}</div>
           </div>
         );
       })}
     </nav>
   );
+}
+
+function readCollapsedGroups(): string[] {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(navigationStorageKey) ?? "[]");
+    return Array.isArray(saved) ? saved.filter((group): group is string => typeof group === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 function displayIdentity(user: { id?: string; email?: string; user_metadata?: unknown } | null | undefined) {
@@ -112,6 +133,20 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
   const menuDialog = useRef<HTMLDialogElement>(null);
   const searchDialog = useRef<HTMLDialogElement>(null);
   const shortcut = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K", () => "Ctrl K");
+  const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
+  const [closedActive, setClosedActive] = useState<{ path: typeof path; group: string }>();
+
+  if (closedActive && closedActive.path !== path) setClosedActive(undefined);
+
+  function toggleNavigationGroup(group: string, open: boolean, active: boolean) {
+    if (active) setClosedActive(open ? { path, group } : undefined);
+    const next = collapsedGroups.filter((collapsed) => collapsed !== group);
+    if (open) next.push(group);
+    setCollapsedGroups(next);
+    try {
+      window.localStorage.setItem(navigationStorageKey, JSON.stringify(next));
+    } catch { /* The menu remains usable when storage is unavailable. */ }
+  }
 
   useEffect(() => {
     let active = true, generation = 0, verified = false;
@@ -237,6 +272,7 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
   const currentKey = path === "/account/settings" ? "account-settings" : path === "/dashboard" ? "dashboard" : moduleKey === "result-report"
     || ((role === "parent" || role === "student") && moduleKey === "published-results") ? "results" : moduleKey;
   const currentModule = visibleModules.find((item) => item.key === currentKey);
+  const navigation = { role, modules: visibleModules, currentKey, collapsedGroups, closedActiveGroup: closedActive?.group, onToggle: toggleNavigationGroup };
   const mobileModules = quickLinks[role].flatMap((key) => {
     const item = visibleModules.find((candidate) => candidate.key === key);
     return item ? [item] : [];
@@ -278,7 +314,7 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
         <aside aria-label="Desktop sidebar" className="sticky top-0 flex h-dvh flex-col">
           <div className="flex h-14 shrink-0 items-center border-b border-[var(--border)] px-5"><BrandWordmark /></div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3">
-            <Navigation role={role} modules={visibleModules} currentKey={currentKey} />
+            <Navigation {...navigation} />
           </div>
         </aside>
       </div>}
@@ -287,7 +323,7 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
         {!checking && <header className="sticky top-0 z-20 h-14 border-b border-[var(--border)] bg-[var(--surface)]">
           <div className="mx-auto flex h-full w-full max-w-[1280px] items-center gap-2 px-4 sm:px-6 lg:px-8">
             <button type="button" aria-label="Open workspace menu" aria-haspopup="dialog" aria-controls="workspace-menu"
-              className={`inline-flex ${iconButton} lg:hidden`} onClick={() => menuDialog.current?.showModal()}>
+              className={`inline-flex ${iconButton} lg:hidden`} onClick={(event) => { event.currentTarget.focus(); menuDialog.current?.showModal(); }}>
               <Icons.Menu aria-hidden="true" size={18} />
             </button>
             <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
@@ -297,7 +333,7 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
             </div>
             <button type="button" aria-label="Find a page" aria-haspopup="dialog" aria-controls="workspace-search" aria-keyshortcuts="Control+k Meta+k"
               className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-[13px] text-[var(--muted)] hover:text-[var(--text)] lg:min-h-9 lg:w-[208px] lg:justify-start ${press} ${focus}`}
-              onClick={() => searchDialog.current?.showModal()}>
+              onClick={(event) => { event.currentTarget.focus(); searchDialog.current?.showModal(); }}>
               <Icons.Search aria-hidden="true" size={16} />
               <span className="hidden sm:inline">Find a page</span>
               <kbd aria-hidden="true" className="ml-auto hidden rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-1.5 font-sans text-xs lg:inline">{shortcut}</kbd>
@@ -322,10 +358,7 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
         {mobileModules.map((item) => {
           const Icon = Icons[item.icon];
           const selected = currentKey === item.key;
-          const label = item.key === "invoices" ? "Receipts"
-            : item.key === "notices" ? "Notices"
-              : item.key === "finance-reports" ? "Reports"
-                : item.key === "attendance" ? "Attend" : item.label;
+          const label = item.key === "finance-reports" ? "Reports" : item.key === "attendance" ? "Attend" : item.label;
           return (
             <Link key={item.key} href={moduleHref(role, item.key)} aria-label={item.label} aria-current={selected ? "page" : undefined}
               className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--radius-sm)] px-1 text-xs ${selected ? activeLink : idleLink} ${focus}`}>
@@ -335,12 +368,12 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
         })}
         <button type="button" aria-haspopup="dialog" aria-controls="workspace-menu"
           className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--radius-sm)] px-1 text-xs hover:bg-[var(--surface-2)] muted ${focus}`}
-          onClick={() => menuDialog.current?.showModal()}>
+          onClick={(event) => { event.currentTarget.focus(); menuDialog.current?.showModal(); }}>
           <Icons.Ellipsis aria-hidden="true" size={18} />More
         </button>
       </nav>}
 
-      {!checking && <dialog ref={menuDialog} id="workspace-menu" aria-labelledby="workspace-menu-title"
+      {!checking && <dialog ref={menuDialog} id="workspace-menu" role="dialog" aria-modal="true" aria-labelledby="workspace-menu-title"
         className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-full max-w-[360px] border-r border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--text)] shadow-[var(--shadow-pop)] backdrop:bg-[var(--overlay)]"
         onClick={(event) => { if (event.target === event.currentTarget) menuDialog.current?.close(); }}>
         <div className="flex h-full flex-col">
@@ -349,12 +382,12 @@ export function AppShell({ children, role, userId, overviewSchoolId }: {
             <button type="button" className={`inline-flex ${iconButton}`} aria-label="Close workspace menu" onClick={() => menuDialog.current?.close()}><Icons.X aria-hidden="true" size={18} /></button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4">
-            <Navigation role={role} modules={visibleModules} currentKey={currentKey} onNavigate={() => menuDialog.current?.close()} />
+            <Navigation {...navigation} onNavigate={() => menuDialog.current?.close()} />
           </div>
         </div>
       </dialog>}
 
-      {!checking && <dialog ref={searchDialog} id="workspace-search" aria-labelledby="workspace-search-title" onClose={() => setQuery("")}
+      {!checking && <dialog ref={searchDialog} id="workspace-search" role="dialog" aria-modal="true" aria-labelledby="workspace-search-title" onClose={() => setQuery("")}
         className="fixed inset-x-0 top-[min(12vh,6rem)] bottom-auto mx-auto my-0 max-h-[75dvh] w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--text)] shadow-[var(--shadow-pop)] backdrop:bg-[var(--overlay)]"
         onClick={(event) => { if (event.target === event.currentTarget) searchDialog.current?.close(); }}>
         <div className="flex max-h-[75dvh] flex-col">

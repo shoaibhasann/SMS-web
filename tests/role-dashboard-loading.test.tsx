@@ -6,7 +6,7 @@ import { RoleDashboard } from "../components/dashboard/role-dashboard";
 import { loadFamilyAttendance } from "../lib/attendance/family";
 import { createClient } from "../lib/supabase/client";
 
-const { from, client, effectiveAssignments, attendanceEditor, familyFeeLedger, officeFinanceSummary, officialAttendance } = vi.hoisted(() => {
+const { from, client, effectiveAssignments, attendanceEditor, familyFeeLedger, officeFinanceSummary, officialAttendance, attendanceProgress } = vi.hoisted(() => {
   const from = vi.fn();
   return {
     from,
@@ -15,6 +15,7 @@ const { from, client, effectiveAssignments, attendanceEditor, familyFeeLedger, o
     familyFeeLedger: vi.fn(),
     officeFinanceSummary: vi.fn(),
     officialAttendance: vi.fn(),
+    attendanceProgress: vi.fn<() => { incomplete: number | null; rosterIssues: number; loading: boolean }>(),
     client: {
       from,
       rpc: () => ({ abortSignal: () => ({ returns: async () => ({ data: [], error: null }) }) }),
@@ -27,7 +28,10 @@ vi.mock("@/lib/supabase/client", () => ({ createClient: () => client }));
 vi.mock("@/components/layout/app-shell", () => ({ AppShell: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/academic/attendance-editor", () => ({ AttendanceEditor: (props: unknown) => { attendanceEditor(props); return null; } }));
 vi.mock("@/lib/assignments/attendance-coverage", () => ({ loadEffectiveAttendanceAssignments: effectiveAssignments }));
-vi.mock("@/components/admin/attendance-submission-monitor", () => ({ AttendanceSubmissionMonitor: () => null }));
+vi.mock("@/components/admin/attendance-submission-monitor", () => ({
+  AttendanceSubmissionMonitor: ({ renderSummary }: { renderSummary: (progress: ReturnType<typeof attendanceProgress>) => ReactNode }) =>
+    renderSummary(attendanceProgress()),
+}));
 vi.mock("@/components/family/official-attendance-summary", () => ({ OfficialAttendanceSummary: (props: unknown) => { officialAttendance(props); return <section aria-label="Official attendance test panel" />; } }));
 vi.mock("@/lib/finance/fee-changes", async (importOriginal) => ({
   ...await importOriginal<typeof import("../lib/finance/fee-changes")>(),
@@ -103,6 +107,7 @@ beforeEach(() => {
   effectiveAssignments.mockResolvedValue([]);
   familyFeeLedger.mockReset().mockResolvedValue(emptyFeeLedger());
   officeFinanceSummary.mockReset().mockResolvedValue(financeSummary());
+  attendanceProgress.mockReset().mockReturnValue({ incomplete: 0, rosterIssues: 0, loading: false });
   resolveQuery = academicResult;
   sessionStorage.clear();
   from.mockImplementation((table: string) => {
@@ -161,6 +166,12 @@ function attendanceHistory(title: string) {
   return within(screen.getByRole("heading", { name: title }).closest("section")!);
 }
 
+const todayPanel = () => within(screen.getByRole("region", { name: "Today preview" }));
+const todayValue = (label: string) => within(todayPanel().getByText(label, { selector: "dt" }).parentElement!);
+const attention = () => within(screen.getByRole("region", { name: "Needs attention preview" }));
+const priority = (label: string) => within(attention().getByText(label).closest("li")!);
+const upcomingLabel = "Upcoming tests in the next 7 days";
+
 describe("dashboard loading presentation", () => {
   it.each(["student", "parent"] as const)("starts the %s official report without waiting for unrelated fee reads", async role => {
     const fees = deferred<ReturnType<typeof emptyFeeLedger>>(); familyFeeLedger.mockReturnValue(fees.promise);
@@ -204,6 +215,54 @@ describe("dashboard loading presentation", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading your teaching dashboard");
     expect(screen.queryByText(/No class teacher section is assigned/)).not.toBeInTheDocument();
     expect(screen.queryByText("No teaching activity recorded for today.")).not.toBeInTheDocument();
+  });
+});
+
+describe("admin dashboard priorities", () => {
+  it("leads with the attendance monitor and shows saved attendance and result scores", async () => {
+    attendanceProgress.mockReturnValue({ incomplete: 2, rosterIssues: 1, loading: false });
+    resolveQuery = (query) => {
+      if (query.table === "attendance") {
+        const status = query.filters.status;
+        return result([], status == null ? 9 : status === "present" ? 7 : status === "absent" ? 2 : 0);
+      }
+      if (query.table === "teacher_assessments" && !query.filters["gte:assessment_date"]) return result([
+        { id: "assessment", name: "Unit test", maximum_marks: 20, subject_id: "subject", class_id: "class", section_id: "section" },
+      ]);
+      if (query.table === "teacher_assessment_marks") return result([{ id: "mark", assessment_id: "assessment", student_id: "ada", marks_obtained: 16 }]);
+      if (query.table === "students" && query.filters.id) return result([student("ada")]);
+      if (query.table === "subjects") return result([{ id: "subject", name: "Mathematics" }]);
+      return result([]);
+    };
+    render(<RoleDashboard role="admin" schoolId="school" userId="admin" />);
+    expect(screen.getByRole("link", { name: "Mark attendance" })).toHaveAttribute("href", "/modules/attendance");
+    expect(screen.getByRole("link", { name: "Record payment" })).toHaveAttribute("href", "/modules/fees");
+    await attention().findByText("Sections with attendance still to mark");
+    const firstPriority = within(attention().getAllByRole("listitem")[0]);
+    expect(firstPriority.getByText("2")).toBeInTheDocument();
+    expect(firstPriority.getByRole("link", { name: "Open monitor" })).toHaveAttribute("href", "/modules/attendance#attendance-progress");
+    const placementPriority = within(attention().getAllByRole("listitem")[1]);
+    expect(placementPriority.getByText("1")).toBeInTheDocument();
+    expect(placementPriority.getByRole("link", { name: "Review placements" })).toHaveAttribute("href", "/modules/students");
+    expect(todayValue("Marked present").getByText("7")).toBeInTheDocument();
+    expect(todayValue("Marked absent").getByText("2")).toBeInTheDocument();
+    const table = within(screen.getByRole("table"));
+    expect(table.getAllByRole("columnheader").map((column) => column.textContent)).toEqual(["Student", "Assessment", "Subject", "Score"]);
+    expect(table.getByRole("row", { name: "Student ada Unit test Mathematics 16 / 20" })).toBeInTheDocument();
+  });
+
+  it("shows all clear only after available priority counts are zero", async () => {
+    attendanceProgress.mockReturnValue({ incomplete: null, rosterIssues: 0, loading: true });
+    officeFinanceSummary.mockResolvedValue(financeSummary({ pending_count: 0, overdue_count: 0 }));
+    resolveQuery = () => result([]);
+    const dashboard = <RoleDashboard role="admin" schoolId="school" userId="admin" />;
+    const view = render(dashboard);
+    expect(await attention().findByText("Loading…", { exact: true })).toBeInTheDocument();
+    expect(attention().queryByText("All clear for today.")).not.toBeInTheDocument();
+    attendanceProgress.mockReturnValue({ incomplete: 0, rosterIssues: 0, loading: false });
+    view.rerender(<RoleDashboard role="admin" schoolId="school" userId="admin" />);
+    expect(attention().getByText("All clear for today.")).toBeInTheDocument();
+    expect(attention().queryByRole("listitem")).not.toBeInTheDocument();
   });
 });
 
@@ -479,13 +538,15 @@ describe("role dashboard request lifetimes", () => {
       return result(assessments, assessments.length);
     };
     render(<RoleDashboard role="admin" schoolId="school" userId="admin" />);
-    const upcoming = within(screen.getByRole("heading", { name: "Upcoming Tests" }).closest("section")!);
+    await attention().findByText(upcomingLabel);
+    const upcoming = priority(upcomingLabel);
+    await userEvent.click(upcoming.getByText("View upcoming tests"));
     expect(await upcoming.findByText("Seventh-day exam")).toBeInTheDocument();
     expect(upcoming.getByText("Today exam")).toBeInTheDocument();
     expect(upcoming.queryByText("Eighth-day exam")).not.toBeInTheDocument();
     expect(queries.find((query) => query.table === "teacher_assessments" && query.filters["gte:assessment_date"])?.filters)
       .toMatchObject({ school_id: "school", "gte:assessment_date": schoolDay, "lte:assessment_date": seventhDay });
-    expect(within(screen.getByText("Upcoming Exams").parentElement!).getByText("2")).toBeInTheDocument();
+    expect(upcoming.getByText("2")).toBeInTheDocument();
   });
 
   it.each([
@@ -514,6 +575,7 @@ describe("role dashboard request lifetimes", () => {
     vi.setSystemTime(new Date("2026-11-04T21:30:00Z"));
     resolveQuery = () => result([]);
     render(<RoleDashboard role="admin" schoolId="school" userId="admin" />);
+    expect(screen.getByRole("heading", { name: "Thursday, 5 November" })).toBeInTheDocument();
     await waitFor(() => expect(queries.some((query) => query.table === "attendance")).toBe(true));
     expect(queries.filter((query) => query.table === "attendance").every((query) => query.filters.attendance_date === "2026-11-05")).toBe(true);
   });
@@ -649,8 +711,6 @@ describe("role dashboard request lifetimes", () => {
 
 describe("canonical dashboard finance", () => {
   const feeBalances = () => within(screen.getByRole("heading", { name: "Fee balances" }).closest("section")!);
-  const officeFinance = () => within(screen.getByRole("heading", { name: "Finance" }).closest("section")!);
-  const financeValue = (label: string) => within(officeFinance().getByText(label, { exact: true }).closest("article")!);
 
   it.each([
     { role: "student", userId: "student-user", pupil: "current" },
@@ -743,18 +803,17 @@ describe("canonical dashboard finance", () => {
     expect(feeBalances().queryByText("₹999.00")).not.toBeInTheDocument();
   });
 
-  it("uses canonical event-date net collections and server pending counts for the school overview", async () => {
+  it("uses canonical event-date net collections and server pending counts for Today and Needs attention", async () => {
     resolveQuery = () => result([]);
     render(<RoleDashboard role="admin" schoolId="school" userId="admin" />);
-    await financeValue("Today's Collection").findByText("₹350.00");
-    expect(financeValue("This Month Collection").getByText("₹450.00")).toBeInTheDocument();
-    expect(financeValue("Pending Fees").getByText("2")).toBeInTheDocument();
-    expect(financeValue("Overdue Fees").getByText("1")).toHaveClass("dashboard-value-attention");
-    const overview = within(screen.getByRole("region", { name: "School Overview" }));
-    for (const context of ["Enrolled students", "Teaching staff", "Marked today", "Collected this month"]) {
-      expect(overview.getByText(context)).toBeInTheDocument();
-    }
-    expect(overview.getByText("₹450.00")).not.toHaveClass("dashboard-value-attention");
+    await todayValue("Collected today").findByText("₹350.00");
+    expect(todayValue("Collected this month").getByText("₹450.00")).toBeInTheDocument();
+    expect(priority("Pending fees").getByText("2")).toBeInTheDocument();
+    expect(priority("Overdue fees").getByText("1")).toHaveClass("dashboard-value-attention");
+    expect(todayPanel().getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Student records", "Marked present", "Marked absent", "Collected today", "Collected this month",
+    ]);
+    expect(todayPanel().getByText("₹450.00")).not.toHaveClass("dashboard-value-attention");
     expect(officeFinanceSummary).toHaveBeenCalledWith(client, "school");
     expect(queries.some((query) => ["fee_payments", "student_fees"].includes(query.table))).toBe(false);
   });
@@ -765,10 +824,11 @@ describe("canonical dashboard finance", () => {
     resolveQuery = () => result([]);
     try {
       render(<RoleDashboard role="admin" schoolId="school" userId="admin" />);
-      await financeValue("Today's Collection").findByText("Unavailable");
-      expect(officeFinance().getAllByText("Unavailable")).toHaveLength(4);
-      expect(financeValue("Overdue Fees").getByText("Unavailable")).not.toHaveClass("dashboard-value-attention");
-      expect(officeFinance().queryByText("₹0.00")).not.toBeInTheDocument();
+      await todayValue("Collected today").findByText("Unavailable");
+      expect(todayPanel().getAllByText("Unavailable")).toHaveLength(2);
+      expect(attention().getAllByText("Unavailable")).toHaveLength(2);
+      expect(priority("Overdue fees").getByText("Unavailable")).not.toHaveClass("dashboard-value-attention");
+      expect(todayPanel().queryByText("₹0.00")).not.toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("Some dashboard data could not be loaded");
       expect(queries.some((query) => query.table === "fee_payments")).toBe(false);
     } finally { logged.mockRestore(); }
@@ -780,10 +840,10 @@ describe("canonical dashboard finance", () => {
       collections: { ...summary.collections, today_net: null, month_net: null } });
     resolveQuery = () => result([]);
     render(<RoleDashboard role="admin" schoolId="school" userId="admin" />);
-    await financeValue("Today's Collection").findByText("Unavailable");
-    expect(financeValue("This Month Collection").getByText("Unavailable")).toBeInTheDocument();
+    await todayValue("Collected today").findByText("Unavailable");
+    expect(todayValue("Collected this month").getByText("Unavailable")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Some fee records need review");
-    expect(officeFinance().queryByText("₹0.00")).not.toBeInTheDocument();
+    expect(todayPanel().queryByText("₹0.00")).not.toBeInTheDocument();
   });
 
   it("dates a school notice by its IST day, so a late-evening UTC timestamp shows the next day", async () => {
@@ -799,11 +859,11 @@ describe("canonical dashboard finance", () => {
     const view = render(<RoleDashboard role="admin" schoolId="old-school" userId="admin" />);
     await waitFor(() => expect(officeFinanceSummary).toHaveBeenCalledWith(client, "old-school"));
     view.rerender(<RoleDashboard role="admin" schoolId="current-school" userId="admin" />);
-    await financeValue("Today's Collection").findByText("₹350.00");
+    await todayValue("Collected today").findByText("₹350.00");
     const stale = financeSummary();
     await act(async () => { previous.resolve({ ...stale, collections: { ...stale.collections, today_net: "9999.00" } }); });
-    expect(financeValue("Today's Collection").getByText("₹350.00")).toBeInTheDocument();
-    expect(officeFinance().queryByText("₹9,999.00")).not.toBeInTheDocument();
+    expect(todayValue("Collected today").getByText("₹350.00")).toBeInTheDocument();
+    expect(todayPanel().queryByText("₹9,999.00")).not.toBeInTheDocument();
   });
 });
 
@@ -824,11 +884,13 @@ describe("principal dashboard assessments", () => {
     client.rpc = rpc as unknown as typeof client.rpc;
     resolveQuery = () => result([]);
     render(<RoleDashboard role="principal" schoolId="school" userId="principal" />);
-    const upcoming = within(screen.getByRole("heading", { name: "Upcoming Tests" }).closest("section")!);
+    await attention().findByText(upcomingLabel);
+    const upcoming = priority(upcomingLabel);
+    await userEvent.click(upcoming.getByText("View upcoming tests"));
     expect(await upcoming.findByText("Science quiz")).toBeInTheDocument();
-    expect(within(screen.getByText("Upcoming Exams").parentElement!).getByText("3")).toBeInTheDocument();
+    expect(upcoming.getByText("3")).toBeInTheDocument();
     expect(rpc).toHaveBeenCalledWith("list_principal_upcoming_assessments", { p_school_id: "school", p_from: "2026-11-05", p_to: "2026-11-12" });
-    const results = within(screen.getByRole("heading", { name: "Recent Results" }).closest("section")!);
+    const results = within(screen.getByRole("heading", { name: "Recent results" }).closest("section")!);
     expect(await results.findByText("Unit test 1")).toBeInTheDocument();
     expect(rpc).toHaveBeenCalledWith("list_assessment_result_submissions", { p_school_id: "school", p_status: "published", p_offset: 0 });
     expect(results.queryByText("No marked assessment results available yet.")).not.toBeInTheDocument();
@@ -838,10 +900,11 @@ describe("principal dashboard assessments", () => {
   });
 
   it("links Upcoming Tests to the exams module for a principal who also teaches in the same school", async () => {
-    client.rpc = vi.fn(async () => ({ data: { offset: 0, total_count: 0, rows: [] }, error: null })) as unknown as typeof client.rpc;
+    client.rpc = vi.fn(async (name: string) => ({ data: { offset: 0, total_count: name === "list_principal_upcoming_assessments" ? 1 : 0, rows: [] }, error: null })) as unknown as typeof client.rpc;
     resolveQuery = () => result([]);
     render(<RoleDashboard role="principal" schoolId="school" userId="principal" schoolRoles={["principal", "teacher"]} />);
-    const upcoming = within(screen.getByRole("heading", { name: "Upcoming Tests" }).closest("section")!);
+    await attention().findByText(upcomingLabel);
+    const upcoming = priority(upcomingLabel);
     expect(await upcoming.findByRole("link")).toHaveAttribute("href", "/modules/exams");
   });
 
@@ -851,7 +914,7 @@ describe("principal dashboard assessments", () => {
     resolveQuery = () => result([]);
     render(<RoleDashboard role="principal" schoolId="school" userId="principal" />);
     expect(await screen.findByText("Some dashboard data could not be loaded. Please refresh or contact your administrator.")).toBeInTheDocument();
-    expect(within(screen.getByText("Upcoming Exams").parentElement!).getByText("Unavailable")).toBeInTheDocument();
+    expect(priority(upcomingLabel).getByText("Unavailable", { exact: true })).toBeInTheDocument();
     expect(screen.queryByText("No tests are scheduled for the next seven days.")).not.toBeInTheDocument();
     expect(screen.getByText("Upcoming tests are unavailable right now.")).toBeInTheDocument();
   });

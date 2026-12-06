@@ -130,7 +130,9 @@ describe("independent result publication UI", () => {
     await user.click(await screen.findByRole("button", { name: "Open result snapshot" }));
     const snapshot = within(screen.getByRole("dialog", { name: "Saved result snapshot" }));
     await user.type(await snapshot.findByLabelText("Review reason", { exact: true }), "Every pupil score reviewed");
-    expect(snapshot.getByLabelText("Review reason", { exact: true })).toHaveAccessibleName("Review reason"); expect(screen.getByLabelText("School")).toBeDisabled();
+    expect(snapshot.getByLabelText("Review reason", { exact: true })).toHaveAccessibleName("Review reason");
+    expect(screen.queryByLabelText("School")).not.toBeInTheDocument();
+    expect(mocks.rpc).toHaveBeenCalledWith("list_assessment_result_submissions", expect.objectContaining({ p_school_id: "school-a" }));
     await user.click(snapshot.getByRole("button", { name: "Publish result snapshot" })); await snapshot.findByText(/Result snapshot published/);
     expect(saved.submissions[0]).toMatchObject({ status: "published", reviewed_by: "admin", review_note: "Every pupil score reviewed", revision: 1 });
     await screen.findByText("No publication requests on this page.");

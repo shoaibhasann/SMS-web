@@ -84,12 +84,12 @@ export function SchoolEventsWorkspace({ userId }: { userId: string }) {
       <p role="alert">{accessError}</p>
       <button type="button" className="btn btn-secondary" onClick={() => { setAccessError(""); setRetry((value) => value + 1); }}>Retry school access</button>
     </section> : !access ? <LoadingState variant="form">Checking school access…</LoadingState> : <>
-      <label className="card block space-y-2 p-4 text-sm font-semibold">School
-        <select className="field" value={selected?.id ?? ""} disabled={access.schools.length === 1} onChange={(event) => setSchoolId(event.target.value)}>
+      {access.schools.length !== 1 && <label className="card block space-y-2 p-4 text-sm font-semibold">School
+        <select className="field" value={selected?.id ?? ""} onChange={(event) => setSchoolId(event.target.value)}>
           <option value="">Choose a school</option>
           {access.schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
         </select>
-      </label>
+      </label>}
       {selected ? <SchoolEvents key={selected.id} client={client} schoolId={selected.id} /> : <p className="muted">Choose a school to view its calendar.</p>}
     </>}
   </div>;

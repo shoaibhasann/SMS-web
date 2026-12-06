@@ -178,11 +178,11 @@ export function SubstituteCoverageWorkspace({ userId, assignmentRevision = 0 }: 
       : accessError ? <p role="alert" className="text-sm text-danger">{accessError}</p>
         : !access ? <LoadingState variant="form" className="text-sm muted">Checking coverage access…</LoadingState>
           : <>
-            <label className={`${label} max-w-md`}>Coverage school
-              <select className="field" value={schoolId} disabled={busy || dirty || access.schools.length === 1} onChange={(event) => {
+            {access.schools.length !== 1 && <label className={`${label} max-w-md`}>Coverage school
+              <select className="field" value={schoolId} disabled={busy || dirty} onChange={(event) => {
                 clear(); setSchoolId(event.target.value); setMessage(undefined);
               }}><option value="">Select school</option>{access.schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select>
-            </label>
+            </label>}
             {message && <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-red-700 dark:text-red-300" : "muted"}`}>{message.text}
               {message.error && dirty && !loadError && <span className="mt-1 block muted">{removal
                 ? "Choose Keep coverage to close this confirmation and enable Refresh coverage."

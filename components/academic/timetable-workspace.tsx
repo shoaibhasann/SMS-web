@@ -138,9 +138,9 @@ function OfficeAccess({ client, userId }: { client: Client; userId: string }) {
   const schoolId = schools.some((school) => school.id === selected) ? selected : schools.length === 1 ? schools[0].id : "";
   return <>
     <section aria-label="Timetable school access" className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between">
-      <div className={`${label} sm:max-w-xl sm:flex-1`}><label htmlFor="timetable-school">School</label><select id="timetable-school" className="field" value={schoolId} disabled={locked || schools.length === 1} onChange={(event) => setSelected(event.target.value)}>
+      {schools.length !== 1 && <div className={`${label} sm:max-w-xl sm:flex-1`}><label htmlFor="timetable-school">School</label><select id="timetable-school" className="field" value={schoolId} disabled={locked} onChange={(event) => setSelected(event.target.value)}>
         <option value="">Choose school</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
-      </select></div>
+      </select></div>}
       <button type="button" className={button} disabled={locked || !result} onClick={() => setAttempt((value) => value + 1)}><RefreshCw size={15} aria-hidden="true" />Refresh school access</button>
     </section>
     {!result ? <LoadingState variant="form" className="text-sm muted">Checking school access…</LoadingState>

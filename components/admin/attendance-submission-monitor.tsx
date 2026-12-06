@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { CalendarCheck, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { LoadingState } from "@/components/ui/skeleton";
 
@@ -32,8 +32,8 @@ type Monitor = {
   calendar_day?: { day: string; configured: boolean; is_working: boolean | null; label: string | null };
 };
 
-const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+const statusLabels: Record<SectionProgress["status"], string> = { complete: "Complete", partial: "Partial", unmarked: "Unmarked" };
 
 function validMonitor(data: unknown): data is Monitor {
   const record = data as Monitor | null;
@@ -55,13 +55,14 @@ function validMonitor(data: unknown): data is Monitor {
 }
 
 export function AttendanceSubmissionMonitor({ schoolId, userId, settings = false, disabled = false,
-  refreshVersion = 0, onBusyChange }: {
+  refreshVersion = 0, onBusyChange, renderSummary }: {
   schoolId: string;
   userId: string;
   settings?: boolean;
   disabled?: boolean;
   refreshVersion?: number;
   onBusyChange?: (busy: boolean) => void;
+  renderSummary?: (progress: { incomplete: number | null; rosterIssues: number; loading: boolean }) => ReactNode;
 }) {
   const [client] = useState(createClient);
   const [version, setVersion] = useState(0);
@@ -113,34 +114,42 @@ export function AttendanceSubmissionMonitor({ schoolId, userId, settings = false
     };
   }, [disabled, record, refresh, sessionChanged]);
 
+  const loading = !sessionChanged && response?.key !== key;
+  if (renderSummary) {
+    const current = loading || sessionChanged || error ? null : record;
+    const incomplete = current?.calendar_day?.is_working === false ? 0
+      : current?.session_state === "active" ? current.sections.filter((section) => section.status !== "complete").length : null;
+    return renderSummary({ incomplete, rosterIssues: current?.roster_issue_count ?? 0, loading });
+  }
+
   const pending = record?.sections.filter((section) => section.is_pending).length ?? 0;
 
   return (
-    <section className="card overflow-hidden" aria-labelledby={headingId} aria-busy={!sessionChanged && response?.key !== key}>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] p-4">
-        <div className="flex items-start gap-3">
-          <CalendarCheck size={21} className="mt-1 shrink-0 text-[var(--primary)]" aria-hidden="true" />
-          <div>
-            <h2 id={headingId} className="font-bold">Today’s attendance progress</h2>
-            <p className="mt-1 text-sm muted">Daily registers across enrolled sections.</p>
-          </div>
-        </div>
-        <button type="button" className={button} disabled={disabled || sessionChanged} onClick={refresh}
+    <section className="card" aria-labelledby={headingId} aria-busy={loading}>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3 sm:px-5">
+        <h2 id={headingId} className="section-title">Today’s attendance progress</h2>
+        <button type="button" className="btn btn-ghost" disabled={disabled || sessionChanged} onClick={refresh}
           aria-label="Refresh attendance progress"><RefreshCw size={15} aria-hidden="true" /> Refresh</button>
       </header>
+      {!sessionChanged && record && (!error || (settings && record.can_edit)) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-[var(--border)] px-4 py-2 sm:px-5">
+          {!error && <p className="text-sm muted">{formatDate(record.day)} · IST · {record.cutoff_time ? `Daily cutoff ${record.cutoff_time}` : "Cutoff not configured"}</p>}
+          {settings && record.can_edit && <CutoffEditor key={schoolId} client={client} schoolId={schoolId} record={record}
+            disabled={disabled || Boolean(error)} onSaved={refresh} onBusyChange={onBusyChange} />}
+        </div>
+      )}
       {sessionChanged ? <p role="alert" className="p-4 text-sm muted">Your sign-in changed. Reopen this page to check attendance progress.</p>
-        : error ? <p role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">{error}</p>
+        : error ? <p role="alert" className="p-4 text-sm text-danger">{error}</p>
           : !record ? <LoadingState variant="list" className="p-4 text-sm muted">Loading attendance progress…</LoadingState>
             : <>
-              <div className="space-y-2 p-4">
-                <p className="text-sm muted">{formatDate(record.day)} · IST · {record.cutoff_time ? `Daily cutoff ${record.cutoff_time}` : "Cutoff not configured"}</p>
-                {record.roster_issue_count > 0 && <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">
+              <div className="space-y-2 px-4 py-3 sm:px-5">
+                {record.roster_issue_count > 0 && <p role="alert" className="text-sm text-warning">
                   {record.roster_issue_count} roster {record.roster_issue_count === 1 ? "record needs" : "records need"} a valid active class and section. Review the student placements to complete the school register.
                 </p>}
                 {record.calendar_day?.is_working === false && <p role="status" className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold">
                   {record.calendar_day.label ?? "School closed"}. No daily register is required; there are no pending attendance submissions for this date.
                 </p>}
-                {record.session_state === "active" && record.calendar_day?.is_working !== false && <p role="status" className={`text-sm font-semibold ${pending ? "text-amber-800 dark:text-amber-300" : "muted"}`}>
+                {record.session_state === "active" && record.calendar_day?.is_working !== false && <p role="status" className={`text-sm ${pending ? "font-semibold text-warning" : "muted"}`}>
                   {pending ? `${pending} ${pending === 1 ? "section has" : "sections have"} pending attendance after cutoff.`
                     : "Complete means every pupil in the current register has a saved mark."}
                 </p>}
@@ -152,25 +161,28 @@ export function AttendanceSubmissionMonitor({ schoolId, userId, settings = false
                     : "No enrolled sections need attendance today."}</p>
                     : <ul className="divide-y divide-[var(--border)]">
                       {record.sections.map((section) => (
-                        <li key={section.section_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                          <div className="min-w-0">
+                        <li key={section.section_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(6rem,1fr)_minmax(6rem,auto)] sm:gap-x-6">
+                          <div className="min-w-0 text-sm">
                             <p className="break-words font-semibold">{section.class_name} · {section.section_name}</p>
-                            <p className="mt-1 text-sm muted">{section.marked_count} of {section.expected_count} marked · {section.unmarked_count} unmarked</p>
+                            <p className="muted tabular-nums">{section.marked_count} of {section.expected_count} marked · {section.unmarked_count} unmarked</p>
                           </div>
-                          <span className={`badge ${section.is_pending || section.status === "unmarked" ? "text-warning"
-                            : section.status === "complete" ? "text-success" : ""}`}>
-                            {section.is_pending ? "Pending" : section.status === "complete" ? "Complete" : section.status === "partial" ? "Partial" : "Unmarked"}
-                          </span>
+                          {section.expected_count > 0 && <progress value={section.marked_count} max={section.expected_count}
+                            aria-label={`${section.class_name} · ${section.section_name} attendance progress`}
+                            className={`col-span-2 row-start-2 h-1.5 w-full appearance-none overflow-hidden rounded-full bg-[var(--surface-2)] [&::-webkit-progress-bar]:bg-[var(--surface-2)] sm:col-span-1 sm:col-start-2 sm:row-start-1 ${section.status === "complete"
+                              ? "[&::-moz-progress-bar]:bg-[var(--success)] [&::-webkit-progress-value]:bg-[var(--success)]"
+                              : "[&::-moz-progress-bar]:bg-[var(--attention)] [&::-webkit-progress-value]:bg-[var(--attention)]"}`} />}
+                          <div className="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-2 sm:col-start-3">
+                            {section.is_pending && <span className="text-xs font-semibold text-warning">Pending</span>}
+                            <span className={`badge ${section.status === "complete" ? "text-success" : "text-warning"}`}>{statusLabels[section.status]}</span>
+                          </div>
                         </li>
                       ))}
                     </ul>}
               </div>
               {!settings && <footer className="border-t border-[var(--border)] px-4 py-2">
-                <Link href="/modules/attendance" className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 dark:text-blue-300">Open Attendance</Link>
+                <Link href="/modules/attendance" className="btn btn-ghost">Open Attendance</Link>
               </footer>}
             </>}
-      {settings && !sessionChanged && record?.can_edit && <CutoffEditor key={schoolId} client={client} schoolId={schoolId} record={record}
-        disabled={disabled || Boolean(error)} onSaved={refresh} onBusyChange={onBusyChange} />}
     </section>
   );
 }
@@ -192,7 +204,17 @@ function CutoffEditor({ client, schoolId, record, disabled, onSaved, onBusyChang
   const inFlight = useRef(false);
   const reasonHint = useId();
   const request = useRef<AbortController | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const cutoffInput = useRef<HTMLInputElement>(null);
+  const restoreFocus = useRef(false);
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (editing) cutoffInput.current?.focus();
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      trigger.current?.focus();
+    }
+  }, [editing]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -228,15 +250,16 @@ function CutoffEditor({ client, schoolId, record, disabled, onSaved, onBusyChang
   }
 
   return (
-    <div className="border-t border-[var(--border)] p-4">
-      {!editing ? <button type="button" className={button} disabled={disabled} onClick={() => {
+    <>
+      {!editing ? <button ref={trigger} type="button" className="btn btn-ghost" aria-label="Configure attendance cutoff" disabled={disabled} onClick={() => {
+        restoreFocus.current = true;
         setTime(record.cutoff_time ?? ""); setExpectedRevision(record.revision); setReason(""); setError(""); setEditing(true);
-      }}>Configure attendance cutoff</button>
-        : <form onSubmit={save} className="space-y-3" aria-label="Attendance cutoff settings">
+      }}>Configure cutoff</button>
+        : <form onSubmit={save} className="w-full space-y-3 border-t border-[var(--border)] pt-3 pb-2" aria-label="Attendance cutoff settings">
           <h3 className="font-bold">Attendance cutoff</h3>
           <p className="text-sm muted">Choose the daily submission time in IST. Sections still incomplete after this time show as Pending here; no reminders are sent. Leave the time empty to turn off the Pending status after cutoff.</p>
           <label className="block max-w-xs space-y-2 text-sm font-semibold">Daily cutoff (IST)
-            <input type="time" className="field" value={time} disabled={disabled || saving} onChange={(event) => setTime(event.target.value)} />
+            <input ref={cutoffInput} type="time" className="field" value={time} disabled={disabled || saving} onChange={(event) => setTime(event.target.value)} />
           </label>
           <div className="space-y-1">
             <label className="block space-y-2 text-sm font-semibold">Change reason
@@ -245,12 +268,12 @@ function CutoffEditor({ client, schoolId, record, disabled, onSaved, onBusyChang
             </label>
             <p id={reasonHint} className="text-xs muted">At least 5 characters.</p>
           </div>
-          {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="btn btn-primary" disabled={disabled || saving || reason.trim().length < 5}>{saving ? "Saving cutoff…" : "Save attendance cutoff"}</button>
-            <button type="button" className={button} disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </form>}
-    </div>
+    </>
   );
 }

@@ -41,12 +41,12 @@ export function InventoryWorkspace({ userId }: { userId: string }) {
     {problem ? <div className="card space-y-3 p-5"><p role="alert">{problem}</p>
       <button type="button" className="btn btn-secondary" onClick={() => { setProblem(""); setRetry((n) => n + 1); }}>Retry</button></div>
       : !schools ? <LoadingState variant="form">Checking school access…</LoadingState> : <>
-        <label className="card block p-4 text-sm font-semibold">School
-          <select className="field" disabled={locked || schools.length === 1} value={schoolId} onChange={(event) => setSelected(event.target.value)}>
+        {schools.length !== 1 && <label className="card block p-4 text-sm font-semibold">School
+          <select className="field" disabled={locked} value={schoolId} onChange={(event) => setSelected(event.target.value)}>
             <option value="">Choose a school</option>
             {schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
           </select>
-        </label>
+        </label>}
         {schoolId && <Stock key={schoolId} client={client} schoolId={schoolId} setLocked={setLocked} />}
       </>}
   </div>;

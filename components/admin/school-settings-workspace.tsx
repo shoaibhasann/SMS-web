@@ -74,12 +74,12 @@ function OwnSchoolSettings({ userId, profileOnly }: { userId: string; profileOnl
         <button type="button" className={button} onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry school access</button></section>
         : !access ? <LoadingState variant="form">Checking school settings access…</LoadingState>
           : <>
-            <label className="card block space-y-2 p-4 text-sm font-semibold"><span>School</span>
-              <select className="field" value={selected?.id ?? ""} disabled={locked || policyLocked || calendarLocked || lateAlertsLocked || access.schools.length === 1} onChange={(event) => setSchoolId(event.target.value)}>
+            {access.schools.length !== 1 && <label className="card block space-y-2 p-4 text-sm font-semibold"><span>School</span>
+              <select className="field" value={selected?.id ?? ""} disabled={locked || policyLocked || calendarLocked || lateAlertsLocked} onChange={(event) => setSchoolId(event.target.value)}>
                 <option value="">Choose a school</option>{access.schools.map((school) => <option value={school.id} key={school.id}>{school.name}</option>)}
               </select>
               {(locked || policyLocked || calendarLocked || lateAlertsLocked) && <span className="block text-xs font-normal muted">Finish or cancel the current edit before switching schools.</span>}
-            </label>
+            </label>}
             {selected && !profileOnly && <>
               <SchoolDataImport school={selected} />
               {access.schoolAdminIds?.includes(selected.id) && <SchoolDataExport school={selected} />}

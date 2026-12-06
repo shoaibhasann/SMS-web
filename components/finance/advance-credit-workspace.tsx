@@ -97,9 +97,9 @@ function OfficeAdvanceCredit({ userId }: { userId: string }) {
           : <>
             <section aria-label="Advance credit context" className="card space-y-3 p-4 sm:p-5">
               <div className="grid gap-4 lg:grid-cols-3">
-                <div><label htmlFor={`${id}-school`} className="mb-2 block text-sm font-semibold">Credit school</label><select id={`${id}-school`} className="field" value={schoolId} disabled={contextLocked || access.schools.length === 1} onChange={(event) => {
+                {access.schools.length !== 1 && <div><label htmlFor={`${id}-school`} className="mb-2 block text-sm font-semibold">Credit school</label><select id={`${id}-school`} className="field" value={schoolId} disabled={contextLocked} onChange={(event) => {
                   const value = event.target.value; setSchoolId(value); setStudentId(""); setSearch(""); rememberContext(userId, value, "");
-                }}><option value="">Choose school</option>{access.schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></div>
+                }}><option value="">Choose school</option>{access.schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></div>}
                 <div><label htmlFor={`${id}-search`} className="mb-2 block text-sm font-semibold">Find student</label><input id={`${id}-search`} type="search" className="field" value={search} disabled={!students || contextLocked} placeholder="Name or admission number" onChange={(event) => setSearch(event.target.value)} /></div>
                 <div><label htmlFor={`${id}-student`} className="mb-2 block text-sm font-semibold">Credit student</label><select id={`${id}-student`} className="field" value={selected?.id ?? ""} disabled={!students || contextLocked} onChange={(event) => { setStudentId(event.target.value); rememberContext(userId, schoolId, event.target.value); }}>
                   <option value="">Choose student</option>{filtered.map((student) => <option key={student.id} value={student.id}>{student.admission_no} · {[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}{student.status !== "active" ? ` (${student.status})` : ""}</option>)}</select></div>

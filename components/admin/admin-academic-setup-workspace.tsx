@@ -66,14 +66,14 @@ export function AdminAcademicSetupWorkspace({ userId }: { userId: string }) {
       ) : !access ? <LoadingState variant="form" className="text-sm muted">Checking school access…</LoadingState>
         : (
           <>
-            <label className="card block space-y-2 p-4 text-sm font-semibold">
+            {access.schools.length !== 1 && <label className="card block space-y-2 p-4 text-sm font-semibold">
               <span>School</span>
-              <select className="field" value={school?.id ?? ""} disabled={saving || access.schools.length === 1}
+              <select className="field" value={school?.id ?? ""} disabled={saving}
                 onChange={(event) => setChosenSchool(event.target.value)}>
                 <option value="">Select school</option>
                 {access.schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
-            </label>
+            </label>}
             {school && (
               <SchoolAcademicSetup key={school.id} client={client} schoolId={school.id} userId={userId}
                 saving={saving} setSaving={setSaving} />

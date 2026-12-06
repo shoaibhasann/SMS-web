@@ -310,7 +310,8 @@ function ModuleContent() {
 
   if ((access.role === "admin" || access.role === "principal" || access.role === "finance") && moduleName === "fees") {
     const schoolId = searchParams.get("school") ?? undefined;
-    return <AppShell key={access.userId} userId={access.userId} role={access.role}><AdminFinanceWorkspace key={`${access.userId}:${schoolId ?? "default"}`} mode="fees" requestedSchoolId={schoolId} /></AppShell>;
+    const initialFeeTab = searchParams.get("tab") === "issue-demands" ? "issue-demands" : undefined;
+    return <AppShell key={access.userId} userId={access.userId} role={access.role}><AdminFinanceWorkspace key={`${access.userId}:${schoolId ?? "default"}`} mode="fees" requestedSchoolId={schoolId} initialFeeTab={initialFeeTab} /></AppShell>;
   }
 
   if (moduleName === "advance-credit") {

@@ -11,7 +11,7 @@ const { client, from, getUser, editor } = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => client }));
-vi.mock("@/components/admin/attendance-submission-monitor", () => ({ AttendanceSubmissionMonitor: () => null }));
+vi.mock("@/components/admin/attendance-submission-monitor", () => ({ AttendanceSubmissionMonitor: () => <section aria-label="Today’s attendance progress" /> }));
 vi.mock("@/components/academic/attendance-correction-queue", () => ({ AttendanceCorrectionQueue: () => <section aria-label="Attendance correction review" /> }));
 vi.mock("@/components/admin/gate-operations-workspace", () => ({ GateOperationsWorkspace: ({ schoolId, userId, onBusyChange, onReviewAttendance }: { schoolId: string; userId: string; onBusyChange: (value: boolean) => void; onReviewAttendance: () => void }) =>
   <section aria-label="Gate operations test"><span>{schoolId}:{userId}</span><button onClick={() => onBusyChange(true)}>Start gate save</button><button onClick={() => onBusyChange(false)}>Finish gate save</button><button onClick={onReviewAttendance}>Open attendance review</button></section> }));
@@ -95,30 +95,36 @@ function allowBothSchools() {
 }
 
 describe("AdminAttendanceWorkspace", () => {
-  it("opens gate operations only on explicit selection and freezes scope during a gate save", async () => {
+  it("starts on Today, opens Gate on selection, and focuses Corrections from a held receipt", async () => {
     const user = userEvent.setup();
     render(<AdminAttendanceWorkspace />);
+    expect(await screen.findByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("region", { name: "Today’s attendance progress" })).toBeVisible();
+    expect(screen.queryByRole("group", { name: "Attendance editor" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Attendance correction review" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Register" }));
     await screen.findByRole("group", { name: "Attendance editor" });
     expect(screen.queryByRole("region", { name: "Gate operations test" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Gate operations$/ }));
+    await user.click(screen.getByRole("tab", { name: "Gate" }));
     expect(screen.getByRole("region", { name: "Gate operations test" })).toHaveTextContent("north:admin-user");
     expect(screen.queryByRole("group", { name: "Attendance editor" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start gate save" }));
-    expect(screen.getByRole("button", { name: /^Daily register$/ })).toBeDisabled();
+    expect(screen.getByRole("tab", { name: "Register" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Finish gate save" }));
     await user.click(screen.getByRole("button", { name: "Open attendance review" }));
-    await screen.findByRole("group", { name: "Attendance editor" });
+    expect(screen.getByRole("tab", { name: "Corrections" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("region", { name: "Attendance correction review" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Hide attendance corrections" })).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: "Corrections" })).toHaveFocus();
+    await user.click(screen.getByRole("tab", { name: "Register" }));
+    expect(await screen.findByRole("group", { name: "Attendance editor" })).toBeInTheDocument();
   });
-  it("opens the register when the administrator has one school, class, and section", async () => {
+  it("opens the register for the only authorized school without showing a redundant school picker", async () => {
+    const user = userEvent.setup();
     render(<AdminAttendanceWorkspace />);
 
+    await user.click(await screen.findByRole("tab", { name: "Register" }));
     await screen.findByRole("group", { name: "Attendance editor" });
-    const school = screen.getByRole("combobox", { name: "School" });
-    expect(school).toHaveValue("north");
-    expect(school).toBeDisabled();
-    expect(within(school).queryByRole("option", { name: "South School" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "School" })).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Academic year" })).toHaveValue("north-year");
     expect(editor).toHaveBeenLastCalledWith(expect.objectContaining({
       context: northContext,
@@ -131,6 +137,7 @@ describe("AdminAttendanceWorkspace", () => {
     const user = userEvent.setup();
     render(<AdminAttendanceWorkspace />);
 
+    await user.click(await screen.findByRole("tab", { name: "Register" }));
     const years = await screen.findByRole("combobox", { name: "Academic year" });
     expect(within(years).queryByRole("option", { name: "2098–99" })).not.toBeInTheDocument();
     await user.selectOptions(years, "north-old-year");
@@ -154,6 +161,7 @@ describe("AdminAttendanceWorkspace", () => {
     expect(from).not.toHaveBeenCalledWith("academic_years");
 
     await user.selectOptions(school, "south");
+    await user.click(screen.getByRole("tab", { name: "Register" }));
     await screen.findByRole("group", { name: "Attendance editor" });
     expect(editor).toHaveBeenLastCalledWith(expect.objectContaining({
       context: { schoolId: "south", academicYearId: "south-year", classId: "south-seven", sectionId: "south-seven-a" },
@@ -172,6 +180,7 @@ describe("AdminAttendanceWorkspace", () => {
 
     const school = await screen.findByRole("combobox", { name: "School" });
     await user.selectOptions(school, "north");
+    await user.click(screen.getByRole("tab", { name: "Register" }));
     const classPicker = await screen.findByRole("combobox", { name: "Class" });
     const section = screen.getByRole("combobox", { name: "Section" });
     expect(section).toBeDisabled();
@@ -187,6 +196,7 @@ describe("AdminAttendanceWorkspace", () => {
     expect(screen.getByRole("combobox", { name: "Academic year" })).toBeDisabled();
     expect(classPicker).toBeDisabled();
     expect(section).toBeDisabled();
+    expect(screen.getByRole("tab", { name: "Today" })).toBeDisabled();
     expect(editor).toHaveBeenLastCalledWith(expect.objectContaining({
       context: { ...northContext, sectionId: "north-six-b" },
     }));
@@ -210,8 +220,10 @@ describe("AdminAttendanceWorkspace", () => {
     rows.academic_years = rows.academic_years.filter((row) => row.id !== "north-year");
     rows.academic_years.push(...currentYears.map((id) => ({ id, school_id: "north", name: id, is_current: true })));
 
+    const user = userEvent.setup();
     render(<AdminAttendanceWorkspace />);
 
+    await user.click(await screen.findByRole("tab", { name: "Register" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Set exactly one current academic year for this school");
     expect(screen.getByRole("button", { name: "Retry school setup" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Retry school setup" })).toHaveClass("btn", "btn-secondary");

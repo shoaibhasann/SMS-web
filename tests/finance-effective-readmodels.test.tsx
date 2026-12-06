@@ -49,10 +49,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("effective office finance read models", () => {
+  it("starts on Issue demands when opening fee balances", async () => {
+    database();
+    render(<AdminFinanceWorkspace mode="fees" requestedSchoolId="school-b" initialFeeTab="issue-demands" />);
+    expect(screen.getByRole("tab", { name: "Issue demands" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("heading", { name: "Issue a fee demand" })).toBeVisible();
+  });
+
   it("loads opening balances for the explicitly selected finance school", async () => {
-    const db = database();
+    const user = userEvent.setup(), db = database();
     render(<AdminFinanceWorkspace mode="fees" requestedSchoolId="school-b" />);
-    await screen.findByText("School review available");
+    await user.click(screen.getByRole("tab", { name: "Corrections" }));
+    expect(await screen.findByText("School review available")).toBeVisible();
     expect(api.positions).toHaveBeenCalledExactlyOnceWith(db.client, "school-b");
     expect(api.receipts).toHaveBeenCalledExactlyOnceWith(db.client, "school-b");
   });
@@ -93,9 +101,16 @@ describe("effective office finance read models", () => {
 
   it("uses server net collections and balances, enforces the effective payment cap, and doesn't inherit another school's reviewer role", async () => {
     const user = userEvent.setup(), db = database(); render(<AdminFinanceWorkspace mode="fees" />);
-    await screen.findByText("School review unavailable");
-    expect(screen.getByText("Today's net collections").nextElementSibling).toHaveTextContent("₹200.00");
-    expect(screen.getByText("Monthly net collections").nextElementSibling).toHaveTextContent("₹300.00");
+    const studentFees = screen.getByRole("tab", { name: "Student fees" });
+    expect(studentFees).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "Corrections" }));
+    expect(await screen.findByText("School review unavailable")).toBeVisible();
+    await user.click(studentFees);
+    expect(screen.getByText("Collected today").nextElementSibling).toHaveTextContent("₹200.00");
+    expect(screen.getByText("Collected this month").nextElementSibling).toHaveTextContent("₹300.00");
+    expect(screen.getByText("Pending").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("Overdue").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("Overdue").nextElementSibling).toHaveClass("text-warning");
     const record = screen.getByRole("row", { name: /QA Pupil.*QA-001.*Tuition/ });
     expect(within(record).getByText("₹900.00")).toBeVisible(); expect(within(record).getByText("₹300.00")).toBeVisible(); expect(within(record).getByText("₹600.00")).toBeVisible();
     expect(api.summary).toHaveBeenCalledWith(db.client, "school-a");
@@ -149,7 +164,8 @@ describe("effective office finance read models", () => {
       { id: "misc", name: "Misc Fee", amount: 50, frequency: "custom", academic_year_id: "year-a", class_id: null },
     ];
     const user = userEvent.setup(); database(); render(<AdminFinanceWorkspace mode="fees" />);
-    await screen.findByText("School review unavailable");
+    await screen.findByRole("row", { name: /QA Pupil.*QA-001.*Tuition/ });
+    await user.click(screen.getByRole("tab", { name: "Issue demands" }));
     await user.selectOptions(await screen.findByRole("combobox", { name: /Enrolled student/ }), "pupil-a");
     const structureSelect = screen.getByRole("combobox", { name: /Fee structure/ });
     expect(within(structureSelect).getByRole("option", { name: "Lab Fee · Half-yearly · ₹800.00" })).toBeInTheDocument();
@@ -157,6 +173,10 @@ describe("effective office finance read models", () => {
     expect(screen.getByText("Half-yearly fees: one demand per pupil per half of the session.")).toBeVisible();
     await user.selectOptions(structureSelect, "misc");
     expect(screen.queryByText(/one demand per pupil/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Fee structures" }));
+    expect(screen.getByRole("button", { name: "Add Fee Structure" })).toBeEnabled();
+    await user.click(screen.getByRole("tab", { name: "Issue demands" }));
+    expect(structureSelect).toHaveValue("misc");
   });
 
   it("clears old financial names, receipt details and controls immediately on sign-out", async () => {

@@ -70,11 +70,11 @@ function AuditAccess({ userId }: { userId: string }) {
       : "error" in access ? <section className="card space-y-3 p-4"><p role="alert" className="text-sm">{access.error}</p>
         <button type="button" className={button} onClick={() => { setAccess(undefined); setRevision((value) => value + 1); }}>Reload school access</button></section>
       : <>
-        <label className={`${label} card p-4`}><span>School</span>
-          <select aria-label="School" className="field max-w-xl" value={schoolId} disabled={schools.length === 1} onChange={(event) => setSchool(event.target.value)}>
+        {schools.length !== 1 && <label className={`${label} card p-4`}><span>School</span>
+          <select aria-label="School" className="field max-w-xl" value={schoolId} onChange={(event) => setSchool(event.target.value)}>
             <option value="">Select school</option>{schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-        </label>
+        </label>}
         {schoolId ? <SchoolAuditHistory key={schoolId} client={client} schoolId={schoolId} />
           : <p className="card p-4 text-sm muted">Select a school to review its recorded history.</p>}
       </>}

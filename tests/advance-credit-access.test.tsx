@@ -60,10 +60,12 @@ describe("office advance-credit scope resolution", () => {
     roles = [{ role: "accountant", school_id: "school-a" }]; schools = [schools[0]];
     sessionStorage.setItem("kids-corner-advance-context:v1:actor", JSON.stringify({ schoolId: "old-school", studentId: "student-a" }));
     render(<AdvanceCreditWorkspace userId="actor" />);
-    expect(await screen.findByRole("combobox", { name: "Credit school" })).toHaveValue("school-a");
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Credit student" })).toBeEnabled());
+    expect(screen.queryByRole("combobox", { name: "Credit school" })).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Credit student" })).toHaveValue("");
     expect(screen.queryByRole("region", { name: "Scoped advance account" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Credit student" }), { target: { value: "student-a" } });
+    expect(await screen.findByRole("region", { name: "Scoped advance account" })).toHaveTextContent("school-a student-a review denied");
   });
 
   it("hides the previous school and selected child immediately when the account changes", async () => {

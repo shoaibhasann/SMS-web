@@ -101,7 +101,10 @@ beforeEach(() => {
 
 describe("timetable operational UI", () => {
   it("creates a mapped period, reloads it and keeps exact labels stable after changing values", async () => {
-    const saved = store(); render(<TimetableWorkspace role="admin" userId="admin" />); const user = await newPeriod();
+    schoolLoader.mockResolvedValueOnce({ userId: "admin", schools: [{ id: "school-a", name: "QA School" }, { id: "school-b", name: "School B" }], schoolAdminIds: ["school-a", "school-b"] });
+    const saved = store(); render(<TimetableWorkspace role="admin" userId="admin" />);
+    await userEvent.setup().selectOptions(await screen.findByRole("combobox", { name: "School" }), "school-a");
+    const user = await newPeriod();
     for (const name of ["School", "Academic year", "Class", "View section", "Subject and teacher", "Period section", "Weekday", "Period number", "Room (optional)", "Start time", "End time"]) expect(screen.getByLabelText(name, { exact: true })).toHaveAccessibleName(name);
     expect(screen.getByLabelText("Period section")).toHaveValue("section-a");
     await user.type(screen.getByLabelText("Room (optional)"), "Science lab");
