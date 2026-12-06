@@ -177,7 +177,7 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
           const studentIds = [...new Set(loadedMarks.map((row) => row.student_id))];
           const studentRows = await loadAssessmentStudents(supabase, resolvedSchoolId, studentIds);
           loadedStudents = studentRows.map((student) => ({ id: student.id, name: studentName(student),
-            admission_no: student.admission_no ?? "—", roll_no: student.roll_no }));
+            admission_no: student.admission_no ?? "Not recorded", roll_no: student.roll_no }));
         }
         if (!isCurrent()) return;
         setSchoolId(resolvedSchoolId);
@@ -422,9 +422,8 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-blue-600">School Administration</p>
-        <h1 className="mt-1 text-3xl font-black">{title}</h1>
-        <p className="mt-2 text-sm muted">
+        <h1 className="page-title">{title}</h1>
+        <p className="page-description">
           {mode === "exams" ? "Manage school assessment schedules using the existing assessment records." : "Review recorded student marks from this school’s assessments."}
         </p>
       </header>
@@ -501,7 +500,7 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
               <textarea rows={3} value={form.description ?? ""} onChange={(event) => setForm({ ...form, description: event.target.value })} className="field w-full resize-y" />
             </label>
             <div className="flex flex-wrap gap-3 md:col-span-2">
-              <button disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60">
+              <button disabled={saving} className="btn btn-primary">
                 {editingId ? <Pencil size={16} /> : <Plus size={16} />}{saving ? "Saving…" : editingId ? "Save changes" : "Create assessment"}
               </button>
               {editingId && <button type="button" onClick={() => { setEditingId(""); setForm(emptyForm()); }} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold">Cancel</button>}
@@ -582,10 +581,10 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
             ))}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Recorded marks" tabIndex={0}>
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-[var(--surface-2)] text-xs uppercase muted">
-                <tr><th className="p-3">Assessment</th><th className="p-3">Date</th><th className="p-3">Class / Subject</th><th className="p-3">Student</th><th className="p-3">Marks</th><th className="p-3">Remarks</th></tr>
+              <thead className="bg-[var(--surface-2)] muted">
+                <tr><th className="p-3">Assessment</th><th className="p-3">Date</th><th className="p-3">Class / Subject</th><th className="p-3">Student</th><th className="numeric p-3">Marks</th><th className="p-3">Remarks</th></tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
                 {pagedMarks.map((mark) => {
@@ -597,15 +596,15 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
                     <td className="p-3">{assessment.assessment_date}</td>
                     <td className="p-3">{classNames[assessment.class_id] ?? "Class"} {assessment.section_id ? sectionNames[assessment.section_id] ?? "" : ""} · {subjectNames[assessment.subject_id] ?? "Subject"}</td>
                     <td className="p-3">{student.name}<span className="block text-xs muted">{student.roll_no ? `Roll ${student.roll_no} · ` : ""}{student.admission_no}</span></td>
-                    <td className="p-3">{mark.marks_obtained} / {assessment.maximum_marks} <span className="block text-xs muted">{(Number(mark.marks_obtained) / Number(assessment.maximum_marks) * 100).toFixed(1)}%</span></td>
-                    <td className="p-3">{mark.remarks || "—"}</td>
+                    <td className="numeric p-3">{mark.marks_obtained} / {assessment.maximum_marks} <span className="block text-xs muted">{(Number(mark.marks_obtained) / Number(assessment.maximum_marks) * 100).toFixed(1)}%</span></td>
+                    <td className="p-3">{mark.remarks || "Not recorded"}</td>
                   </tr>;
                 })}
                 {visibleMarks.length === 0 && <tr><td className="p-5 muted" colSpan={6}>No marks have been recorded for these filters.</td></tr>}
               </tbody>
             </table>
             {visibleMarks.length > RESULT_PAGE_SIZE && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] p-4">
-              <p className="text-xs muted">{resultPageIndex * RESULT_PAGE_SIZE + 1}–{resultPageIndex * RESULT_PAGE_SIZE + pagedMarks.length} of {visibleMarks.length} marks</p>
+              <p className="text-xs muted">{resultPageIndex * RESULT_PAGE_SIZE + 1} to {resultPageIndex * RESULT_PAGE_SIZE + pagedMarks.length} of {visibleMarks.length} marks</p>
               <div className="flex gap-2">
                 <button type="button" aria-label="Previous results page" disabled={resultPageIndex === 0} onClick={() => setResultPage({ key: resultFilterKey, page: resultPageIndex - 1 })} className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold disabled:opacity-60">Previous</button>
                 <button type="button" aria-label="Next results page" disabled={(resultPageIndex + 1) * RESULT_PAGE_SIZE >= visibleMarks.length} onClick={() => setResultPage({ key: resultFilterKey, page: resultPageIndex + 1 })} className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold disabled:opacity-60">Next</button>
@@ -632,23 +631,23 @@ export function AdminAssessmentWorkspace({ mode }: { mode: "exams" | "results" }
           </div>
           {markLoading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading enrolled students…</LoadingState> : markRoster.length === 0 ? <p className="p-5 text-sm muted">No active students are enrolled in this assessment class.</p> : (
             <form onSubmit={saveMarks}>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Marks entry" tabIndex={0}>
                 <table className="w-full min-w-[600px] text-left text-sm">
-                  <thead className="bg-[var(--surface-2)] text-xs uppercase muted"><tr><th className="p-3">Student</th><th className="p-3">Admission No.</th><th className="p-3">Roll No.</th><th className="p-3">Marks Obtained</th><th className="p-3">Status</th></tr></thead>
+                  <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Student</th><th className="p-3">Admission No.</th><th className="p-3">Roll No.</th><th className="numeric p-3">Marks Obtained</th><th className="p-3">Status</th></tr></thead>
                   <tbody className="divide-y divide-[var(--border)]">{markRoster.map((student) => {
                     const entered = markValues[student.id] ?? "";
                     return <tr key={student.id}>
                       <td className="p-3 font-semibold">{studentName(student)}</td>
                       <td className="p-3">{student.admission_no}</td>
-                      <td className="p-3">{student.roll_no ?? "—"}</td>
-                      <td className="p-3"><input type="number" min="0" max={markAssessment.maximum_marks} step="0.01" value={entered} disabled={markSaving} onChange={(event) => setMarkValues((previous) => ({ ...previous, [student.id]: event.target.value }))} className="field w-32" aria-label={`Marks for ${studentName(student)}`} /></td>
-                      <td className="p-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${entered ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{entered ? "Recorded" : "Missing"}</span></td>
+                      <td className="p-3">{student.roll_no ?? "Not recorded"}</td>
+                      <td className="p-3"><input type="number" min="0" max={markAssessment.maximum_marks} step="0.01" value={entered} disabled={markSaving} onChange={(event) => setMarkValues((previous) => ({ ...previous, [student.id]: event.target.value }))} className="field ml-auto w-32" aria-label={`Marks for ${studentName(student)}`} /></td>
+                      <td className="p-3"><span className={`badge ${entered ? "text-success" : "text-warning"}`}>{entered ? "Recorded" : "Missing"}</span></td>
                     </tr>;
                   })}</tbody>
                 </table>
               </div>
               <div className="flex justify-end border-t border-[var(--border)] p-4">
-                <button disabled={markSaving || !markDirty} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={16} />{markSaving ? "Saving…" : "Save marks"}</button>
+                <button disabled={markSaving || !markDirty} className="btn btn-primary"><Save size={16} />{markSaving ? "Saving…" : "Save marks"}</button>
               </div>
             </form>
           )}

@@ -64,7 +64,7 @@ function assessmentDate(date: string) {
 }
 
 function AssessmentStatus({ status }: { status: AssessmentRecord["status"] }) {
-  return <span className={`badge ${status === "completed" ? "text-success" : "text-warning"}`}>{status === "completed" ? "Completed" : "Scheduled"}</span>;
+  return <span className={status === "completed" ? "badge text-success" : "badge"}>{status === "completed" ? "Completed" : "Scheduled"}</span>;
 }
 
 function assessmentScopeLabel(assessment: AssessmentRecord, assignments: TeachingAssignment[]) {
@@ -539,9 +539,8 @@ function ExamScheduleView() {
   return (
     <section className="space-y-5">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300">Assessment</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">Exam / Test / Marks</h1>
-        <p className="mt-2 text-sm muted">Assessments are limited to your teaching assignments. Mark entry is restricted to assessments you created.</p>
+        <h1 className="page-title">Exam / Test / Marks</h1>
+        <p className="page-description">Assessments are limited to your teaching assignments. Mark entry is restricted to assessments you created.</p>
       </header>
       {message && <div role="status" className="notice notice-success p-4">{message}</div>}
       {error && <div role="alert" className="notice notice-error p-4">{error}</div>}
@@ -646,16 +645,16 @@ function ExamScheduleView() {
             </div>
           </div>
         )}
-        <button disabled={saving || !selectedAcademicYearId || !assignments.length || !classes.length || !selectedAssignment || sectionsLoading || Boolean(sectionsError)} className="rounded-xl gradient px-5 py-3 text-sm font-bold disabled:opacity-50">{saving ? "Saving..." : editingAssessmentId ? "Update Exam" : "Create Exam"}</button>
+        <button disabled={saving || !selectedAcademicYearId || !assignments.length || !classes.length || !selectedAssignment || sectionsLoading || Boolean(sectionsError)} className="btn btn-primary">{saving ? "Saving..." : editingAssessmentId ? "Update Exam" : "Create Exam"}</button>
       </form>
 
       <section className="card space-y-4 p-5">
         <h2 className="text-lg font-bold">Submitted Exams / Tests</h2>
         {loading && !records.length ? <LoadingState variant="list" className="text-sm muted">Loading assessments...</LoadingState> : records.length === 0 ? (
-          <div className="rounded-xl bg-[var(--surface-2)] p-8 text-center">
-            <h3 className="font-bold">No Exams Yet</h3>
-            <p className="mt-1 text-sm muted">You haven&apos;t created any exams or tests yet.</p>
-            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="mt-4 rounded-xl gradient px-4 py-2.5 text-sm font-bold">Create Exam / Test</button>
+          <div className="empty-state">
+            <h3 className="sr-only">No Exams Yet</h3>
+            <p>Exams and tests you create will appear here.</p>
+            <button type="button" onClick={() => window.scrollTo({ top: 0 })} className="btn btn-primary">Create Exam / Test</button>
           </div>
         ) : (
           <>
@@ -680,7 +679,7 @@ function ExamScheduleView() {
                         <div><dt className="text-xs muted">Class / Section / Subject</dt><dd className="mt-1 font-medium">{assessmentScopeLabel(assessment, assignments)}</dd></div>
                         <div><dt className="text-xs muted">Maximum Marks</dt><dd className="mt-1 font-medium">{assessment.maximum_marks}</dd></div>
                         <div><dt className="text-xs muted">Status</dt><dd className="mt-1 font-medium"><AssessmentStatus status={assessment.status} /></dd></div>
-                        <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs muted">Instructions</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{assessment.description || "—"}</dd></div>
+                        <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs muted">Instructions</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{assessment.description || "Not recorded"}</dd></div>
                       </dl>
                       <div className="mt-4 flex flex-wrap gap-2">
                         <button type="button" aria-haspopup="dialog" onClick={(event) => {
@@ -759,7 +758,7 @@ function ExamScheduleView() {
                           <tr>
                             <th scope="col" className="w-[35%] rounded-tl-xl px-4 py-3">Student</th>
                             <th scope="col" className="w-[11%] px-3 py-3">Roll No.</th>
-                            <th scope="col" className="w-[19%] px-3 py-3">Marks <span className="font-normal">/ {selectedAssessment.maximum_marks}</span></th>
+                            <th scope="col" className="numeric w-[19%] px-3 py-3">Marks <span className="font-normal">/ {selectedAssessment.maximum_marks}</span></th>
                             <th scope="col" className="rounded-tr-xl px-3 py-3">Remarks</th>
                           </tr>
                         </thead>
@@ -770,8 +769,8 @@ function ExamScheduleView() {
                                 <p className="font-semibold [overflow-wrap:anywhere]">{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}</p>
                                 {student.admission_no && <p className="mt-0.5 text-xs muted [overflow-wrap:anywhere]">{student.admission_no}</p>}
                               </td>
-                              <td className="px-3 py-3 tabular-nums muted">{student.roll_no ?? "—"}</td>
-                              <td className="px-3 py-3">{marksInput(student, "field min-h-11 w-full max-w-32 tabular-nums")}</td>
+                              <td className="px-3 py-3 tabular-nums muted">{student.roll_no ?? "Not recorded"}</td>
+                              <td className="px-3 py-3">{marksInput(student, "field ml-auto min-h-11 w-full max-w-32 tabular-nums")}</td>
                               <td className="py-3 pl-3 pr-4">{remarksInput(student)}</td>
                             </tr>
                           ))}
@@ -783,7 +782,7 @@ function ExamScheduleView() {
                         <li key={student.id} className="space-y-3 p-3">
                           <div>
                             <p className="text-sm font-semibold [overflow-wrap:anywhere]">{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}</p>
-                            <p className="mt-1 text-xs muted [overflow-wrap:anywhere]">Roll {student.roll_no ?? "—"} · Admission {student.admission_no ?? "—"}</p>
+                            <p className="mt-1 text-xs muted [overflow-wrap:anywhere]">Roll {student.roll_no ?? "Not recorded"} · Admission {student.admission_no ?? "Not recorded"}</p>
                           </div>
                           <div className="grid grid-cols-[minmax(0,6.25rem)_minmax(0,1fr)] gap-3">
                             <label className="block text-xs font-semibold"><span className="mb-1 block muted">Marks (max {selectedAssessment.maximum_marks})</span>{marksInput(student, "field w-full tabular-nums")}</label>
@@ -955,10 +954,9 @@ function ResultReportView() {
 
   return (
     <section className="space-y-5">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300">Assessment</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">Result Report</h1>
-        <button type="button" disabled={loading || reportLoading || !context} onClick={() => setReportReload((value) => value + 1)} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">Reload results</button>
+      <header className="page-header">
+        <h1 className="page-title">Result Report</h1>
+        <button type="button" disabled={loading || reportLoading || !context} onClick={() => setReportReload((value) => value + 1)} className="btn btn-secondary">Reload results</button>
       </header>
       {error && <div role="alert" className="notice notice-error p-4">{error}</div>}
       <div className="grid gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -967,25 +965,25 @@ function ResultReportView() {
       <p className="text-sm muted">Pass/fail and division are not shown because no school grading rules are configured. Rank is calculated among students with marks entered for each assessment.</p>
       <section className="card overflow-x-auto">
         {reportLoading ? <LoadingState variant="list" className="p-5 text-sm muted">Loading complete result data...</LoadingState> : error ? <p className="p-5 text-sm muted">No ranks are shown until the full selected report can be loaded.</p> : visibleRows.length === 0 ? (
-          <div className="p-8 text-center">
-            <h2 className="font-bold">No Results Yet</h2>
-            <p className="mt-1 text-sm muted">Results will appear after marks are entered for an exam or test.</p>
-            <Link href="/modules/exams" className="mt-4 inline-flex rounded-xl gradient px-4 py-2.5 text-sm font-bold">Open Exam / Marks</Link>
+          <div className="empty-state">
+            <h2 className="sr-only">No Results Yet</h2>
+            <p>Results will appear after marks are entered for an exam or test.</p>
+            <Link href="/modules/exams" className="btn btn-primary">Open Exam / Marks</Link>
           </div>
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[1100px] text-left text-sm">
+            <div className="hidden overflow-x-auto md:block" role="region" aria-label="Result report records" tabIndex={0}>
+              <table className="marks-table w-full min-w-[1100px] text-left text-sm">
                 <thead className="border-b border-[var(--border)] text-xs muted"><tr>{["Student", "Roll No.", "Admission No.", "Class", "Section", "Subject", "Exam", "Marks", "Maximum", "Percentage", "Rank"].map((heading) => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr></thead>
                 <tbody className="divide-y divide-[var(--border)]">
                   {visibleRows.map(({ assessment, mark, student, assignment, rank, percentage }) => (
                     <tr key={mark.id}>
                       <td className="p-3 font-semibold">{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}</td>
-                      <td className="p-3">{student.roll_no ?? "—"}</td>
-                      <td className="p-3">{student.admission_no ?? "—"}</td>
-                      <td className="p-3">{assignment?.class_name ?? classes.find((item) => item.id === assessment.class_id)?.name ?? "—"}</td>
-                      <td className="p-3">{assignment?.section_name ?? sections.find((item) => item.id === assessment.section_id)?.name ?? "—"}</td>
-                      <td className="p-3">{assignment?.subject_name ?? subjects.find((item) => item.id === assessment.subject_id)?.name ?? "—"}</td>
+                      <td className="p-3">{student.roll_no ?? "Not recorded"}</td>
+                      <td className="p-3">{student.admission_no ?? "Not recorded"}</td>
+                      <td className="p-3">{assignment?.class_name ?? classes.find((item) => item.id === assessment.class_id)?.name ?? "Not recorded"}</td>
+                      <td className="p-3">{assignment?.section_name ?? sections.find((item) => item.id === assessment.section_id)?.name ?? "Not recorded"}</td>
+                      <td className="p-3">{assignment?.subject_name ?? subjects.find((item) => item.id === assessment.subject_id)?.name ?? "Not recorded"}</td>
                       <td className="p-3">{assessment.name}</td>
                       <td className="p-3">{mark.marks_obtained}</td>
                       <td className="p-3">{assessment.maximum_marks}</td>
@@ -1001,12 +999,12 @@ function ResultReportView() {
                 <article key={mark.id} className="space-y-3 p-4">
                   <div>
                     <h3 className="font-bold">{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ")}</h3>
-                    <p className="mt-1 text-xs muted">Roll {student.roll_no ?? "—"} · Admission {student.admission_no ?? "—"} · {assessment.name}</p>
+                    <p className="mt-1 text-xs muted">Roll {student.roll_no ?? "Not recorded"} · Admission {student.admission_no ?? "Not recorded"} · {assessment.name}</p>
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
-                    <div><dt className="text-xs muted">Class</dt><dd className="mt-1">{assignment?.class_name ?? classes.find((item) => item.id === assessment.class_id)?.name ?? "—"}</dd></div>
-                    <div><dt className="text-xs muted">Section</dt><dd className="mt-1">{assignment?.section_name ?? sections.find((item) => item.id === assessment.section_id)?.name ?? "—"}</dd></div>
-                    <div><dt className="text-xs muted">Subject</dt><dd className="mt-1">{assignment?.subject_name ?? subjects.find((item) => item.id === assessment.subject_id)?.name ?? "—"}</dd></div>
+                    <div><dt className="text-xs muted">Class</dt><dd className="mt-1">{assignment?.class_name ?? classes.find((item) => item.id === assessment.class_id)?.name ?? "Not recorded"}</dd></div>
+                    <div><dt className="text-xs muted">Section</dt><dd className="mt-1">{assignment?.section_name ?? sections.find((item) => item.id === assessment.section_id)?.name ?? "Not recorded"}</dd></div>
+                    <div><dt className="text-xs muted">Subject</dt><dd className="mt-1">{assignment?.subject_name ?? subjects.find((item) => item.id === assessment.subject_id)?.name ?? "Not recorded"}</dd></div>
                     <div><dt className="text-xs muted">Marks</dt><dd className="mt-1">{mark.marks_obtained} / {assessment.maximum_marks}</dd></div>
                     <div><dt className="text-xs muted">Percentage</dt><dd className="mt-1">{percentage.toFixed(2)}%</dd></div>
                     <div><dt className="text-xs muted">Rank</dt><dd className="mt-1">{rank}</dd></div>
@@ -1144,8 +1142,7 @@ function ProfileView() {
   return (
     <section className="space-y-5">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300">Personal workspace</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">My Profile</h1>
+        <h1 className="page-title">My Profile</h1>
       </header>
       {error && <div role="alert" className="notice notice-error p-4">{error}</div>}
       {message && <div role="status" className="notice notice-success p-4">{message}</div>}
@@ -1155,12 +1152,12 @@ function ProfileView() {
         ) : (
           <>
             <div className="mb-5 flex items-center gap-3 border-b border-[var(--border)] pb-5">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl gradient text-white"><ShieldCheck size={22} /></div>
+              <div className="grid h-12 w-12 place-items-center rounded-[var(--radius)] bg-[var(--primary-soft)] text-[var(--primary)]"><ShieldCheck size={22} /></div>
               <div><h2 className="text-lg font-bold">{profile.full_name || "Teacher"}</h2><p className="text-sm muted">{profile.designation || "Teacher profile"}</p></div>
             </div>
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-widest muted">Personal Information</h2>
+            <h2 className="mb-3 section-title">Personal Information</h2>
             <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {details.map(([label, value]) => <div key={label}><dt className="text-xs muted">{label}</dt><dd className="mt-1 font-semibold">{value ?? "—"}</dd></div>)}
+              {details.map(([label, value]) => <div key={label}><dt className="text-xs muted">{label}</dt><dd className="mt-1 font-semibold">{value ?? "Not recorded"}</dd></div>)}
             </dl>
             <div className="mt-6 border-t border-[var(--border)] pt-4">
               <h2 className="font-bold">My Classes & Responsibilities</h2>
@@ -1177,7 +1174,7 @@ function ProfileView() {
             </div>
             <form onSubmit={savePhone} aria-label="Update teacher school contact" className="mt-5 flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-end">
               <label className="block flex-1 text-xs font-semibold"><span className="mb-2 block">Update phone number</span><input value={phone} disabled={savingPhone} onChange={(event) => setPhone(event.target.value)} maxLength={40} className="field" /></label>
-              <button disabled={savingPhone} className="rounded-xl gradient px-5 py-3 text-sm font-bold disabled:opacity-50">{savingPhone ? "Saving..." : "Save Phone"}</button>
+              <button disabled={savingPhone} className="btn btn-primary">{savingPhone ? "Saving..." : "Save Phone"}</button>
             </form>
             <p className="mt-3 text-xs muted">This updates your school contact only. Verified sign-in details are managed in account settings. Other profile fields require school administration.</p>
             <div className="mt-6 space-y-3 border-t border-[var(--border)] pt-5">

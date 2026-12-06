@@ -32,11 +32,11 @@ export default async function DashboardPage() {
           return (
             <AppShell key={user_id} role="admin" userId={user_id} overviewSchoolId={profile_school_id}>
               <div className="sms-dashboard">
-                <DashboardGreeting eyebrow="School administration" title="School Admin Dashboard"
+                <DashboardGreeting title="School Admin Dashboard"
                   description="Your school overview. Verify your authenticator to open records and manage the school."
                   href={dashboardStepUpPath} action="Unlock full workspace" />
                 <section aria-label="School overview" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {overviewMetrics.map(([key, label]) => <DashboardMetric key={key} label={label} value={data[key]} />)}
+                  {overviewMetrics.map(([key, label]) => <DashboardMetric key={key} label={label} value={data[key]} attention={key === "absent_today" && data[key] > 0} />)}
                 </section>
               </div>
             </AppShell>

@@ -38,7 +38,7 @@ function rpcError(error: { code?: string } | null, reading: boolean) {
   if (!error) return;
   if (["42501", "PGRST301", "PGRST302"].includes(error.code ?? "")) throw new LateAlertSettingsError("Current School Admin or Principal authenticator verification is required. Reopen settings after verification.", "access");
   if (["PT409", "40001"].includes(error.code ?? "")) throw new LateAlertSettingsError("Late alert settings changed. Reload the saved policy before editing again.", "conflict");
-  if (error.code === "22023") throw new LateAlertSettingsError("Choose a valid alert setting and a 5–300 character reason.", "validation");
+  if (error.code === "22023") throw new LateAlertSettingsError("Choose a valid alert setting and a 5 to 300 character reason.", "validation");
   throw new LateAlertSettingsError(reading ? "Late alert settings could not be loaded. Retry the access check." : "The alert policy save is unconfirmed. Retry the same frozen request to confirm its outcome.");
 }
 export async function loadSchoolLateAlertSettings(client: SupabaseClient, userId: string, schoolId: string, signal: AbortSignal) {
@@ -50,7 +50,7 @@ export async function loadSchoolLateAlertSettings(client: SupabaseClient, userId
 }
 export async function saveSchoolLateAlertSettings(client: SupabaseClient, userId: string, intent: SchoolLateAlertSettingsIntent, signal: AbortSignal) {
   if (!uuid(intent.schoolId) || !uuid(intent.requestId) || typeof intent.enabled !== "boolean" || !version(intent.expectedVersion) || intent.expectedVersion === Number.MAX_SAFE_INTEGER || typeof intent.reason !== "string" || !reason(intent.reason.trim())) {
-    throw new LateAlertSettingsError("Use a valid saved version, an alert choice and a 5–300 character reason.", "validation");
+    throw new LateAlertSettingsError("Use a valid saved version, an alert choice and a 5 to 300 character reason.", "validation");
   }
   const header = await authorization(client, userId, signal);
   const { data, error } = await client.rpc("set_school_late_alert_settings", { p_school_id: intent.schoolId, p_expected_version: intent.expectedVersion,

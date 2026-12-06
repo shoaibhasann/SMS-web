@@ -113,9 +113,9 @@ describe("family dashboard counts and failed reads", () => {
     render(<RoleDashboard role={role} schoolId="school" userId={`${role}-user`} />);
     expect(await screen.findAllByText("Class work could not be loaded. Refresh to try again.")).toHaveLength(2);
     const [logs, work] = ["Academic logs", "Homework & projects"];
-    expect(tile(logs).getByText("—")).toBeInTheDocument();
+    expect(tile(logs).getByText("Unavailable")).toBeInTheDocument();
     expect(tile(logs).getByText("Currently unavailable")).toBeInTheDocument();
-    expect(tile(work).getByText("—")).toBeInTheDocument();
+    expect(tile(work).getByText("Unavailable")).toBeInTheDocument();
     expect(tile(work).queryByText("0")).not.toBeInTheDocument();
     expect(screen.queryByText("No homework or activities have been shared for this class yet.")).not.toBeInTheDocument();
     expect(screen.queryByText("No missed academic work found.")).not.toBeInTheDocument();
@@ -125,7 +125,8 @@ describe("family dashboard counts and failed reads", () => {
     resolveQuery = (query) => query.table === "enrollments" ? failed : familyResult(query);
     render(<RoleDashboard role="student" schoolId="school" userId="student-user" />);
     expect(await screen.findAllByText("Class work could not be loaded. Refresh to try again.")).toHaveLength(2);
-    expect(screen.getAllByText("Unavailable")).toHaveLength(3);
+    const identity = screen.getByText("Roll No.", { selector: "dt" }).closest("dl")!;
+    expect(within(identity).getAllByText("Unavailable")).toHaveLength(3);
     for (const label of ["Roll No.", "Class", "Section"]) expect(screen.getByText(label, { selector: "dt" }).nextElementSibling).toHaveTextContent("Unavailable");
     expect(tile("Academic logs").getByText("Currently unavailable")).toBeInTheDocument();
   });
@@ -157,7 +158,7 @@ describe("teacher dashboard failed reads", () => {
     resolveQuery = (query) => query.table === "teacher_subject_assignments" ? failed : teacherResult(query);
     render(<RoleDashboard role="teacher" schoolId="school" userId="teacher-user" />);
     expect(await screen.findByText("Teacher assignments could not be loaded. Reload before recording attendance.")).toBeInTheDocument();
-    expect(tile("My Classes").getByText("—")).toBeInTheDocument();
+    expect(tile("My Classes").getByText("Unavailable")).toBeInTheDocument();
     expect(tile("My Classes").getByText("Currently unavailable")).toBeInTheDocument();
     expect(tile("My Classes").queryByText("0")).not.toBeInTheDocument();
   });
@@ -166,7 +167,7 @@ describe("teacher dashboard failed reads", () => {
     resolveQuery = (query) => query.table === "teacher_assessments" && query.filters["gte:assessment_date"] ? failed : teacherResult(query);
     render(<RoleDashboard role="teacher" schoolId="school" userId="teacher-user" />);
     expect(await screen.findByText("Upcoming tests could not be loaded.")).toBeInTheDocument();
-    expect(tile("Upcoming Tests").getByText("—")).toBeInTheDocument();
+    expect(tile("Upcoming Tests").getByText("Unavailable")).toBeInTheDocument();
     expect(tile("Upcoming Tests").getByText("Currently unavailable")).toBeInTheDocument();
     expect(screen.queryByText("No upcoming tests scheduled.")).not.toBeInTheDocument();
   });
@@ -213,7 +214,7 @@ describe("guardian wording on dashboards", () => {
     resolveQuery = familyResult;
     render(<RoleDashboard role="parent" schoolId="school" userId="parent-user" />);
     expect(await screen.findByRole("heading", { name: "Guardian Dashboard" })).toBeInTheDocument();
-    expect(screen.getByText("Guardian workspace")).toBeInTheDocument();
+    expect(screen.queryByText("Guardian workspace")).not.toBeInTheDocument();
     expect(screen.queryByText(/\bParents?\b/)).not.toBeInTheDocument();
   });
 

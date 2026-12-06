@@ -221,7 +221,7 @@ describe("student leave workspace", () => {
   it("paginates all saved history with a stable offset", async () => {
     const user = userEvent.setup(); fakeStore(Array.from({ length: 51 }, (_, index) => request({ id: requestId(index + 1), reason: `Saved request ${index + 1}` })));
     render(<StudentLeaveWorkspace role="parent" userId="guardian-a" />);
-    await screen.findByText("1–50 of 51 requests");
+    await screen.findByText("1 to 50 of 51 requests");
     await user.click(screen.getByRole("button", { name: "Next requests" }));
     await screen.findByText("Saved request 51");
     expect(screen.queryByText("Saved request 1")).not.toBeInTheDocument();

@@ -40,9 +40,9 @@ function periodExplanation(period: AttendanceSummaryPeriod) {
 function PeriodCard({ title, period }: { title: string; period: AttendanceSummaryPeriod }) {
   return <article className="min-w-0 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4 sm:p-5" aria-label={title}>
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-semibold">{title}</h3>
-      {period.from && period.to && <p className="mt-1 text-xs leading-5 muted">{dateLabel(period.from)} – {dateLabel(period.to)}</p>}</div>
+      {period.from && period.to && <p className="mt-1 text-xs leading-5 muted">{dateLabel(period.from)} to {dateLabel(period.to)}</p>}</div>
       <span className={`rounded-full px-3 py-1 text-xs font-semibold ${period.state === "complete" ? "bg-[var(--primary)]/10 text-[var(--primary)]" : "border border-[var(--border)] muted"}`}>{stateLabel[period.state]}</span></div>
-    <div><p className="text-3xl font-bold tabular-nums tracking-tight sm:text-4xl">{period.percentage === null ? "—" : `${number.format(period.percentage)}%`}</p>
+    <div><p className="text-3xl font-bold tabular-nums tracking-tight sm:text-4xl">{period.percentage === null ? "Not available" : `${number.format(period.percentage)}%`}</p>
       <p className="mt-2 text-xs leading-5 muted">{periodExplanation(period)}</p></div>
     {period.from !== null && period.to !== null && <><dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
       {[["Working days", period.working_days], ["Closed days excluded", period.closed_days], ["Earned days", period.earned_days], ["Unmarked days", period.unmarked_days]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="leading-5 muted">{label}</dt><dd className="mt-0.5 text-base font-semibold tabular-nums">{number.format(Number(value))}</dd></div>)}

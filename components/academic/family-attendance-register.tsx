@@ -61,8 +61,8 @@ export function FamilyAttendanceRegister({ role, userId, initialChildId }: {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-3xl font-black">Attendance</h1>
-        <p className="mt-2 text-sm muted">{role === "parent"
+        <h1 className="page-title">Attendance</h1>
+        <p className="page-description">{role === "parent"
           ? "View the attendance history for your linked children."
           : "View your recorded attendance by date."}</p>
         {role === "parent" && <Link href={guardianContactPath}
@@ -119,10 +119,12 @@ function StudentHistory({ client, student }: { client: Client; student: FamilySt
 
   return (
     <section className="card overflow-hidden" aria-busy={!history}>
-      <header className="border-b border-[var(--border)] p-4">
-        <h2 className="font-bold">Attendance history</h2>
-        <p className="mt-1 text-sm muted">{studentName(student)} · {student.admission_no}</p>
-        <p className="mt-1 text-xs leading-5 muted">Saved records across all academic years. Use the official report above for the selected year.</p>
+      <header className="panel-header">
+        <div>
+          <h2 className="section-title">Attendance history</h2>
+          <p className="mt-1 text-sm muted">{studentName(student)} · {student.admission_no}</p>
+          <p className="mt-1 text-[13px] leading-5 muted">Saved records across all academic years. Use the official report above for the selected year.</p>
+        </div>
       </header>
       {!history ? <LoadingState variant="list" className="p-4 text-sm muted">Loading attendance…</LoadingState>
         : history.error ? (
@@ -131,24 +133,30 @@ function StudentHistory({ client, student }: { client: Client; student: FamilySt
             <button type="button" className={buttonClass} onClick={() => setAttempt((value) => value + 1)}>Retry history</button>
           </div>
         ) : history.rows.length ? (
-          <table aria-label="Attendance history" className="w-full text-left text-sm">
-            <thead className="bg-[var(--surface-2)] muted">
-              <tr><th scope="col" className="px-4 py-3">Date</th><th scope="col" className="px-4 py-3">Status</th></tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border)]">
-              {history.rows.map((row) => (
-                <tr key={row.attendance_date}>
-                  <td className="px-4 py-3"><time dateTime={row.attendance_date}>{dateFormat.format(new Date(`${row.attendance_date}T00:00:00Z`))}</time></td>
-                  <td className="px-4 py-3 font-semibold">{attendanceLabels[row.status] ?? row.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Attendance history rows">
+            <table aria-label="Attendance history" className="w-full text-left text-sm">
+              <thead>
+                <tr><th scope="col" className="px-4">Date</th><th scope="col" className="px-4">Status</th></tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {history.rows.map((row) => (
+                  <tr key={row.attendance_date}>
+                    <td className="px-4"><time dateTime={row.attendance_date}>{dateFormat.format(new Date(`${row.attendance_date}T00:00:00Z`))}</time></td>
+                    <td className="px-4">
+                      <span className={`badge ${row.status === "present" ? "text-success" : row.status === "absent" ? "text-danger" : row.status === "late" ? "text-warning" : ""}`}>
+                        {attendanceLabels[row.status] ?? row.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : <p className="p-4 text-sm muted">{page ? "No attendance records on this page." : "No attendance records available."}</p>}
       {history && (page > 0 || history.count > pageSize) && (
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] p-4">
           <p className="text-sm muted">{history.rows.length
-            ? `Showing ${offset + 1}–${offset + history.rows.length} of ${history.count} records`
+            ? `Showing ${offset + 1} to ${offset + history.rows.length} of ${history.count} records`
             : `Page ${page + 1}`}</p>
           <div className="flex gap-2">
             <button type="button" className={buttonClass} disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</button>

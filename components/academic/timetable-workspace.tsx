@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CalendarClock, Pencil, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { Pencil, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { loadFamilyStudents, rememberFamilyChild, restoreFamilyChild, type FamilyStudent } from "@/lib/attendance/family";
 import { loadSchoolManagementAccess } from "@/lib/attendance/repository";
 import { studentName } from "@/lib/attendance/types";
@@ -19,7 +19,7 @@ type Load<T> = { data: T; error?: never } | { data?: never; error: string };
 type Notice = { text: string; error?: boolean };
 type Access = Awaited<ReturnType<typeof loadSchoolManagementAccess>>;
 const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50";
-const primary = `${button} border-transparent bg-[var(--primary)] text-white dark:text-slate-950`;
+const primary = "btn btn-primary";
 const label = "min-w-0 space-y-2 text-sm font-semibold";
 const errorText = (error: unknown, fallback: string) => error instanceof TimetableError ? error.message : fallback;
 
@@ -44,9 +44,9 @@ function TimetableSession({ role, userId }: { role: Role; userId: string }) {
     return () => subscription.unsubscribe();
   }, [client, userId]);
   return <div className="space-y-6">
-    <header><p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-blue-700 dark:text-blue-300"><CalendarClock size={15} aria-hidden="true" /> School week</p>
-      <h1 className="mt-2 text-3xl font-black tracking-tight">Timetable</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed muted">{office
+    <header>
+      <h1 className="page-title">Timetable</h1>
+      <p className="page-description max-w-2xl">{office
         ? "Plan class periods with eligible teachers. Saved changes are shared immediately with the permitted class and teacher."
         : "Your weekly school schedule, with subjects, teachers and school times in IST."}</p></header>
     {sessionChanged ? <p role="alert" className="card p-5 text-sm text-red-700 dark:text-red-300">Your sign-in changed. Reload this page to verify timetable access.</p>
@@ -329,7 +329,7 @@ function SchedulePanel({ result, onRefresh, office = false, saving = false, onEd
             .sort((a, b) => (a.start_time ?? "99").localeCompare(b.start_time ?? "99") || a.period_no - b.period_no || a.id.localeCompare(b.id));
           return !rows.length ? null : <section className="card overflow-hidden" key={day} aria-label={`${name} periods`}><h3 className="border-b border-[var(--border)] px-5 py-4 font-bold">{name}</h3>
             <ul className="divide-y divide-[var(--border)]">{rows.map((row) => <li key={row.id} className="space-y-3 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-bold">{formatTimetableTime(row.start_time)} – {formatTimetableTime(row.end_time)}</p><span className="rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold">Period {row.period_no}</span></div>
+              <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-bold">{formatTimetableTime(row.start_time)} to {formatTimetableTime(row.end_time)}</p><span className="rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold">Period {row.period_no}</span></div>
               <div className="min-w-0"><p className="break-words font-semibold">{row.subject_name ?? "Subject needs setup"}</p><p className="mt-1 break-words text-sm muted">{row.teacher_name ?? "Teacher needs setup"}</p><p className="mt-1 break-words text-xs muted">{row.class_name} / {row.section_name ?? "Whole class"}{row.room && ` · ${row.room}`}</p></div>
               {row.needs_attention && <p className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">Needs attention: verify the teaching assignment and times before sharing. This row is hidden from family and teacher views.</p>}
               {office && <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={saving} aria-label={`Edit ${name} period ${row.period_no} ${row.section_name ?? "whole class"}`} onClick={() => onEdit?.(row)}><Pencil size={15} aria-hidden="true" />Edit</button><button type="button" className={`${button} text-red-700 dark:text-red-300`} disabled={saving} aria-label={`Remove ${name} period ${row.period_no} ${row.section_name ?? "whole class"}`} onClick={() => onRemove?.(row)}><Trash2 size={15} aria-hidden="true" />Remove</button></div>}

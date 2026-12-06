@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RefreshCw, WalletCards } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { loadFamilyStudents, rememberFamilyChild, restoreFamilyChild, type FamilyStudent } from "@/lib/attendance/family";
 import { studentName } from "@/lib/attendance/types";
@@ -43,8 +43,8 @@ export function FamilyAdvanceCredit({ role, userId }: { role: "parent" | "studen
   }, [attempt, client, role, sessionChanged, userId]);
   const student = students?.find((item) => item.id === selectedId);
   return <div className="space-y-5">
-    <header><p className="mb-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300"><WalletCards size={15} aria-hidden="true" /> School advance account</p>
-      <h1 className="text-3xl font-black">Advance credit</h1><p className="mt-2 max-w-2xl text-sm muted">See retained advance funds, fee applications and refunds recorded by the school. Advance stays separate from unpaid fees until the office applies it.</p></header>
+    <header>
+      <h1 className="page-title">Advance credit</h1><p className="max-w-2xl page-description">See retained advance funds, fee applications and refunds recorded by the school. Advance stays separate from unpaid fees until the office applies it.</p></header>
     {sessionChanged ? <p role="alert" className="card p-5 text-sm text-red-700 dark:text-red-300">Your sign-in changed. Reload to verify advance account access.</p>
       : accessError ? <div className="card space-y-3 p-5"><p role="alert" className="text-sm text-red-700 dark:text-red-300">The students linked to this account could not be verified.</p><button type="button" className={buttonClass} onClick={() => { setAccessError(false); setAttempt((value) => value + 1); }}>Retry access check</button></div>
         : !students ? <LoadingState variant="form" className="text-sm muted">Checking advance account access…</LoadingState>

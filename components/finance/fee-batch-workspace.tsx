@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CheckCircle2, FileSpreadsheet, Layers3, RefreshCw, ShieldCheck } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, RefreshCw, ShieldCheck } from "lucide-react";
 import { readPages } from "@/lib/attendance/repository";
 import { schoolDate } from "@/lib/attendance/types";
 import {
@@ -39,7 +39,7 @@ type Props = {
 
 const pageSize = 40;
 const buttonClass = "min-h-11 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50";
-const primaryClass = "min-h-11 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50";
+const primaryClass = "btn btn-primary";
 const postedDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const openingBalanceGuidance = "Import only outstanding debt not already recorded in this ERP. Reconcile this file against the existing ledger before posting.";
@@ -314,8 +314,7 @@ function ScopedFeeBatchWorkspace({ client, schoolId, academicYearId, userId, str
     <section aria-label="Bulk fee posting" className="card overflow-hidden">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] p-5 sm:p-6">
         <div className="max-w-2xl">
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300"><Layers3 size={15} aria-hidden="true" /> Fee preparation</div>
-          <h2 className="text-xl font-bold">Bulk demands &amp; opening balances</h2>
+          <h2 className="section-title">Bulk demands &amp; opening balances</h2>
           <p className="mt-2 text-sm muted">Preview the complete batch, check existing records, then confirm the new debt to post.</p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-800 dark:text-blue-200"><ShieldCheck size={14} aria-hidden="true" /> Review before posting</span>
@@ -384,10 +383,10 @@ function ScopedFeeBatchWorkspace({ client, schoolId, academicYearId, userId, str
           <div role="region" aria-label="Reviewed fee rows" tabIndex={0} className="max-h-96 overflow-y-auto rounded-xl border border-[var(--border)]">
             <ul className="divide-y divide-[var(--border)]">{visibleRows.map((row) => <li key={row.row_number} className="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               <div className="min-w-0"><p className="break-words text-sm font-semibold">{row.student_name || "Unmatched student"}</p><p className="mt-1 break-words text-xs muted">Row {row.row_number} · {row.admission_no || "No admission number"}{row.class_name && ` · ${row.class_name}`}{row.section_name && ` / ${row.section_name}`}</p>{row.message && <p className={`mt-1 break-words text-sm ${row.status === "error" ? "text-red-700 dark:text-red-300" : "muted"}`}>{row.message}</p>}</div>
-              <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:justify-start sm:flex-col"><p className="text-sm font-bold tabular-nums">{row.amount === null ? "Invalid amount" : formatFeeMoney(row.amount)}</p><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.status === "ready" ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200" : row.status === "existing" ? "bg-blue-500/10 text-blue-800 dark:text-blue-200" : "bg-red-500/10 text-red-800 dark:text-red-200"}`}>{row.status === "ready" ? "Ready" : row.status === "existing" ? "Already issued" : "Needs correction"}</span></div>
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:justify-start sm:flex-col"><p className="text-sm font-bold tabular-nums">{row.amount === null ? "Invalid amount" : formatFeeMoney(row.amount)}</p><span className={`badge ${row.status === "ready" ? "text-success" : row.status === "existing" ? "" : "text-danger"}`}>{row.status === "ready" ? "Ready" : row.status === "existing" ? "Already issued" : "Needs correction"}</span></div>
             </li>)}</ul>
           </div>
-          {rows.length > pageSize && <div className="flex flex-wrap items-center gap-2 text-sm"><button type="button" disabled={previewPage === 0} className={buttonClass} onClick={() => setPreviewPage((value) => value - 1)}>Previous preview rows</button><span className="muted">Rows {previewPage * pageSize + 1}–{Math.min((previewPage + 1) * pageSize, rows.length)} of {rows.length}</span><button type="button" disabled={(previewPage + 1) * pageSize >= rows.length} className={buttonClass} onClick={() => setPreviewPage((value) => value + 1)}>Next preview rows</button></div>}
+          {rows.length > pageSize && <div className="flex flex-wrap items-center gap-2 text-sm"><button type="button" disabled={previewPage === 0} className={buttonClass} onClick={() => setPreviewPage((value) => value - 1)}>Previous preview rows</button><span className="muted">Rows {previewPage * pageSize + 1} to {Math.min((previewPage + 1) * pageSize, rows.length)} of {rows.length}</span><button type="button" disabled={(previewPage + 1) * pageSize >= rows.length} className={buttonClass} onClick={() => setPreviewPage((value) => value + 1)}>Next preview rows</button></div>}
           {!attempt && !confirming && <button type="button" disabled={locked || !reviewed.result.can_post || summary.ready_count === 0} className={primaryClass} onClick={() => { setConfirming(true); setChecked(false); }}>Review posting</button>}
           {!attempt && confirming && <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p className="text-sm font-semibold">Post {summary.ready_count} new {reviewed.kind === "opening" ? "opening balances" : "fee demands"} totalling {formatFeeMoney(summary.ready_amount)}?</p><p className="text-sm muted">This records outstanding debt. Payments remain a separate office action. Existing charges will not be replaced.</p>{reviewed.kind === "opening" && <p className="text-sm font-semibold">{openingBalanceGuidance}</p>}<label className="flex min-h-11 items-start gap-2 text-sm"><input ref={confirmCheckbox} type="checkbox" className="mt-1" checked={checked} onChange={(event) => setChecked(event.target.checked)} /><span>I checked the complete preview and the source amounts.</span></label><div className="flex flex-wrap gap-2"><button type="button" disabled={locked || !checked} className={primaryClass} onClick={() => void post()}>{posting ? "Posting batch…" : "Confirm fee batch posting"}</button><button type="button" disabled={posting} className={buttonClass} onClick={() => { setConfirming(false); setChecked(false); }}>Back to preview</button></div></div>}
         </section>}

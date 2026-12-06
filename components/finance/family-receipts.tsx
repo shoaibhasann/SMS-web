@@ -44,8 +44,8 @@ export function FamilyReceipts({ role, userId }: { role: "student" | "parent"; u
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-3xl font-black">Fee receipts</h1>
-        <p className="mt-2 text-sm muted">{role === "parent"
+        <h1 className="page-title">Fee receipts</h1>
+        <p className="page-description">{role === "parent"
           ? "View recorded payments for your linked children."
           : "View your recorded payments."}</p>
       </header>
@@ -116,7 +116,7 @@ function ReceiptHistory({ client, student }: { client: ReturnType<typeof createC
           <ul aria-label="Receipt history" className="divide-y divide-[var(--border)]">
             {view.rows.map((row) => (
               <li key={row.id} className="px-4 py-4">
-                {row.fee_name && <p className="mb-2 text-sm font-semibold break-words">{row.fee_name} · {formatFeeBillingPeriod(row.billing_period ?? null)}</p>}
+                {row.fee_name && <p className="mb-2 text-sm font-semibold break-words">{row.fee_name} · {row.billing_period ? formatFeeBillingPeriod(row.billing_period) : "Not recorded"}</p>}
                 <FamilyReceiptDetails receipt={row} />
               </li>
             ))}

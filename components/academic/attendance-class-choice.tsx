@@ -22,12 +22,12 @@ export function AttendanceClassPicker({ options, value, disabled = false, onChan
       {options.map((option) => {
         const checked = option.id === value;
         return (
-          <label key={option.id} className={`inline-flex min-h-11 cursor-pointer flex-col justify-center rounded-xl border px-4 py-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-600 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${checked
-            ? "gradient border-transparent" : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}>
+          <label key={option.id} className={`inline-flex min-h-11 cursor-pointer flex-col justify-center rounded-[var(--radius-sm)] border px-4 py-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--primary)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${checked
+            ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}>
             <input type="radio" name="attendance-class" value={option.id} checked={checked} disabled={disabled}
               onChange={() => onChange(option.id)} className="sr-only" />
             <span className="font-bold">{option.label}</span>
-            <span className={`text-xs ${checked ? "text-white/85" : "muted"}`}>{duty(option.coverage)}</span>
+            <span className="text-xs muted">{duty(option.coverage)}</span>
           </label>
         );
       })}

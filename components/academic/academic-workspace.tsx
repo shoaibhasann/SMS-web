@@ -443,7 +443,7 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
       matchesAcademicScope(item, log),
     );
     if (assignment) setSelectedAssignmentId(assignment.id);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
 
   const deleteLog = async (log: AcademicLogRecord) => {
@@ -504,10 +504,10 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
       });
       if (publish) {
         setStatus("published");
-        setMessage("Published — visible to students and guardians.");
+        setMessage("Published. Visible to students and guardians.");
       } else {
         setStatus(status);
-        setMessage(status === "published" ? "Published academic log updated." : "Draft saved — visible only to you.");
+        setMessage(status === "published" ? "Published academic log updated." : "Draft saved. Visible only to you.");
       }
       // A page left open past midnight IST must not keep yesterday for the next new log.
       if (!editingLogId) setDate(schoolDate());
@@ -573,7 +573,7 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
             <LoadingState variant="list" className="text-sm muted">Loading your academic workspace...</LoadingState>
           ) : (
             <>
-              <h1 className="text-xl font-bold">Academic workspace could not load</h1>
+              <h1 className="page-title">Academic workspace could not load</h1>
               <p role="alert" className="mt-2 text-sm text-danger">{errorMessage}</p>
             </>
           )}
@@ -585,22 +585,21 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
   return (
     <AppShell role={role}>
       <div className="space-y-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <header className="page-header">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300">Academic Work Engine</div>
-            <h1 className="mt-1 text-2xl font-black sm:text-3xl">{title}</h1>
-            <p className="mt-1 text-sm muted">
+            <h1 className="page-title">{title}</h1>
+            <p className="page-description">
               {isTeacher
                 ? "Daily Academic Log is the single source. Edit related work from its original log."
                 : "Published academic work for your permitted classes and students."}
             </p>
           </div>
           {isTeacher && (
-            <Link href="/modules/teacher-assignments" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold">
+            <Link href="/modules/teacher-assignments" className="btn btn-secondary">
               View Teaching Assignments <ArrowRight size={16} />
             </Link>
           )}
-        </div>
+        </header>
 
         {isTeacher && <button type="button" disabled={saving || loading} onClick={() => { setLoading(true); setLogs([]); setActivities([]); resetForm(); setMessage(""); setErrorMessage(""); void loadWorkspace(); }} className="min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">Refresh teaching access</button>}
         {message && <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-success">{message}</div>}
@@ -637,7 +636,7 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
                     }}
                     className={`rounded-2xl border p-4 text-left ${selectedAssignmentId === assignment.id ? "border-blue-500 bg-blue-500/5" : "border-[var(--border)]"}`}
                   >
-                    <div className="text-xs muted">{assignment.class_name} — {assignment.section_name}</div>
+                    <div className="text-xs muted">{assignment.class_name}, {assignment.section_name}</div>
                     <div className="mt-1 font-bold">{assignment.subject_name}</div>
                     {assignment.is_class_teacher && <div className="mt-2 text-xs font-semibold text-success">Class Teacher</div>}
                   </button>
@@ -656,7 +655,7 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <label><span className="mb-2 block text-sm font-semibold">Date</span><input type="date" disabled={Boolean(editingLogId) || saving} value={date} onChange={(event) => setDate(event.target.value)} className="field" /></label>
-              <label><span className="mb-2 block text-sm font-semibold">Class / Section / Subject</span><select disabled={Boolean(editingLogId) || saving} value={selectedAssignmentId} onChange={(event) => { setSelectedAssignmentId(event.target.value); if (editingLogId) resetForm(); }} className="field">{assignments.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.class_name} — {assignment.section_name} — {assignment.subject_name}</option>)}</select></label>
+              <label><span className="mb-2 block text-sm font-semibold">Class / Section / Subject</span><select disabled={Boolean(editingLogId) || saving} value={selectedAssignmentId} onChange={(event) => { setSelectedAssignmentId(event.target.value); if (editingLogId) resetForm(); }} className="field">{assignments.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.class_name}, {assignment.section_name}, {assignment.subject_name}</option>)}</select></label>
             </div>
             {editingLogId && <p className="mt-3 text-sm muted">To use another date, class or subject, start a new log.</p>}
             {selectedAssignment && <p className="mt-3 text-sm muted">{selectedAssignment.class_name} · Section {selectedAssignment.section_name} · {selectedAssignment.subject_name}</p>}
@@ -670,7 +669,7 @@ function AcademicWorkspaceView({ module, scopedRole }: { module: string; scopedR
             <label className="mt-5 block"><span className="mb-2 block text-sm font-semibold">Teacher Remark</span><textarea value={remark} onChange={(event) => setRemark(event.target.value)} rows={3} className="field" /></label>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <button type="button" disabled={saving || !selectedAssignment} onClick={() => void save(false)} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-bold disabled:opacity-50"><Save size={16} />{saving ? "Saving..." : editingLogId && status === "published" ? "Save Changes" : "Save Draft"}</button>
-              {status !== "published" && <button type="button" disabled={saving || !selectedAssignment} onClick={() => void save(true)} className="inline-flex items-center gap-2 rounded-xl gradient px-5 py-3 text-sm font-bold disabled:opacity-50"><Send size={16} />{saving ? "Publishing..." : "Publish for Student/Guardian"}</button>}
+              {status !== "published" && <button type="button" disabled={saving || !selectedAssignment} onClick={() => void save(true)} className="btn btn-primary"><Send size={16} />{saving ? "Publishing..." : "Publish for Student/Guardian"}</button>}
               <LogStatus status={status} />
             </div>
             </fieldset>

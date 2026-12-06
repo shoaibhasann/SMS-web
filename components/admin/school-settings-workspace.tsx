@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Building2, CheckCircle2, CircleAlert, History, RefreshCw, Save, ShieldCheck } from "lucide-react";
+import { Building2, CheckCircle2, CircleAlert, History, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { loadSchoolManagementAccess } from "@/lib/attendance/repository";
 import { createClient } from "@/lib/supabase/client";
@@ -15,7 +15,7 @@ import { loadSchoolSettings, saveSchoolSettings, schoolBoards, schoolDetails, Sc
   type SchoolDetails, type SchoolSettings, type SchoolSettingsIntent } from "@/lib/admin/school-settings";
 
 const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold transition hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-const primary = `${button} border-transparent bg-[var(--primary)] text-white hover:brightness-95 dark:text-[var(--bg)]`;
+const primary = "btn btn-primary";
 const formatDate = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
 const fieldLabels: Record<keyof SchoolDetails, string> = { name: "School name", board: "Education board", affiliation_no: "Affiliation number",
   address: "School address", city: "City", state: "State", pincode: "PIN code", phone: "School phone", email: "School email", website: "School website" };
@@ -59,12 +59,15 @@ function OwnSchoolSettings({ userId, profileOnly }: { userId: string; profileOnl
 
   const selected = access?.schools.find((school) => school.id === schoolId) ?? (access?.schools.length === 1 ? access.schools[0] : undefined);
   return <div className="mx-auto max-w-6xl space-y-5">
-    <header className="flex items-start gap-3">
-      <div className="rounded-2xl bg-[var(--surface-2)] p-3 text-[var(--primary)]"><Building2 size={24} aria-hidden="true" /></div>
-      <div><p className="text-xs font-semibold uppercase tracking-wider muted">School workspace</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{profileOnly ? "School profile" : "School settings"}</h1>
-        <p className="mt-2 text-sm leading-6 muted">{profileOnly ? "View and manage your school’s contact and affiliation details." : "Keep your school details current and follow the connected setup steps."}</p>
-        {!profileOnly && <a href="#attendance-calendar" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline">Calendar &amp; daily attendance rules</a>}</div>
+    <header className="page-header">
+      <div className="flex items-start gap-3">
+        <div className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)] text-[var(--primary)]"><Building2 size={18} aria-hidden="true" /></div>
+        <div>
+          <h1 className="page-title">{profileOnly ? "School profile" : "School settings"}</h1>
+          <p className="page-description">{profileOnly ? "View and manage your school’s contact and affiliation details." : "Keep your school details current and follow the connected setup steps."}</p>
+        </div>
+      </div>
+      {!profileOnly && <a href="#attendance-calendar" className="btn btn-secondary">Calendar &amp; daily attendance rules</a>}
     </header>
     {sessionChanged ? <section className="card space-y-3 p-5"><p role="alert">Your sign-in changed. Reopen school settings after signing in.</p><Link href="/login" className={button}>Return to sign in</Link></section>
       : error ? <section className="card space-y-3 p-5"><p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>
@@ -134,7 +137,7 @@ function SchoolEditor({ client, schoolId, userId, onLock }: { client: Client; sc
     const details = schoolDetails(editor.details);
     const invalid = validateSchoolDetails(details);
     if (invalid || editor.reason.trim().length < 5 || editor.reason.trim().length > 300) {
-      setNotice({ text: invalid ?? "Add a change reason with 5–300 characters.", error: true }); return;
+      setNotice({ text: invalid ?? "Add a change reason with 5 to 300 characters.", error: true }); return;
     }
     const pending = intent ?? { schoolId, expectedRevision: editor.revision, requestId: crypto.randomUUID(), details, reason: editor.reason.trim() };
     setIntent(pending); setSaving(true); setNotice(undefined);
@@ -243,7 +246,7 @@ function SetupChecklist({ setup }: { setup: SchoolSettings["setup"] }) {
   return <section className="card min-w-0 overflow-hidden" aria-labelledby="school-setup-heading"><header className="border-b border-[var(--border)] p-5"><h2 id="school-setup-heading" className="text-lg font-semibold">Connected school setup</h2><p className="mt-2 text-sm leading-6 muted">Live records guide the next step. Each link opens the existing school workflow.</p></header>
     <ol className="divide-y divide-[var(--border)] px-5">{steps.map((step) => <li key={step.name} className="flex items-start gap-3 py-4">
       {step.good ? <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" /> : <CircleAlert size={20} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />}
-      <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{step.name}</h3><span className="text-[11px] font-semibold muted">{step.good ? "Records available" : "Needs review"}</span></div><p className="mt-1 text-xs leading-5 muted">{step.detail}</p><Link href={step.href} className="mt-1 inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open {step.name.toLowerCase()}<ArrowUpRight size={13} aria-hidden="true" /></Link></div>
+      <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{step.name}</h3><span className="text-[11px] font-semibold muted">{step.good ? "Records available" : "Needs review"}</span></div><p className="mt-1 text-xs leading-5 muted">{step.detail}</p><Link href={step.href} className="mt-1 inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open {step.name.toLowerCase()}</Link></div>
     </li>)}</ol>
     <footer className="space-y-2 border-t border-[var(--border)] bg-[var(--surface-2)] p-5 text-xs leading-5 muted"><p>These are setup signals for an existing school. They do not certify full onboarding, attendance policy or commercial readiness.</p><p>A new school and its first administrator must be provisioned by the platform operator.</p></footer>
   </section>;

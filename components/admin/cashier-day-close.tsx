@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { CalendarDays, CircleCheck, LockKeyhole, RefreshCw } from "lucide-react";
+import { CircleCheck, LockKeyhole, RefreshCw } from "lucide-react";
 import { schoolDate } from "@/lib/attendance/types";
 import type { createClient } from "@/lib/supabase/client";
 import { feeMoney, formatFeeMoney } from "@/lib/finance/fee-batches";
@@ -140,10 +140,7 @@ export function CashierDayClose({ schoolId, client }: { schoolId: string; client
     <section aria-labelledby="cashier-day-title" className="card overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] p-5 sm:p-6">
         <div>
-          <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">
-            <CalendarDays size={15} aria-hidden="true" /> Daily reconciliation
-          </div>
-          <h2 id="cashier-day-title" className="text-xl font-bold">Cashier day close</h2>
+          <h2 id="cashier-day-title" className="section-title">Cashier day close</h2>
           <p className="mt-1 max-w-xl text-sm muted">Review fee and advance receipts, recorded offline refunds and entry corrections. Compare net recorded cash with cash on hand. Applying credit and reserving refunds do not move money. Business dates use IST.</p>
         </div>
         {snapshot && (
@@ -233,7 +230,7 @@ export function CashierDayClose({ schoolId, client }: { schoolId: string; client
                 Closing locks receipts, offline payouts and reversal entries for this date. New entries for this date will be refused. Credit applications and refund reservations are not cash movements.
               </p>}
               <div className="flex flex-wrap gap-2">
-                <button type="submit" disabled={saving || !canClose} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+                <button type="submit" disabled={saving || !canClose} className="btn btn-primary">
                   <LockKeyhole size={15} aria-hidden="true" /> {saving ? "Closing day…" : confirming ? "Confirm day close" : "Review and close day"}
                 </button>
                 {confirming && <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">Edit cash count</button>}

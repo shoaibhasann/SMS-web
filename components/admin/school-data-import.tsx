@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FileDown, FileUp } from "lucide-react";
+import { FileDown, FileUp } from "lucide-react";
 import { academicCsvTemplates } from "@/lib/admin/academic-setup-csv";
 import { assignmentCsvTemplate } from "@/lib/assignments/csv";
 import { historicalCalendarCsvHeader } from "@/lib/attendance/historical-calendar-csv";
@@ -50,7 +50,7 @@ export function SchoolDataImport({ school }: { school: { id: string; name: strin
                 <h3 className="text-sm font-semibold">{step.name}</h3>
                 <p className="mt-1 text-sm leading-5 muted">{step.detail}</p>
                 <div className="mt-1 flex flex-wrap gap-x-1">
-                  <Link href={step.href} prefetch={false} className={action}>Open {step.name.toLowerCase()}<ArrowUpRight size={14} aria-hidden="true" /></Link>
+                  <Link href={step.href} prefetch={false} className={action}>Open {step.name.toLowerCase()}</Link>
                   {step.templates.map(({ name, filename, csv }) => (
                     <a className={action} key={filename} download={filename} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>
                       <FileDown size={14} aria-hidden="true" />{name} CSV template

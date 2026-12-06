@@ -161,7 +161,7 @@ export function StudentHomeworkSubmission({ scope, userId, maxMarks }: { scope: 
             <p className="text-xs muted">PDF, JPG or PNG · up to 10 MiB. Attachments stay private and cannot be replaced after submission.</p>
             {file && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="min-w-0 break-all">{uploaded ? "Uploaded and ready to submit" : "Selected"}: {file.name}</span><button type="button" className={action} disabled={Boolean(phase)} onClick={() => void removeSelected()}>{phase === "removing" ? "Removing attachment…" : "Remove selected attachment"}</button></div>}
           </div>}
-          {graded ? <p className="text-sm muted">This submission has been graded and is read-only.</p> : <button type="submit" className={`${action} bg-blue-700 text-white`} disabled={Boolean(phase) || loading || snapshot === undefined || conflict || (!response.trim() && !file && !uploaded && !snapshot?.file_path)}>{phase === "uploading" ? "Uploading attachment…" : phase === "submitting" ? "Submitting homework…" : snapshot ? "Update submission" : "Submit homework"}</button>}
+          {graded ? <p className="text-sm muted">This submission has been graded and is read-only.</p> : <button type="submit" className="btn btn-primary" disabled={Boolean(phase) || loading || snapshot === undefined || conflict || (!response.trim() && !file && !uploaded && !snapshot?.file_path)}>{phase === "uploading" ? "Uploading attachment…" : phase === "submitting" ? "Submitting homework…" : snapshot ? "Update submission" : "Submit homework"}</button>}
         </form>
       </>}
     </div>}

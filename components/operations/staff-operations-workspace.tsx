@@ -62,8 +62,8 @@ export function StaffOperationsWorkspace({ module, role, userId }: Props) {
     ?? (access?.schools?.length === 1 ? access.schools[0].id : null);
   return <div className="space-y-5">
     <header className="flex items-start gap-3"><Icon size={25} aria-hidden="true" className="mt-1 shrink-0 text-[var(--primary)]" />
-      <div><h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
-        <p className="mt-2 text-sm muted">{module === "hr-payroll" ? "Manage staff records and monthly payroll." : teacher ? "Request time off and track decisions." : "Review staff time-off requests for your school."}</p></div>
+      <div><h1 className="page-title">{title}</h1>
+        <p className="page-description">{module === "hr-payroll" ? "Manage staff records and monthly payroll." : teacher ? "Request time off and track decisions." : "Review staff time-off requests for your school."}</p></div>
     </header>
     {identityChanged ? <p role="alert" className="card p-5">Your sign-in changed. Reopen this page to verify access.</p>
       : access?.error ? <div className="card space-y-3 p-5"><p role="alert">{access.error}</p>
@@ -127,7 +127,7 @@ function StaffRecords({ client, schoolId, userId, mode, onLock }: Scope & { mode
         {schoolId === null && <button type="button" className="btn btn-primary" onClick={() => setEditor({ kind: "leave" })}>Request leave</button>}</div>
       <Rows<Leave> key={revision} client={client} rpc="list_school_staff_leave" schoolId={schoolId} empty="No staff leave requests yet." render={leave => <>
         <div className="min-w-0"><h3 className="font-semibold capitalize">{schoolId && `${leave.full_name} · `}{label(leave.leave_type)}</h3>
-          <p className="mt-1 text-sm muted">{date.format(new Date(leave.from_date))} – {date.format(new Date(leave.to_date))}</p>
+          <p className="mt-1 text-sm muted">{date.format(new Date(leave.from_date))} to {date.format(new Date(leave.to_date))}</p>
           {leave.reason && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{leave.reason}</p>}
           {leave.review_note && <p className="mt-2 whitespace-pre-wrap break-words text-sm muted">{leave.review_note}</p>}
         </div>
@@ -282,7 +282,7 @@ function EditorFields({ editor }: { editor: Editor }) {
       <Field title="Reason"><textarea name="reason" className="field" maxLength={1000} rows={3} required /></Field>
     </>;
     case "decision": return <>
-      <p className="text-sm">{editor.leave.full_name} · {date.format(new Date(editor.leave.from_date))} – {date.format(new Date(editor.leave.to_date))}</p>
+      <p className="text-sm">{editor.leave.full_name} · {date.format(new Date(editor.leave.from_date))} to {date.format(new Date(editor.leave.to_date))}</p>
       {editor.status !== "cancelled" && <Field title={editor.status === "rejected" ? "Reason for rejection" : "Approval note (optional)"}><textarea name="note" className="field" maxLength={1000} rows={3} required={editor.status === "rejected"} /></Field>}
     </>;
   }

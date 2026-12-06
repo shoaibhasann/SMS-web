@@ -60,11 +60,12 @@ export function AdminAttendanceWorkspace({ principal = false }: { principal?: bo
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-[var(--primary)]">School administration</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">Attendance</h1>
-        <p className="mt-2 text-sm muted">Record current attendance or view saved registers from earlier academic years.</p>
-        <Link href="/modules/reports" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">Official class and school reports</Link>
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Attendance</h1>
+          <p className="page-description">Record current attendance or view saved registers from earlier academic years.</p>
+        </div>
+        <Link href="/modules/reports" className="btn btn-secondary">Official class and school reports</Link>
       </header>
       {!access ? <LoadingState variant="form" className="text-sm muted">Checking attendance access…</LoadingState>
         : !access.data ? (
@@ -85,7 +86,7 @@ export function AdminAttendanceWorkspace({ principal = false }: { principal?: bo
                 {schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
               </select>
             </label>
-            {schoolId && <div role="group" aria-label="Attendance workspace" className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1"><SlidingIndicator className="rounded-lg bg-[var(--primary)]" />
+            {schoolId && <div role="group" aria-label="Attendance workspace" className="page-tabs inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1"><SlidingIndicator className="rounded-lg bg-[var(--primary)]" />
               {([["register", "Daily register"], ["gate", "Gate operations"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value}
                 disabled={scopeLocked} onClick={() => setView(value)} className={`min-h-11 rounded-lg px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${view === value ? "bg-[var(--primary)] text-white dark:text-[var(--bg)]" : "muted hover:bg-[var(--surface)]"}`}>{label}</button>)}
             </div>}

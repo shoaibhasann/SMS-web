@@ -93,9 +93,8 @@ export function GuardianInvitationsWorkspace({ userId }: { userId: string }) {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-blue-600 dark:text-blue-300">People</p>
-        <h1 className="mt-1 text-3xl font-black">Guardian invitations</h1>
-        <p className="mt-2 text-sm muted">Invite guardians to view their linked students’ school records.</p>
+        <h1 className="page-title">Guardian invitations</h1>
+        <p className="page-description">Invite guardians to view their linked students’ school records.</p>
       </header>
       {sessionChanged ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">Your account changed. Refresh this page to check access again.</p>
         : !access ? <LoadingState variant="form" className="text-sm muted">Checking invitation access…</LoadingState>
@@ -104,7 +103,7 @@ export function GuardianInvitationsWorkspace({ userId }: { userId: string }) {
           setAttempt((value) => value + 1);
         }} />
         : <>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Guardian workflows"><SlidingIndicator className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] [--slider-disabled-opacity:.6]" />{([["invites", "Invitations and child access"], ["recovery", "Account recovery"]] as const).map(([key, title]) => <button key={key} type="button" aria-pressed={view === key} disabled={busy} className={`${button} ${view === key ? "bg-[var(--surface-2)] text-[var(--primary)]" : ""}`} onClick={() => setView(key)}>{title}</button>)}</div>
+          <div className="page-tabs flex flex-wrap gap-2" role="group" aria-label="Guardian workflows"><SlidingIndicator className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] [--slider-disabled-opacity:.6]" />{([["invites", "Invitations and child access"], ["recovery", "Account recovery"]] as const).map(([key, title]) => <button key={key} type="button" aria-pressed={view === key} disabled={busy} className={`${button} ${view === key ? "bg-[var(--surface-2)] text-[var(--primary)]" : ""}`} onClick={() => setView(key)}>{title}</button>)}</div>
           <section className="card p-4">
             <label className={label}>School
               <select className="field" value={schoolId} disabled={busy || schools.length === 1}

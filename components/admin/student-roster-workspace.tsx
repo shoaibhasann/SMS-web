@@ -113,9 +113,8 @@ function RosterWorkspace({ userId, view }: { userId: string; view: "students" | 
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-[var(--primary)]">People</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">{view === "admissions" ? "Admissions" : "Students"}</h1>
-        <p className="mt-2 text-sm leading-6 muted">{view === "admissions" ? "Admit a student or import a reviewed CSV into the current academic year, then verify the saved class register." : "Admit students and manage their class, section and academic year."}</p>
+        <h1 className="page-title">{view === "admissions" ? "Admissions" : "Students"}</h1>
+        <p className="page-description">{view === "admissions" ? "Admit a student or import a reviewed CSV into the current academic year, then verify the saved class register." : "Admit students and manage their class, section and academic year."}</p>
       </header>
       {sessionChanged ? <p role="alert" className="card p-4 text-sm text-danger">Your account changed. Reload this page to check access again.</p>
         : !access ? <LoadingState variant="form" className="text-sm muted">Checking school access…</LoadingState>

@@ -108,8 +108,8 @@ describe("School gate operations workspace", () => {
   it("uses separate 100-row mapping and receipt pages without claiming a partial page is the whole history", async () => {
     setup.mockResolvedValueOnce(gateSetup({ mapping_count: 101, mappings: Array.from({ length: 100 }, (_, index) => mapping({ mapping_id: id(index + 100), subject_id: `card:${index}` })) })).mockResolvedValueOnce(gateSetup({ mapping_count: 101, offset: 100 }));
     const firstEvents = gateEvents(); events.mockResolvedValueOnce(gateEvents({ total_count: 101, events: Array.from({ length: 100 }, (_, index) => ({ ...firstEvents.events[0], receipt_id: id(index + 300), event_id: `event:${index}` })) })).mockResolvedValueOnce(gateEvents({ total_count: 101, offset: 100, events: [firstEvents.events[0]] }));
-    render(<GateOperationsWorkspace {...props} />); await screen.findByText("1–100 of 101 mappings"); fireEvent.click(screen.getByRole("button", { name: "Next mapping page" })); await screen.findByText("101–101 of 101 mappings"); expect(setup).toHaveBeenLastCalledWith(client, userId, schoolId, 100, expect.any(AbortSignal));
-    fireEvent.click(screen.getByRole("button", { name: "Next gate event page" })); await screen.findByText("101–101 of 101 receipts"); expect(events).toHaveBeenLastCalledWith(client, userId, schoolId, 100, expect.any(AbortSignal));
+    render(<GateOperationsWorkspace {...props} />); await screen.findByText("1 to 100 of 101 mappings"); fireEvent.click(screen.getByRole("button", { name: "Next mapping page" })); await screen.findByText("101 to 101 of 101 mappings"); expect(setup).toHaveBeenLastCalledWith(client, userId, schoolId, 100, expect.any(AbortSignal));
+    fireEvent.click(screen.getByRole("button", { name: "Next gate event page" })); await screen.findByText("101 to 101 of 101 receipts"); expect(events).toHaveBeenLastCalledWith(client, userId, schoolId, 100, expect.any(AbortSignal));
   });
   it.each(["access", "validation", "conflict"] as const)("clears all data and credentials on a %s write failure", async code => {
     save.mockRejectedValue(new GateOperationsError("Gate access must be checked", code)); render(<GateOperationsWorkspace {...props} />); await ready(); await selectPupil(); fireEvent.change(screen.getByLabelText("Device student identifier"), { target: { value: "card:103" } }); fireEvent.click(screen.getByRole("button", { name: "Link selected pupil" }));
@@ -129,6 +129,7 @@ describe("School gate operations workspace", () => {
   });
   it("clears a confirmed secret when the post-save access check fails", async () => {
     setup.mockResolvedValueOnce(emptySetup()); const refresh = pending<GateSetup>(); setup.mockReturnValueOnce(refresh.promise); render(<GateOperationsWorkspace {...props} />); await ready(); fillDevice(); fireEvent.click(screen.getByRole("button", { name: "Register device" })); await screen.findByLabelText("Device secret");
+    await waitFor(() => expect(setup).toHaveBeenCalledTimes(2));
     await act(async () => refresh.reject(new GateOperationsError("School access revoked", "access"))); expect(screen.queryByLabelText("Device secret")).not.toBeInTheDocument(); expect(screen.getByRole("alert")).toHaveTextContent("School access revoked"); expect(screen.queryByRole("button", { name: "Reveal device secret" })).not.toBeInTheDocument();
   });
   it("prevents the attendance-review handoff while an identifier draft is open", async () => {

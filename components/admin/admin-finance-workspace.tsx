@@ -87,9 +87,11 @@ function logError(context: string, error: unknown) {
   }
 }
 
-function money(value: string | number | null | undefined) {
-  return value === undefined ? "—" : value === null ? "Needs review" : formatFeeMoney(value);
+function money(value: string | number | null | undefined, missingValue = "Not available") {
+  return value === undefined ? missingValue : value === null ? "Needs review" : formatFeeMoney(value);
 }
+
+const documentMoney = (value: Parameters<typeof money>[0]) => money(value, "—");
 
 function ReceiptStatus({ payment }: { payment: PaymentRecord }) {
   return <div className="space-y-1"><span className={statusTone(payment.status)}>{payment.status.replaceAll("_", " ")}</span>{payment.reversed_at && <p className="text-xs muted">Reversed {new Date(payment.reversed_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>}{payment.reversal_reference && <p className="max-w-52 break-all text-xs muted">{payment.reversal_reference}</p>}</div>;
@@ -314,8 +316,8 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
   const outstanding = financeSummary?.balance;
   const collectedThisMonth = financeSummary?.collections.month_net;
   const collectedToday = financeSummary?.collections.today_net;
-  const pendingFeeCount = financeSummary?.pending_count ?? "—";
-  const overdueFeeCount = financeSummary?.overdue_count ?? "—";
+  const pendingFeeCount = financeSummary?.pending_count ?? "Not available";
+  const overdueFeeCount = financeSummary?.overdue_count ?? "Not available";
   const filteredFees = fees.filter((fee) =>
     (financeStatus === "All" || fee.status === financeStatus) &&
     (financeStudent === "All" || fee.student_id === financeStudent) &&
@@ -336,9 +338,10 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
   // The picker follows the fee table's pupil filter; with "All students" nothing is preselected.
   const pupilPayableFees = payableFees.filter((fee) => financeStudent === "All" || fee.student_id === financeStudent);
   const feeStudent = (fee: FeeRecord) => ({ name: students[fee.student_id]?.name ?? fee.student_name, admission: students[fee.student_id]?.admission_no ?? fee.admission_no });
-  const feeOptionLabel = (fee: FeeRecord) => {
+  const feeOptionLabel = (fee: FeeRecord, missingValue = "—") => {
     const student = feeStudent(fee);
-    return `${student.name} · ${student.admission} · ${fee.fee_name} · ${formatFeeBillingPeriod(fee.billing_period)} · due ${fee.due_date ?? "—"} · balance ${money(feeBalance(fee))}`;
+    const period = fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : missingValue;
+    return `${student.name} · ${student.admission} · ${fee.fee_name} · ${period} · due ${fee.due_date ?? missingValue} · balance ${money(feeBalance(fee), missingValue)}`;
   };
   const paymentOptions = pupilPayableFees.filter((fee) => fee.id === selectedFeeId
     || `${feeOptionLabel(fee)} ${fee.billing_period ?? ""}`.toLowerCase().includes(paymentSearch.trim().toLowerCase()));
@@ -474,16 +477,16 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
 
   function receiptFee(payment: PaymentRecord) {
     const fee = fees.find((row) => row.id === payment.student_fee_id);
-    return { fee, name: payment.fee_name ?? fee?.fee_name ?? "—", period: formatFeeBillingPeriod(payment.billing_period ?? fee?.billing_period ?? null) };
+    return { fee, name: payment.fee_name ?? fee?.fee_name, period: payment.billing_period ?? fee?.billing_period ?? null };
   }
 
   function receiptDocument(payment: PaymentRecord): FeeDocument {
     const { fee, name, period } = receiptFee(payment), student = students[payment.student_id];
     return { title: `Fee receipt ${payment.receipt_no}`, schoolName, rows: [
       ["Receipt number", payment.receipt_no], ["Student", student?.name ?? fee?.student_name ?? "Student"], ["Admission number", student?.admission_no ?? fee?.admission_no ?? "—"],
-      ["Fee", name], ["Billing period", period],
+      ["Fee", name ?? "—"], ["Billing period", formatFeeBillingPeriod(period)],
       ["Payment date", formatIstDateTime(payment.paid_at)], ["Method", paymentLabel(payment.payment_method)],
-      ["Original amount", money(payment.amount)], ["Credited amount", money(payment.net_amount)], ["Reversed amount", money(payment.reversed_amount)],
+      ["Original amount", documentMoney(payment.amount)], ["Credited amount", documentMoney(payment.net_amount)], ["Reversed amount", documentMoney(payment.reversed_amount)],
       ...(payment.reversal_reference ? [["Reversal reference", payment.reversal_reference] as [string, string]] : []),
       ["Status", payment.status.replaceAll("_", " ")],
     ] };
@@ -493,9 +496,9 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
     const student = feeStudent(fee);
     return { title: `Fee invoice · ${fee.fee_name} · ${formatFeeBillingPeriod(fee.billing_period)}`, schoolName, rows: [
       ["Student", student.name], ["Admission number", student.admission], ["Fee", fee.fee_name], ["Billing period", formatFeeBillingPeriod(fee.billing_period)],
-      ["Due date", fee.due_date ?? "—"], ["Original subtotal", money(fee.amount)], ["Discount", money(fee.discount)], ["Late fee", money(fee.late_fee)],
-      ["Approved fee changes", money(fee.adjustment_amount)], ["Payments received", money(fee.gross_paid_amount)], ["Reversed", money(fee.reversed_amount)],
-      ["Advance credit applied", money(fee.advance_applied_amount)], ["Credited payments", money(fee.paid_amount)], ["Effective total", money(fee.net_amount)], ["Pending", money(fee.balance)],
+      ["Due date", fee.due_date ?? "—"], ["Original subtotal", documentMoney(fee.amount)], ["Discount", documentMoney(fee.discount)], ["Late fee", documentMoney(fee.late_fee)],
+      ["Approved fee changes", documentMoney(fee.adjustment_amount)], ["Payments received", documentMoney(fee.gross_paid_amount)], ["Reversed", documentMoney(fee.reversed_amount)],
+      ["Advance credit applied", documentMoney(fee.advance_applied_amount)], ["Credited payments", documentMoney(fee.paid_amount)], ["Effective total", documentMoney(fee.net_amount)], ["Pending", documentMoney(fee.balance)],
     ] };
   }
 
@@ -545,11 +548,10 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="page-header">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-blue-700 dark:text-blue-300">School Administration</p>
-          <h1 className="mt-1 text-3xl font-black">{labels.title}</h1>
-          <p className="mt-2 text-sm muted">{labels.subtitle}</p>
+          <h1 className="page-title">{labels.title}</h1>
+          <p className="page-description">{labels.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
         {financeSchools.length > 1 && <form method="get" action={`/modules/${mode === "reports" ? "finance-reports" : mode}`}>
@@ -588,9 +590,9 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
         {financeSummary?.advance && <section aria-label="School advance credit totals" className="card space-y-3 p-5"><h2 className="font-bold">Advance credit and offline refunds</h2><dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[["Available student credit", financeSummary.advance.available_amount], ["Reserved for unpaid refunds", financeSummary.advance.reserved_amount], ["Offline refunds paid", financeSummary.collections.refund_amount], ["Offline refunds paid today", financeSummary.collections.today_refund]].map(([label, value]) => <div key={label}><dt className="text-xs muted">{label}</dt><dd className="mt-1 text-lg font-bold tabular-nums">{money(value)}</dd></div>)}</dl><p className="text-xs muted">Student credit is separate from outstanding fees until applied. <Link href="/modules/advance-credit" className="font-semibold text-blue-700 underline dark:text-blue-300">Open advance credit</Link></p></section>}
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border)] px-5 py-4"><h2 className="font-bold">Latest receipts</h2>{!loading && <p className="text-xs muted">Showing {payments.length} of {paymentTotal} <Link href={`/modules/invoices?tab=receipts&school=${encodeURIComponent(schoolId)}`} className="ml-2 font-semibold text-blue-700 underline dark:text-blue-300">All receipts</Link></p>}</div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm">
-            <thead className="bg-[var(--surface-2)] text-xs uppercase muted"><tr><th className="p-3">Date</th><th className="p-3">Receipt</th><th className="p-3">Student</th><th className="p-3">Method</th><th className="p-3 text-right">Original amount</th><th className="p-3 text-right">Credited amount</th><th className="p-3">Status</th></tr></thead>
-            <tbody className="divide-y divide-[var(--border)]">{loading ? <tr><td colSpan={7} className="p-5"><LoadingState variant="table" label="Loading payment history…" /></td></tr> : <>{payments.map((payment) => <tr key={payment.id}><td className="p-3">{paymentDay(payment.paid_at) || "—"}</td><td className="p-3">{payment.receipt_no}</td><td className="p-3">{students[payment.student_id]?.name ?? "Student"}</td><td className="p-3">{paymentLabel(payment.payment_method)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.net_amount)}</td><td className="p-3"><ReceiptStatus payment={payment} /></td></tr>)}
+          <div className="overflow-x-auto" role="region" aria-label="Latest receipts" tabIndex={0}><table className="w-full min-w-[600px] text-left text-sm">
+            <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Date</th><th className="p-3">Receipt</th><th className="p-3">Student</th><th className="p-3">Method</th><th className="p-3 text-right">Original amount</th><th className="p-3 text-right">Credited amount</th><th className="p-3">Status</th></tr></thead>
+            <tbody className="divide-y divide-[var(--border)]">{loading ? <tr><td colSpan={7} className="p-5"><LoadingState variant="table" label="Loading payment history…" /></td></tr> : <>{payments.map((payment) => <tr key={payment.id}><td className="p-3">{paymentDay(payment.paid_at) || "Not recorded"}</td><td className="p-3">{payment.receipt_no}</td><td className="p-3">{students[payment.student_id]?.name ?? "Student"}</td><td className="p-3">{paymentLabel(payment.payment_method)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.net_amount)}</td><td className="p-3"><ReceiptStatus payment={payment} /></td></tr>)}
               {!payments.length && <tr><td colSpan={7} className="p-5 text-sm muted">No payment history available.</td></tr>}</>}
             </tbody>
           </table></div>
@@ -609,7 +611,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
             <label className="space-y-1.5 text-sm font-medium">Fee Category<select value={structureName} onChange={(event) => setStructureName(event.target.value)} className="field">{["Admission Fee", "Tuition Fee", "Annual Fee", "Transport", "Other"].map((item) => <option key={item}>{item}</option>)}</select></label>
             <label className="space-y-1.5 text-sm font-medium">Frequency<select value={structureFrequency} onChange={(event) => setStructureFrequency(event.target.value)} className="field"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half_yearly">Half-yearly</option><option value="yearly">Yearly</option><option value="custom">Custom</option></select></label>
             <label className="space-y-1.5 text-sm font-medium">Amount<input required type="number" min="0.01" step="0.01" value={structureAmount} onChange={(event) => setStructureAmount(event.target.value)} className="field" /></label>
-            <button disabled={!currentYearId || feeChangeBusy || structureSaving} className="self-end rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{structureSaving ? "Saving…" : "Add Fee Structure"}</button>
+            <button disabled={!currentYearId || feeChangeBusy || structureSaving} className="btn btn-primary self-end">{structureSaving ? "Saving…" : "Add Fee Structure"}</button>
           </form>
           {!loading && !currentYearId && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A current academic year is required to add fee structures.</p>}
           <div className="mt-4 flex flex-wrap gap-2">{structureRows.filter((structure) => Number(structure.amount) > 0).map((structure) => <span key={structure.id} className="rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium">{structure.name} · {frequencyLabels[structure.frequency] ?? structure.frequency} · {money(Number(structure.amount))}</span>)}</div>
@@ -648,14 +650,14 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
                 <input type="date" value={demandDueDate} onChange={(event) => setDemandDueDate(event.target.value)} className="field" />
               </label>
             </fieldset>
-            <button type="submit" disabled={loading || demandSaving || feeChangeBusy || !demandStudentId || !demandStructureId} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={loading || demandSaving || feeChangeBusy || !demandStudentId || !demandStructureId} className="btn btn-primary">
               {demandSaving ? "Issuing demand…" : "Issue demand"}
             </button>
           </form>
         </section>
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4"><h2 className="font-bold">Student fee records</h2>
-            <button type="button" disabled={loading || feeChangeBusy || (!payableFees.length && !paymentAttempt)} onClick={openPayment} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="button" disabled={loading || feeChangeBusy || (!payableFees.length && !paymentAttempt)} onClick={openPayment} className="btn btn-primary">
               {paymentAttempt ? "Resume payment request" : "Record payment"}
             </button>
           </div>
@@ -665,16 +667,16 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
             <select aria-label="Filter by status" value={financeStatus} onChange={(event) => setFinanceStatus(event.target.value)} className="field"><option value="All">All statuses</option>{[...new Set(fees.map((fee) => fee.status))].map((status) => <option key={status} value={status}>{status}</option>)}</select>
           </div>
           {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading fee records…</LoadingState> : fees.length === 0 ? <p className="p-5 text-sm muted">No fee records found.</p> : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" aria-label="Fee records" tabIndex={0}>
               <table className="w-full min-w-[840px] text-left text-sm">
-                <thead className="bg-[var(--surface-2)] text-xs uppercase muted"><tr><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Period</th><th className="p-3 text-right">Amount</th><th className="p-3 text-right">Paid</th><th className="p-3 text-right">Balance</th><th className="p-3">Due</th><th className="p-3">Status</th></tr></thead>
+                <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Period</th><th className="p-3 text-right">Amount</th><th className="p-3 text-right">Paid</th><th className="p-3 text-right">Balance</th><th className="p-3">Due</th><th className="p-3">Status</th></tr></thead>
                 <tbody className="divide-y divide-[var(--border)]">{filteredFees.map((fee) => {
                   const student = students[fee.student_id];
                   return <tr key={fee.id}>
                     <td className="p-3 font-semibold">{student?.name ?? "Student"}<span className="block text-xs muted">{student?.admission_no ?? ""}</span></td>
                     <td className="p-3">{fee.fee_name}</td>
-                    <td className="p-3">{formatFeeBillingPeriod(fee.billing_period)}</td>
-                    <td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.net_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.paid_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.balance)}</td><td className="p-3 whitespace-nowrap">{formatSchoolDay(fee.due_date)}</td><td className="p-3"><span className={statusTone(fee.status)}>{fee.status.replaceAll("_", " ")}</span></td>
+                    <td className="p-3">{fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "Not recorded"}</td>
+                    <td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.net_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.paid_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.balance)}</td><td className="p-3 whitespace-nowrap">{fee.due_date ? formatSchoolDay(fee.due_date) : "Not recorded"}</td><td className="p-3"><span className={statusTone(fee.status)}>{fee.status.replaceAll("_", " ")}</span></td>
                   </tr>;
                 })}{!filteredFees.length && <tr><td className="p-5 text-sm muted" colSpan={8}>No fee records match the selected filters.</td></tr>}</tbody>
               </table>
@@ -688,7 +690,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
             <h2 className="flex items-center gap-2 font-bold"><ReceiptText size={17} />Invoices &amp; Receipts</h2>
-            <div role="group" aria-label="Document type" className="flex gap-1 rounded-xl border border-[var(--border)] p-1"><SlidingIndicator className="rounded-lg bg-blue-600" />
+            <div role="group" aria-label="Document type" className="page-tabs flex gap-1 rounded-xl border border-[var(--border)] p-1"><SlidingIndicator className="rounded-lg bg-blue-600" />
               <button type="button" aria-pressed={invoiceTab === "invoices"} onClick={() => setInvoiceTab("invoices")} className={`min-h-10 rounded-lg px-3 py-2 text-sm ${invoiceTab === "invoices" ? "bg-blue-600 text-white" : "muted"}`}>Invoices</button>
               <button type="button" aria-pressed={invoiceTab === "receipts"} onClick={() => setInvoiceTab("receipts")} className={`min-h-10 rounded-lg px-3 py-2 text-sm ${invoiceTab === "receipts" ? "bg-blue-600 text-white" : "muted"}`}>Receipts</button>
             </div>
@@ -700,28 +702,28 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
             <select aria-label="Filter by status" value={financeStatus} onChange={(event) => setFinanceStatus(event.target.value)} className="field"><option value="All">All statuses</option>{[...new Set((invoiceTab === "invoices" ? fees.map((fee) => fee.status) : payments.map((payment) => payment.status)))].map((status) => <option key={status} value={status}>{status}</option>)}</select>
           </div>
           {loading ? <LoadingState variant="list" className="p-5 text-sm muted">Loading {invoiceTab}…</LoadingState> : invoiceTab === "invoices" ? filteredInvoices.length === 0 ? <p className="p-5 text-sm muted">No invoices match the selected filters.</p> : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" aria-label="Invoice records" tabIndex={0}>
               <table className="w-full min-w-[740px] text-left text-sm">
-                <thead className="bg-[var(--surface-2)] text-xs uppercase muted"><tr><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Period</th><th className="p-3 text-right">Total</th><th className="p-3 text-right">Paid</th><th className="p-3 text-right">Pending</th><th className="p-3">Due</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
+                <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Period</th><th className="p-3 text-right">Total</th><th className="p-3 text-right">Paid</th><th className="p-3 text-right">Pending</th><th className="p-3">Due</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
                 <tbody className="divide-y divide-[var(--border)]">{filteredInvoices.map((fee) => {
                   return <tr key={fee.id}>
                     <td className="p-3 font-semibold">{students[fee.student_id]?.name ?? "Student"}<span className="block text-xs muted">{students[fee.student_id]?.admission_no ?? ""}</span></td>
-                    <td className="p-3">{fee.fee_name}</td><td className="p-3">{formatFeeBillingPeriod(fee.billing_period)}</td>
-                    <td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.net_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.paid_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.balance)}</td><td className="p-3 whitespace-nowrap">{formatSchoolDay(fee.due_date)}</td><td className="p-3"><span className={statusTone(fee.status)}>{fee.status.replaceAll("_", " ")}</span></td>
+                    <td className="p-3">{fee.fee_name}</td><td className="p-3">{fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "Not recorded"}</td>
+                    <td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.net_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.paid_amount)}</td><td className="p-3 text-right tabular-nums whitespace-nowrap">{money(fee.balance)}</td><td className="p-3 whitespace-nowrap">{fee.due_date ? formatSchoolDay(fee.due_date) : "Not recorded"}</td><td className="p-3"><span className={statusTone(fee.status)}>{fee.status.replaceAll("_", " ")}</span></td>
                     <td className="p-3"><div className="flex gap-1"><button type="button" onClick={() => { setSelectedReceipt(null); setSelectedInvoice(fee); }} aria-label="View invoice" title="View invoice" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"><Eye size={15} aria-hidden="true" /></button><button type="button" onClick={() => exportDocument(invoiceDocument(fee))} aria-label="Print invoice" title="Print invoice" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"><Printer size={15} aria-hidden="true" /></button><button type="button" onClick={() => exportDocument(invoiceDocument(fee), `invoice-${feeStudent(fee).admission}-${fee.billing_period ?? fee.id}.csv`)} aria-label="Download invoice as CSV" title="Download invoice as CSV" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"><Download size={15} aria-hidden="true" /></button></div></td>
                   </tr>;
                 })}</tbody>
               </table>
             </div>
           ) : payments.length === 0 ? <p className="p-5 text-sm muted">No payment receipts found.</p> : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" aria-label="Receipt records" tabIndex={0}>
               <table className="w-full min-w-[820px] text-left text-sm">
-                <thead className="bg-[var(--surface-2)] text-xs uppercase muted"><tr><th className="p-3">Receipt</th><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Date</th><th className="p-3">Method</th><th className="p-3 text-right">Original amount</th><th className="p-3 text-right">Credited amount</th><th className="p-3">Status</th><th className="p-3 text-right">Actions</th></tr></thead>
+                <thead className="bg-[var(--surface-2)] muted"><tr><th className="p-3">Receipt</th><th className="p-3">Student</th><th className="p-3">Fee</th><th className="p-3">Date</th><th className="p-3">Method</th><th className="p-3 text-right">Original amount</th><th className="p-3 text-right">Credited amount</th><th className="p-3">Status</th><th className="p-3 text-right">Actions</th></tr></thead>
                 <tbody className="divide-y divide-[var(--border)]">{filteredPayments.map((payment) => <tr key={payment.id}>
                   <td className="p-3 font-semibold">{payment.receipt_no}</td>
                   <td className="p-3">{students[payment.student_id]?.name ?? "Student"}<span className="block text-xs muted">{students[payment.student_id]?.admission_no ?? ""}</span></td>
-                  <td className="p-3 break-words">{receiptFee(payment).name} · {receiptFee(payment).period}</td>
-                  <td className="p-3">{formatIstDateTime(payment.paid_at)}</td>
+                  <td className="p-3 break-words">{receiptFee(payment).name ?? "Not recorded"} · {receiptFee(payment).period ? formatFeeBillingPeriod(receiptFee(payment).period) : "Not recorded"}</td>
+                  <td className="p-3">{payment.paid_at ? formatIstDateTime(payment.paid_at) : "Not recorded"}</td>
                   <td className="p-3">{paymentLabel(payment.payment_method)}</td>
                   <td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.amount)}</td>
                   <td className="p-3 text-right tabular-nums whitespace-nowrap">{money(payment.net_amount)}</td>
@@ -744,7 +746,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
         <div className="flex items-start justify-between"><div><h2 ref={detailHeading} tabIndex={-1} className="scroll-mt-24 font-bold">Invoice detail</h2><p className="mt-1 text-sm muted">School fee record preview</p></div><button type="button" onClick={() => setSelectedInvoice(null)} className="text-sm font-semibold text-blue-700 dark:text-blue-300">Close</button></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div><p className="text-xs muted">Student</p><p className="font-semibold">{students[selectedInvoice.student_id]?.name ?? "Student"}</p></div>
-          <div><p className="text-xs muted">Admission No.</p><p className="font-semibold">{students[selectedInvoice.student_id]?.admission_no ?? "—"}</p></div>
+          <div><p className="text-xs muted">Admission No.</p><p className="font-semibold">{students[selectedInvoice.student_id]?.admission_no ?? "Not recorded"}</p></div>
           <div><p className="text-xs muted">Fee</p><p className="font-semibold">{selectedInvoice.fee_name}</p></div>
           <div><p className="text-xs muted">Original subtotal</p><p className="font-semibold">{money(selectedInvoice.amount)}</p></div>
           <div><p className="text-xs muted">Original discount</p><p className="font-semibold">{money(selectedInvoice.discount)}</p></div>
@@ -759,13 +761,13 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
         <div className="flex items-start justify-between"><div><h2 ref={detailHeading} tabIndex={-1} className="scroll-mt-24 font-bold">Receipt {selectedReceipt.receipt_no}</h2><p className="mt-1 text-sm muted">School payment record</p></div><button type="button" onClick={() => setSelectedReceipt(null)} className="text-sm font-semibold text-blue-700 dark:text-blue-300">Close</button></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><p className="text-xs muted">Student</p><p className="font-semibold">{students[selectedReceipt.student_id]?.name ?? "Student"}</p></div>
-          <div><p className="text-xs muted">Admission No.</p><p className="font-semibold">{students[selectedReceipt.student_id]?.admission_no ?? "—"}</p></div>
-          <div><p className="text-xs muted">Fee</p><p className="font-semibold break-words">{receiptFee(selectedReceipt).name}</p></div>
-          <div><p className="text-xs muted">Billing period</p><p className="font-semibold">{receiptFee(selectedReceipt).period}</p></div>
+          <div><p className="text-xs muted">Admission No.</p><p className="font-semibold">{students[selectedReceipt.student_id]?.admission_no ?? "Not recorded"}</p></div>
+          <div><p className="text-xs muted">Fee</p><p className="font-semibold break-words">{receiptFee(selectedReceipt).name ?? "Not recorded"}</p></div>
+          <div><p className="text-xs muted">Billing period</p><p className="font-semibold">{receiptFee(selectedReceipt).period ? formatFeeBillingPeriod(receiptFee(selectedReceipt).period) : "Not recorded"}</p></div>
           <div><p className="text-xs muted">Original receipt amount</p><p className="font-semibold">{money(selectedReceipt.amount)}</p></div>
           <div><p className="text-xs muted">Credited amount</p><p className="font-semibold">{money(selectedReceipt.net_amount)}</p></div>
           <div><p className="text-xs muted">Reversed amount</p><p className="font-semibold">{money(selectedReceipt.reversed_amount)}</p></div>
-          <div><p className="text-xs muted">Payment date</p><p className="font-semibold">{formatIstDateTime(selectedReceipt.paid_at)}</p></div>
+          <div><p className="text-xs muted">Payment date</p><p className="font-semibold">{selectedReceipt.paid_at ? formatIstDateTime(selectedReceipt.paid_at) : "Not recorded"}</p></div>
           <div><p className="text-xs muted">Method</p><p className="font-semibold">{paymentLabel(selectedReceipt.payment_method)}</p></div>
           <div><p className="text-xs muted">Status</p><ReceiptStatus payment={selectedReceipt} /></div>
         </div>
@@ -783,7 +785,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
               <select required value={selectedFeeId} onChange={(event) => setSelectedFeeId(event.target.value)} className="field">
                 <option value="">Choose fee record</option>
                 {paymentAttempt && !payableFees.some((fee) => fee.id === paymentAttempt.feeId) && <option value={paymentAttempt.feeId}>Previous payment request</option>}
-                {paymentOptions.map((fee) => <option key={fee.id} value={fee.id}>{feeOptionLabel(fee)}</option>)}
+                {paymentOptions.map((fee) => <option key={fee.id} value={fee.id} aria-label={feeOptionLabel(fee)}>{feeOptionLabel(fee, "Not recorded")}</option>)}
               </select>
             </label>
             {/* The hint sits outside the label so the field's accessible name stays "Amount". */}
@@ -804,7 +806,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
             <h3 className="font-bold">Review before saving</h3>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               {([["Student", feeStudent(reviewFee).name], ["Admission no.", feeStudent(reviewFee).admission], ["Fee", reviewFee.fee_name],
-                ["Billing period", formatFeeBillingPeriod(reviewFee.billing_period)], ["Due date", reviewFee.due_date ?? "—"], ["Method", paymentLabel(paymentMethod)],
+                ["Billing period", reviewFee.billing_period ? formatFeeBillingPeriod(reviewFee.billing_period) : "Not recorded"], ["Due date", reviewFee.due_date ?? "Not recorded"], ["Method", paymentLabel(paymentMethod)],
                 ...(paymentMethod === "cash" ? [] : [["Reference", paymentReference.trim()]]), ["Amount", money(paymentAmount)]] as [string, string][])
                 .map(([label, value]) => <div key={label} className="contents"><dt className="muted">{label}</dt><dd className="break-all font-semibold">{value}</dd></div>)}
             </dl>
@@ -812,7 +814,7 @@ export function AdminFinanceWorkspace({ mode, initialReceiptNo = "", initialTab,
           <div className="flex justify-end gap-2">
             <button type="button" disabled={paymentSaving} onClick={() => setPaymentDialogOpen(false)} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">Close</button>
             {paymentReview && !paymentAttempt && <button type="button" disabled={paymentSaving} onClick={() => setPaymentReview(false)} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">Edit</button>}
-            <button type="submit" autoFocus={Boolean(paymentAttempt)} disabled={paymentSaving} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="submit" autoFocus={Boolean(paymentAttempt)} disabled={paymentSaving} className="btn btn-primary">
               {paymentSaving ? "Recording…" : paymentAttempt ? "Retry payment request" : paymentReview ? "Confirm and save" : "Save payment"}
             </button>
           </div>

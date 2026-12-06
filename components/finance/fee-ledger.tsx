@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowLeft, ArrowRight, RefreshCw, Scale } from "lucide-react";
+import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
 import { formatFeeMoney, getOfficeFeeLedger, type FeeLedger } from "@/lib/finance/fee-batches";
 import { LoadingState } from "@/components/ui/skeleton";
 import { formatSchoolDay, statusTone } from "@/lib/finance/fee-print";
@@ -67,8 +67,7 @@ export function FeeLedgerWorkspace({ client, schoolId, academicYearId }: Props) 
   return <section aria-labelledby="fee-ledger-title" className="card overflow-hidden">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] p-5 sm:p-6">
       <div>
-        <p className="mb-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><Scale size={15} aria-hidden="true" /> Fee reconciliation</p>
-        <h2 id="fee-ledger-title" className="text-xl font-bold">Demand and balance ledger</h2>
+        <h2 id="fee-ledger-title" className="section-title">Demand and balance ledger</h2>
         <p className="mt-2 max-w-2xl text-sm muted">Balances follow the charge’s academic session and approved adjustments. Applied payments exclude reversed entries and include all collection dates. Opening balances are outstanding debt and do not create a cash receipt.</p>
       </div>
       <button type="button" className={action} onClick={() => setRefresh((value) => value + 1)} disabled={!viewer}><RefreshCw size={15} aria-hidden="true" /> Refresh ledger</button>
@@ -89,7 +88,7 @@ export function FeeLedgerWorkspace({ client, schoolId, academicYearId }: Props) 
                 <dt className="text-xs font-medium muted">{label}</dt><dd className="mt-2 break-words text-lg font-bold tabular-nums">{money(value)}</dd>
               </div>)}
             </dl>}
-            <p className="text-xs muted">Totals cover all {total} demand{total === 1 ? "" : "s"} in this reporting scope. {ledger.rows.length > 0 ? `Showing ${page * pageSize + 1}–${page * pageSize + ledger.rows.length}.` : "No demands on this page."}</p>
+            <p className="text-xs muted">Totals cover all {total} demand{total === 1 ? "" : "s"} in this reporting scope. {ledger.rows.length > 0 ? `Showing ${page * pageSize + 1} to ${page * pageSize + ledger.rows.length}.` : "No demands on this page."}</p>
             {ledger.rows.length > 0 ? <ul aria-label="Fee demand ledger" className="space-y-3">
               {ledger.rows.map((row) => <li key={row.demand_id} className="space-y-3 rounded-xl border border-[var(--border)] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -104,7 +103,7 @@ export function FeeLedgerWorkspace({ client, schoolId, academicYearId }: Props) 
                   <span className={statusTone(row.status)}>{row.status.replaceAll("_", " ")}</span>
                 </div>
                 <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
-                  {[["Net demand", row.net_amount], ["Applied", row.paid_amount], ["Balance", row.balance]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs muted">{label}</dt><dd className="mt-1 break-words text-sm font-semibold tabular-nums">{value === null ? "—" : formatFeeMoney(value)}</dd></div>)}
+                  {[["Net demand", row.net_amount], ["Applied", row.paid_amount], ["Balance", row.balance]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs muted">{label}</dt><dd className="mt-1 break-words text-sm font-semibold tabular-nums">{value === null ? "Not recorded" : formatFeeMoney(value)}</dd></div>)}
                 </dl>
               </li>)}
             </ul> : <p className="rounded-xl bg-[var(--surface-2)] p-4 text-sm muted">No fee demands found in this reporting scope.</p>}

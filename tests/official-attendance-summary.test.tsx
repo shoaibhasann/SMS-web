@@ -39,7 +39,7 @@ describe("official family attendance panel", () => {
     const incomplete = summaryPeriod({ state: "attendance_incomplete", present_days: 1, marked_days: 4, unmarked_days: 1, earned_days: 2.5, percentage: null });
     load.mockResolvedValue(fixture({ month_summary: incomplete })); render(<OfficialAttendanceSummary {...props} />);
     const monthly = await screen.findByRole("article", { name: "Monthly attendance" });
-    expect(within(monthly).getByText("Awaiting attendance")).toBeInTheDocument(); expect(within(monthly).getByText("—")).toBeInTheDocument();
+    expect(within(monthly).getByText("Awaiting attendance")).toBeInTheDocument(); expect(within(monthly).getByText("Not available")).toBeInTheDocument();
     expect(within(monthly).getByText(/1 working day is unmarked/)).toBeInTheDocument(); expect(within(monthly).queryByText(/%/)).not.toBeInTheDocument();
   });
   it.each([
@@ -58,7 +58,7 @@ describe("official family attendance panel", () => {
   it.each(["enrollment_unverified", "not_enrolled", "not_started"] as const)("hides unverified zero-day counters for %s", async state => {
     const empty = emptySummaryPeriod(state); load.mockResolvedValue(fixture({ month_summary: empty, year_summary: empty })); render(<OfficialAttendanceSummary {...props} />);
     const monthly = await screen.findByRole("article", { name: "Monthly attendance" });
-    expect(within(monthly).getByText("—")).toBeInTheDocument(); expect(within(monthly).queryByText("Working days")).not.toBeInTheDocument();
+    expect(within(monthly).getByText("Not available")).toBeInTheDocument(); expect(within(monthly).queryByText("Working days")).not.toBeInTheDocument();
     expect(within(monthly).queryByText("Calculation details")).not.toBeInTheDocument(); expect(within(monthly).queryByText(/^0/)).not.toBeInTheDocument();
   });
   it.each([["missing", /no current academic session/], ["ambiguous", /multiple current academic sessions/], ["unsupported", /supported, verified date range/]] as const)("keeps a %s session explicit", async (session_state, copy) => {

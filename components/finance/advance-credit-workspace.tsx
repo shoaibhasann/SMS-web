@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { WalletCards } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { readPages } from "@/lib/attendance/repository";
 import { AdvanceCreditAccount } from "./advance-credit-account";
@@ -87,10 +86,9 @@ function OfficeAdvanceCredit({ userId }: { userId: string }) {
   }, [client, schoolId]);
 
   return <div className="space-y-5">
-    <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300"><WalletCards size={16} aria-hidden="true" /> Finance</div>
-        <h1 className="text-2xl font-bold sm:text-3xl">Advance credit</h1>
-        <p className="mt-2 max-w-2xl text-sm muted">Receive money ahead of fees, apply stored credit to a student&apos;s dues, and track controlled offline refunds.</p></div>
+    <header className="page-header">
+      <div><h1 className="page-title">Advance credit</h1>
+        <p className="max-w-2xl page-description">Receive money ahead of fees, apply stored credit to a student&apos;s dues, and track controlled offline refunds.</p></div>
       <Link href="/modules/fees" className={button}>Back to fees</Link>
     </header>
     {sessionChanged ? <p role="alert" className="card p-5 text-sm">Your sign-in changed. Reopen this page to verify access. No previous account results are shown.</p>

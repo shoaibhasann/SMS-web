@@ -23,7 +23,7 @@ type Notice = { error: boolean; text: string };
 type TeacherPreview = { kind: "source"; source: PublicationPreview } | { kind: "pending" | "published" };
 type SchoolAccess = Awaited<ReturnType<typeof loadSchoolManagementAccess>>;
 const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50";
-const primary = `${button} border-transparent bg-[var(--primary)] text-white dark:text-slate-950`;
+const primary = "btn btn-primary";
 const field = "min-w-0 space-y-2 text-sm font-semibold";
 const labels: Record<PublicationStatus, string> = { pending: "Pending review", published: "Published", rejected: "Rejected", cancelled: "Cancelled" };
 function errorText(error: unknown, fallback: string) { return error instanceof ResultPublicationError ? error.message : fallback; }
@@ -50,9 +50,9 @@ function ResultSession({ role, userId, ...link }: { role: Role; userId: string }
       : <FamilyResultAccess client={client} role={role} userId={userId} {...link} />;
   }
   return <div className="space-y-6">
-    <header><p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-blue-700 dark:text-blue-300"><FileCheck2 size={15} aria-hidden="true" /> Reviewed school results</p>
-      <h1 className="mt-2 text-3xl font-black tracking-tight">{role === "teacher" ? "Result publication" : "Published assessment results"}</h1>
-      <p className="mt-2 max-w-3xl text-sm leading-relaxed muted">{role === "teacher" ? "Check an exam’s marks, then send them to the principal or office for approval. Families see a result only after it is approved."
+    <header>
+      <h1 className="page-title">{role === "teacher" ? "Result publication" : "Published assessment results"}</h1>
+      <p className="page-description max-w-3xl">{role === "teacher" ? "Check an exam’s marks, then send them to the principal or office for approval. Families see a result only after it is approved."
         : "Review frozen result snapshots before sharing each pupil’s result with their permitted family."}</p></header>
     {sessionChanged ? <ErrorMessage text="Your sign-in changed. Reload this page to verify results access." />
       : role === "teacher" ? <TeacherPublications client={client} userId={userId} />
@@ -357,7 +357,7 @@ function FamilyResultAccess({ client, role, userId, initialChildId, initialAsses
 
   return <section className="space-y-4" aria-label="Student published results">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Published results</h1>
+      <h1 className="page-title">Published results</h1>
       {(childPicker || student) && <div className="flex min-w-0 flex-wrap items-center gap-2">
         {childPicker}
         {student && assessmentId !== undefined && <Link className="btn btn-secondary" href={`/modules/results?${new URLSearchParams({ ...(role === "parent" ? { view: "guardian" } : {}), child: student.id })}`}>
@@ -442,10 +442,10 @@ function PupilSnapshot({ pupils, maximum }: { pupils: PublicationPupil[]; maximu
   return <div className="space-y-3" aria-label="Result pupil snapshot"><p className="text-xs font-semibold muted">{pupils.length} {pupils.length === 1 ? "student" : "students"} in this result</p>{!pupils.length ? <p className="text-sm muted">No eligible pupils are in the assessment roster.</p> : <ul className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">{pupils.map((row) => <li key={row.student_id} className="space-y-2 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words font-semibold">{row.student_name}</p><p className="mt-1 text-xs muted">{row.admission_no}{row.roll_no && ` · Roll ${row.roll_no}`}{row.section_name && ` · ${row.section_name}`}</p></div><p className="text-sm font-bold tabular-nums">{row.marks_obtained === null ? "Unmarked" : `${row.marks_obtained} / ${maximum}`}</p></div>{row.remarks && <p className="whitespace-pre-wrap break-words text-sm muted">{row.remarks}</p>}</li>)}</ul>}</div>;
 }
 function Status({ status, revision }: { status: PublicationStatus; revision?: number | null }) {
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-3 py-1.5 text-xs font-semibold ${status === "published" ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300" : status === "pending" ? "bg-amber-500/10 text-amber-900 dark:text-amber-200" : "bg-[var(--surface-2)] muted"}`}>{labels[status]}{revision ? ` · Revision ${revision}` : ""}</span>;
+  return <span className={`badge shrink-0 ${status === "published" ? "text-success" : status === "pending" ? "text-warning" : ""}`}>{labels[status]}{revision ? ` · Revision ${revision}` : ""}</span>;
 }
 function Message({ notice }: { notice: Notice }) { return <p role={notice.error ? "alert" : "status"} className={`rounded-xl p-4 text-sm ${notice.error ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"}`}>{notice.text}</p>; }
 function ErrorMessage({ text }: { text: string }) { return <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">{text}</p>; }
 function Pagination({ page, total, count, busy, onPage }: { page: number; total: number; count: number; busy: boolean; onPage: (page: number) => void }) {
-  return <footer className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs muted">{count ? `${page * publicationPageSize + 1}–${page * publicationPageSize + count} of ${total}` : `Page ${page + 1} · ${total} records`}</p><div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy || page === 0} onClick={() => onPage(page - 1)}>Previous results</button><button type="button" className={button} disabled={busy || (page + 1) * publicationPageSize >= total} onClick={() => onPage(page + 1)}>Next results</button></div></footer>;
+  return <footer className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs muted">{count ? `${page * publicationPageSize + 1} to ${page * publicationPageSize + count} of ${total}` : `Page ${page + 1} · ${total} records`}</p><div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy || page === 0} onClick={() => onPage(page - 1)}>Previous results</button><button type="button" className={button} disabled={busy || (page + 1) * publicationPageSize >= total} onClick={() => onPage(page + 1)}>Next results</button></div></footer>;
 }

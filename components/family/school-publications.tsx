@@ -32,7 +32,7 @@ export function SchoolPublications({ userId, role, mode }: { userId: string; rol
   const student = students?.find((item) => item.id === selected);
   const label = mode === "events" ? "Events & Calendar" : "School Documents";
   return <div className="space-y-5">
-    <h1 className="text-2xl font-bold sm:text-3xl">{label}</h1>
+    <h1 className="page-title">{label}</h1>
     {error ? <div className="card space-y-3 p-5"><p role="alert">{error}</p>
       <button type="button" className="btn btn-secondary" onClick={() => { setError(""); setRefresh((value) => value + 1); }}>Retry</button></div>
       : !students ? <LoadingState variant="list">Checking student access…</LoadingState>

@@ -113,7 +113,7 @@ describe("native app push settings",()=>{
   store({preferences:{...initial},devices:[{...device,label:"Old phone",last_seen_at:old},{...device,id:"31000000-0000-4000-8000-000000000002",label:"Fresh phone",last_seen_at:fresh}]});
   render(<NativePushSettings userId="guardian-a" roles={["parent"]}/>);
   const stale=(await screen.findByText("Old phone")).closest("li")!,current=screen.getByText("Fresh phone").closest("li")!;
-  expect(stale).toHaveTextContent("Android · Stale — open the SMS app on this phone to reconnect");expect(stale).not.toHaveTextContent("Registered");
+  expect(stale).toHaveTextContent("Android · Stale. Open the SMS app on this phone to reconnect");expect(stale).not.toHaveTextContent("Registered");
   expect(current).toHaveTextContent("Android · Registered");
  });
  it("renders nothing for an account with no actual family roles",()=>{

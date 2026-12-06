@@ -309,7 +309,7 @@ describe("mark-save conflict feedback", () => {
     fireEvent.change(phoneMarks, { target: { value: "17" } });
     expect(within(table).getByRole("spinbutton", { name: "Marks for Bina 1002" })).toHaveValue(17);
     const editor = within(screen.getByRole("dialog", { name: "First test" }));
-    expect(editor.getByText("Scheduled", { selector: ".badge" })).toHaveClass("text-warning");
+    expect(editor.getByText("Scheduled", { selector: ".badge" })).toHaveClass("badge", { exact: true });
     expect(editor.getByText("2 Nov 2026")).toHaveAttribute("datetime", "2026-11-02");
   });
 

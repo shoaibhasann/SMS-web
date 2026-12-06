@@ -143,11 +143,11 @@ export function TeachingAssignmentImport({
                   {preview.rows.map((row) => (
                     <tr key={row.rowNumber}>
                       <th scope="row" className="px-3 py-2 font-medium">{row.rowNumber}</th>
-                      <td className="max-w-36 break-words px-3 py-2">{row.employeeId || "—"}</td>
-                      <td className="max-w-40 break-words px-3 py-2 font-medium">{row.teacherName || (row.teacherId ? row.employeeId : "—")}</td>
-                      <td className="max-w-32 break-words px-3 py-2">{row.className || "—"}</td>
-                      <td className="max-w-32 break-words px-3 py-2">{row.sectionName || "—"}</td>
-                      <td className="max-w-36 break-words px-3 py-2">{row.subjectName || "—"}</td>
+                      <td className="max-w-36 break-words px-3 py-2">{row.employeeId || "Not recorded"}</td>
+                      <td className="max-w-40 break-words px-3 py-2 font-medium">{row.teacherName || (row.teacherId ? row.employeeId : "Not recorded")}</td>
+                      <td className="max-w-32 break-words px-3 py-2">{row.className || "Not recorded"}</td>
+                      <td className="max-w-32 break-words px-3 py-2">{row.sectionName || "Not recorded"}</td>
+                      <td className="max-w-36 break-words px-3 py-2">{row.subjectName || "Not recorded"}</td>
                       <td className="px-3 py-2">{row.isClassTeacher ? "Class teacher" : "Subject teacher"}</td>
                       <td className={`px-3 py-2 ${row.issue ? "text-danger" : "muted"}`}>
                         {row.issue || (row.teacherId ? "Ready" : "Match pending CSV corrections")}

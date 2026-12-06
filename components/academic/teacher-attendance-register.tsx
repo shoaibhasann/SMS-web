@@ -129,7 +129,7 @@ export function TeacherAttendanceRegister() {
     <div className="space-y-5">
       <header className="card flex flex-wrap items-start justify-between gap-4 p-5">
         <div className="space-y-2">
-          <h1 className="text-2xl font-black sm:text-3xl">Attendance Register</h1>
+          <h1 className="page-title">Attendance Register</h1>
           <AttendanceClassBadge label={`${register.className} / ${register.sectionName}`} coverage={Boolean(register.assignment.coverage_id)} />
           <p className="text-sm muted">{register.teacherName}</p>
           {register.assignment.coverage_id && <p className="text-sm font-semibold text-blue-700 dark:text-blue-300">Temporary attendance coverage · {register.assignment.starts_on && formatDate(register.assignment.starts_on)} through {register.assignment.ends_on && formatDate(register.assignment.ends_on)} IST</p>}
@@ -151,7 +151,7 @@ export function TeacherAttendanceRegister() {
             <input required value={studentName} onChange={(event) => setStudentName(event.target.value)} disabled={registering || attendanceLocked} className="field mt-2" />
           </label>
           <p className="text-xs muted">Save or discard attendance edits before registering a student.</p>
-          <button disabled={registering || attendanceLocked || !studentName.trim()} className="rounded-xl gradient px-4 py-2.5 text-sm font-semibold disabled:opacity-50">{registering ? "Registering…" : "Register Student"}</button>
+          <button disabled={registering || attendanceLocked || !studentName.trim()} className="btn btn-primary">{registering ? "Registering…" : "Register Student"}</button>
         </form>
       )}
       {registrationMessage && <p role="status" className="text-sm">{registrationMessage}</p>}

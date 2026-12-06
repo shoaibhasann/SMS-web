@@ -45,7 +45,7 @@ function OwnFamilyNotificationBell({ userId, role, className }: { userId: string
 
   if (sessionChanged) return null;
   return <Link href={familyNotificationsHref(role)} aria-label={`Open notifications${unread ? `, ${unread} unread` : ""}`}
-    className={`relative inline-flex ${className}`}><Bell aria-hidden="true" size={19} strokeWidth={1.75} />
-    {unread !== undefined && unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-5 rounded-full border-2 border-[var(--surface)] bg-[var(--primary)] px-1 text-center text-[10px] font-bold leading-4 text-white dark:text-[#0b1020]">{unread > 99 ? "99+" : unread}</span>}
+    className={`relative inline-flex ${className}`}><Bell aria-hidden="true" size={18} strokeWidth={1.75} />
+    {unread !== undefined && unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-5 rounded-[var(--radius-sm)] border-2 border-[var(--surface)] bg-[var(--attention-soft)] px-1 text-center text-[10px] font-semibold tabular-nums leading-4 text-[var(--attention-text)]">{unread > 99 ? "99+" : unread}</span>}
   </Link>;
 }

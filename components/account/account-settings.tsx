@@ -126,9 +126,9 @@ function OwnAccountSettings({ userId, role, hasGuardianRole, hasStudentRole = ro
   }
 
   return <div className="mx-auto max-w-4xl space-y-5">
-    <header><p className="text-xs font-semibold uppercase tracking-wider muted">Your account</p>
-      <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Account settings</h1>
-      <p className="mt-2 text-sm leading-6 muted">Review your sign-in details and manage your own password.</p></header>
+    <header>
+      <h1 className="page-title">Account settings</h1>
+      <p className="page-description">Review your sign-in details and manage your own password.</p></header>
     {sessionChanged ? <section className="card space-y-3 p-5"><p role="alert" className="text-sm">Your account changed or signed out. Reopen settings after signing in.</p>
       <Link href="/login" className={button}>Return to sign in</Link></section>
       : !current ? <LoadingState variant="form">Loading account settings…</LoadingState>

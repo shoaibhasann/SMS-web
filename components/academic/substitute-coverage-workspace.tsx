@@ -205,7 +205,7 @@ export function SubstituteCoverageWorkspace({ userId, assignmentRevision = 0 }: 
                         <label className={label}>Coverage start date<input type="date" required className="field" min={setup.today} max={setup.year.end_date} value={start} onChange={(event) => setStart(event.target.value)} /></label>
                         <label className={label}>Coverage end date<input type="date" required className="field" min={start || setup.today} max={setup.year.end_date} value={end} onChange={(event) => setEnd(event.target.value)} /></label>
                         <label className={`${label} sm:col-span-2`}>Coverage reason<textarea required minLength={5} maxLength={300} className="field min-h-20" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-                        <div className="flex flex-wrap gap-2 sm:col-span-2"><button type="submit" className={`${button} bg-blue-700 text-white`} disabled={!assignment || !substituteId || !start || !end || reason.trim().length < 5}>Assign substitute</button>
+                        <div className="flex flex-wrap gap-2 sm:col-span-2"><button type="submit" className="btn btn-primary" disabled={!assignment || !substituteId || !start || !end || reason.trim().length < 5}>Assign substitute</button>
                           {dirty && <button type="button" className={button} onClick={clear}>Cancel coverage draft</button>}</div>
                       </fieldset>
                     </form>
@@ -213,7 +213,7 @@ export function SubstituteCoverageWorkspace({ userId, assignmentRevision = 0 }: 
                       {setup.coverages.length === 0 ? <p className="text-sm muted">No substitute attendance coverage recorded for this school.</p>
                         : <ul className="divide-y divide-[var(--border)]">{setup.coverages.map((item) => <li key={item.id} className="space-y-2 py-3">
                           <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words font-semibold">{item.class_name} / {item.section_name} · {item.substitute_teacher_name}</p>
-                            <p className="mt-1 text-sm muted">{displayDate(item.starts_on)} – {displayDate(item.ends_on)} IST · Covering {item.source_teacher_name}</p></div>
+                            <p className="mt-1 text-sm muted">{displayDate(item.starts_on)} to {displayDate(item.ends_on)} IST · Covering {item.source_teacher_name}</p></div>
                             <span className={`badge${item.status === "active" ? " text-success" : ""}`}>{statusLabels[item.status]}</span></div>
                           <p className="break-words text-sm muted">{item.reason}</p>
                           {item.revoke_reason && <p className="break-words text-sm muted">Revoke reason · {item.revoke_reason}</p>}

@@ -71,7 +71,7 @@ export async function loadGuardianRecovery(client: SupabaseClient, userId: strin
   return parseRecoveryWorkspace(await rpc(client, userId, "get_guardian_recovery_workspace", { p_school_id: schoolId, p_admission_no: admissionNo.trim() || null }, signal), schoolId);
 }
 export async function saveGuardianRecovery(client: SupabaseClient, userId: string, intent: RecoveryIntent, signal?: AbortSignal) {
-  if (!["request", "review"].includes(intent.kind) || !uuid.test(intent.requestId) || !text(intent.reason, 300) || intent.reason.trim().length < 5) throw new GuardianRecoveryError("Use a 5–300 character verification/review reason.", "validation");
+  if (!["request", "review"].includes(intent.kind) || !uuid.test(intent.requestId) || !text(intent.reason, 300) || intent.reason.trim().length < 5) throw new GuardianRecoveryError("Use a 5 to 300 character verification/review reason.", "validation");
   let value: unknown;
   if (intent.kind === "request") {
     if (!uuid.test(intent.schoolId) || !uuid.test(intent.parentId) || !["email", "phone"].includes(intent.channel) || recoveryContact(intent.channel, intent.contact) !== intent.contact) throw new GuardianRecoveryError("Select a guardian and enter a valid new contact.", "validation");

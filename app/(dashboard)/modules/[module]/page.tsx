@@ -248,8 +248,8 @@ function ModuleContent() {
     return (
       <AppShell key={access.userId} userId={access.userId} role={access.role}>
         <section className="card space-y-3 p-5">
-          <h1 className="text-xl font-bold">Attendance</h1>
-          <p className="text-sm muted">Your attendance summary is available on the dashboard. The detailed read-only register is part of the next phase.</p>
+          <h1 className="page-title">Attendance</h1>
+          <p className="page-description">Your attendance summary is available on the dashboard. The detailed read-only register is part of the next phase.</p>
           <a href="/dashboard" className="inline-block text-sm font-semibold text-blue-600">View dashboard</a>
         </section>
       </AppShell>
@@ -360,7 +360,7 @@ function ModuleContent() {
     return (
       <AppShell key={access.userId} userId={access.userId} role={access.role}>
         <div className="space-y-5">
-          <h1 className="text-3xl font-black">Notifications</h1>
+          <h1 className="page-title">Notifications</h1>
           <FamilyNotificationInbox key={`${access.userId}:${access.role}`} userId={access.userId} role={access.role} />
         </div>
       </AppShell>
@@ -474,8 +474,8 @@ function ModuleContent() {
   return (
     <AppShell key={access.userId} userId={access.userId} role={access.role}>
       <section className="card p-5">
-        <h1 className="text-xl font-bold">{moduleName.replace(/-/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())}</h1>
-        <p className="mt-2 text-sm muted">This page is not available for your role yet.</p>
+        <h1 className="page-title">{moduleName.replace(/-/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())}</h1>
+        <p className="mt-2 page-description">This page is not available for your role yet.</p>
       </section>
     </AppShell>
   );

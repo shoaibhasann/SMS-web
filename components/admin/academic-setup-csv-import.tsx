@@ -156,8 +156,8 @@ export function AcademicSetupCsvImport({
                   {rows.map((row) => (
                     <tr key={row.rowNumber}>
                       <td className="px-3 py-2 tabular-nums">{row.rowNumber}</td>
-                      <td className="max-w-48 break-words px-3 py-2 font-semibold">{row.name || "—"}</td>
-                      <td className="max-w-40 break-words px-3 py-2">{row.detail || "—"}</td>
+                      <td className="max-w-48 break-words px-3 py-2 font-semibold">{row.name || "Not recorded"}</td>
+                      <td className="max-w-40 break-words px-3 py-2">{row.detail || "Not recorded"}</td>
                       <td className="px-3 py-2">
                         {feedback?.kind === "success" ? "Imported" : !setup ? "Checking…"
                           : row.issue ? <span className="text-red-700 dark:text-red-400">{row.issue}</span> : "Ready"}
@@ -168,7 +168,7 @@ export function AcademicSetupCsvImport({
               </table>
             </div>
             <button type="button" disabled={!canSubmit} onClick={() => void submit()}
-              className="min-h-11 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">
+              className="btn btn-primary">
               {importing ? "Importing…" : feedback?.kind === "success" ? "Imported"
                 : feedback?.kind === "retry" ? "Retry same import" : `Import ${rows.length} ${rows.length === 1 ? "record" : "records"}`}
             </button>

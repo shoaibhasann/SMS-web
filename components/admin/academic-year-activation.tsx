@@ -151,7 +151,7 @@ export function AcademicYearActivation({ client, schoolId, current, years, savin
                 Switch the school’s active session to {target.name}
               </label>
               <button type="submit" disabled={saving || !confirmed || reason.trim().length < 5}
-                className="min-h-11 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                className="btn btn-primary">
                 {saving ? "Activating…" : "Confirm session activation"}
               </button>
             </form>

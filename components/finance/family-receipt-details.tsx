@@ -16,11 +16,11 @@ export function FamilyReceiptDetails({ receipt }: { receipt: Receipt }) {
         </div>
         <div>
           <dt className="mb-1 text-xs muted">Paid date</dt>
-          <dd>{receipt.paid_at ? <time dateTime={receipt.paid_at}>{paidDate.format(new Date(receipt.paid_at))}</time> : "—"}</dd>
+          <dd>{receipt.paid_at ? <time dateTime={receipt.paid_at}>{paidDate.format(new Date(receipt.paid_at))}</time> : "Not recorded"}</dd>
         </div>
         <div>
           <dt className="mb-1 text-xs muted">Method</dt>
-          <dd>{manualPaymentLabel(receipt.payment_method)}</dd>
+          <dd>{receipt.payment_method ? manualPaymentLabel(receipt.payment_method) : "Not recorded"}</dd>
         </div>
         <div className="col-span-2 sm:col-span-1 sm:text-right">
           <dt className="mb-1 text-xs muted">Receipt amount</dt>

@@ -13,7 +13,7 @@ describe("fee documents", () => {
     expect(formatSchoolDay("2026-04-10")).toBe("10 Apr 2026");
     expect(formatSchoolDay(null)).toBe("—");
     expect(statusTone("paid")).toContain("text-success");
-    expect(statusTone("overdue")).toContain("text-danger");
+    expect(statusTone("overdue")).toContain("text-warning");
     expect(statusTone("unknown")).not.toMatch(/text-(success|warning|danger)/);
   });
 

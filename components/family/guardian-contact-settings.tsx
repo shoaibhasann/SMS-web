@@ -260,9 +260,8 @@ function OwnGuardianContactSettings({ userId, callbackStatus }: { userId: string
   return (
     <div className="space-y-5">
       <header className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-blue-700 dark:text-blue-300">Profile</p>
-        <h1 className="text-3xl font-black">Guardian contact settings</h1>
-        <p className="text-sm muted">Manage the sign-in email and registered mobile for this account. Your linked children stay with this account.</p>
+        <h1 className="page-title">Guardian contact settings</h1>
+        <p className="page-description">Manage the sign-in email and registered mobile for this account. Your linked children stay with this account.</p>
       </header>
       {sessionChanged ? <p role="alert" className="card p-4 text-sm">Your account changed. Sign in again to manage contact details.</p>
         : loadError ? (

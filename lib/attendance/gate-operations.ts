@@ -131,7 +131,7 @@ export async function saveGateOperation(client: SupabaseClient, userId: string, 
     if (!uuid(intent.deviceId) || !uuid(intent.mappingId) || !uuid(intent.studentId) || !identifier(intent.subjectId)) throw new GateOperationsError("Select a pupil and enter its exact device identifier.", "validation");
     name = "map_gate_student"; args = { p_device_id: intent.deviceId, p_mapping_id: intent.mappingId, p_subject_id: intent.subjectId, p_student_id: intent.studentId };
   } else if (intent.kind === "revoke_device" || intent.kind === "revoke_mapping") {
-    if (!text(intent.reason.trim(), 5, 300) || !(intent.kind === "revoke_device" ? uuid(intent.deviceId) : uuid(intent.mappingId))) throw new GateOperationsError("Use a 5–300 character revocation reason.", "validation");
+    if (!text(intent.reason.trim(), 5, 300) || !(intent.kind === "revoke_device" ? uuid(intent.deviceId) : uuid(intent.mappingId))) throw new GateOperationsError("Use a 5 to 300 character revocation reason.", "validation");
     name = intent.kind === "revoke_device" ? "revoke_gate_device" : "revoke_gate_student_mapping";
     args = { ...(intent.kind === "revoke_device" ? { p_device_id: intent.deviceId } : { p_mapping_id: intent.mappingId }), p_reason: intent.reason.trim() };
   } else throw new GateOperationsError("Choose a supported gate action.", "validation");

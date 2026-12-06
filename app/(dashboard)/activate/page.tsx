@@ -44,16 +44,16 @@ export default function ActivatePage() {
     <main className="min-h-dvh bg-[var(--bg)] p-4 sm:p-6">
       <div className="mx-auto max-w-3xl">
         <div className="card overflow-hidden">
-          <div className="gradient p-5 sm:p-9">
+          <div className="border-b border-[var(--border)] bg-[var(--surface-2)] p-5 sm:p-9">
             <div className="flex items-center gap-3">
               <BrandLogo size={44} />
               <div>
                 <p className="text-[30px] font-black leading-none tracking-[-0.045em]">SMS</p>
-                <p className="mt-2 text-xs text-white/75">Account activation</p>
+                <p className="mt-2 text-xs muted">Account activation</p>
               </div>
             </div>
-            <h1 className="mt-8 text-3xl font-black">Verify your school account</h1>
-            <p className="mt-2 max-w-2xl text-sm text-white/80">Choose how to verify your access to the school.</p>
+            <h1 className="mt-8 page-title">Verify your school account</h1>
+            <p className="mt-2 max-w-2xl page-description">Choose how to verify your access to the school.</p>
           </div>
           <div className="p-5 sm:p-9">
             <div className="grid gap-3 sm:grid-cols-3">

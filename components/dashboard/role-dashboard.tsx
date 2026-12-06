@@ -18,11 +18,10 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import "./dashboard.css";
 import { DashboardActions, DashboardGreeting, DashboardIdentity, DashboardMetric, DashboardPanel, DashboardViewAll, AttendanceComposition, AttendanceSegments, RecentLogChart, attendanceStatusStyles } from "./dashboard-primitives";
 import { AppShell } from "@/components/layout/app-shell";
 import { createClient } from "@/lib/supabase/client";
-import { roleLabel, type UiRole } from "@/lib/auth/roles";
+import type { UiRole } from "@/lib/auth/roles";
 import { getNavigationModules } from "@/lib/modules";
 import { AttendanceEditor } from "@/components/academic/attendance-editor";
 import { AttendanceClassBadge, AttendanceClassPicker } from "@/components/academic/attendance-class-choice";
@@ -286,7 +285,7 @@ function Card({ title, icon, children, right, preview = true }: { title: string;
 }
 function Stat({ label, value, tone = "blue", loading = false, context }: { label: string; value: string | number; tone?: "blue" | "green" | "orange" | "purple"; loading?: boolean; context?: string }) {
   const icon = tone === "green" ? CalendarCheck : tone === "orange" ? IndianRupee : tone === "purple" ? ClipboardList : BookOpen;
-  return <DashboardMetric label={label} value={value} icon={icon} loading={loading} tone={tone === "purple" ? "violet" : tone === "orange" ? "amber" : tone} featured={tone === "green"} context={context ?? (tone === "green" ? "Saved record sample (up to 60); not an official rate" : "Available school records")} />;
+  return <DashboardMetric label={label} value={value} icon={icon} loading={loading} featured={tone === "green"} context={context ?? (tone === "green" ? "Saved record sample (up to 60); not an official rate" : "Available school records")} />;
 }
 
 export function RoleDashboard({
@@ -341,7 +340,7 @@ function ReceptionDashboard() {
       <Header role="reception" subtitle="Quick access to school notices available to Reception." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {links.map((link) => (
-          <Link key={link.href} href={link.href} className="card p-5 transition hover:-translate-y-0.5 hover:shadow-md">
+          <Link key={link.href} href={link.href} className="card p-5 hover:bg-[var(--surface-2)]">
             <div className="font-bold">{link.label}</div>
             <div className="mt-1 text-sm muted">{link.detail}</div>
           </Link>
@@ -353,7 +352,7 @@ function ReceptionDashboard() {
 
 function Header({ role, subtitle }: { role: UiRole; subtitle: string }) {
   const titles: Record<UiRole, string> = { teacher: "Teacher Dashboard", finance: "Finance Dashboard", student: "Student Dashboard", parent: "Guardian Dashboard", reception: "School office", principal: "Principal Dashboard", admin: "School Dashboard" };
-  return <DashboardGreeting eyebrow={`${roleLabel(role)} workspace`} title={titles[role]} description={subtitle}
+  return <DashboardGreeting title={titles[role]} description={subtitle}
     href={role === "student" ? "/modules/homework" : role === "parent" ? guardianAttendancePath : role === "reception" ? "/modules/notices" : "/modules/students"}
     action={role === "student" ? "View homework" : role === "parent" ? "Attendance history" : role === "reception" ? "School notices" : "Student directory"} />;
 }
@@ -744,8 +743,8 @@ function TeacherDashboard({ userId }: { userId: string }) {
   if (busy) return <LoadingState variant="dashboard" label="Loading your teaching dashboard…" />;
 
   const header = <>
-      <DashboardGreeting eyebrow="Teacher Dashboard" title={`Welcome back, ${teacher?.full_name || "Teacher"}`} description="Your classes, school work and attendance in one place." href="/modules/attendance" action="Open attendance">
-        <button type="button" onClick={refresh} disabled={busy || attendanceLocked} className="dashboard-refresh"><RefreshCw size={15} className={busy ? "animate-spin" : ""} aria-hidden="true" />Refresh</button>
+      <DashboardGreeting title={`Welcome back, ${teacher?.full_name || "Teacher"}`} description="Your classes, school work and attendance in one place." href="/modules/attendance" action="Open attendance">
+        <button type="button" onClick={refresh} disabled={busy || attendanceLocked} className="btn btn-secondary"><RefreshCw size={15} className={busy ? "animate-spin" : ""} aria-hidden="true" />Refresh</button>
       </DashboardGreeting>
 
       {message && (
@@ -763,19 +762,18 @@ function TeacherDashboard({ userId }: { userId: string }) {
 
       <section aria-labelledby="teacher-overview-title">
         <div className="mb-3">
-          <h2 id="teacher-overview-title" className="text-lg font-bold">Today&apos;s Overview</h2>
+          <h2 id="teacher-overview-title" className="section-title">Today&apos;s Overview</h2>
           <p className="mt-1 text-sm muted">A quick look at your classes and recent work.</p>
         </div>
         <div className="dashboard-metrics">
           {[
-            { label: "My Classes", value: assignmentsUnavailable ? "—" : myClassCount, context: assignmentsUnavailable ? "Currently unavailable" : "Active teaching assignments", icon: <GraduationCap size={19} />, color: "text-blue-600 bg-blue-50 dark:bg-blue-950" },
-            { label: "Academic Logs", value: monthlyLogCount ?? "—", context: monthlyLogCount === null ? "Currently unavailable" : "This month", icon: <BookOpen size={19} />, color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950" },
-            { label: "Homework Given", value: monthlyHomeworkCount ?? "—", context: monthlyHomeworkCount === null ? "Currently unavailable" : "This month", icon: <NotebookPen size={19} />, color: "text-purple-600 bg-purple-50 dark:bg-purple-950" },
-            { label: "Upcoming Tests", value: upcomingTestsThisWeek ?? "—", context: upcomingTestsThisWeek === null ? "Currently unavailable" : "Next 7 days", icon: <ClipboardList size={19} />, color: "text-orange-600 bg-orange-50 dark:bg-orange-950" },
+            { label: "My Classes", value: assignmentsUnavailable ? "Unavailable" : myClassCount, context: assignmentsUnavailable ? "Currently unavailable" : "Active teaching assignments", icon: GraduationCap },
+            { label: "Academic Logs", value: monthlyLogCount ?? "Unavailable", context: monthlyLogCount === null ? "Currently unavailable" : "This month", icon: BookOpen },
+            { label: "Homework Given", value: monthlyHomeworkCount ?? "Unavailable", context: monthlyHomeworkCount === null ? "Currently unavailable" : "This month", icon: NotebookPen },
+            { label: "Upcoming Tests", value: upcomingTestsThisWeek ?? "Unavailable", context: upcomingTestsThisWeek === null ? "Currently unavailable" : "Next 7 days", icon: ClipboardList },
           ].map((item) => (
-            <DashboardMetric key={item.label} label={item.label} value={busy ? "—" : item.value} context={item.context}
-              icon={item.label === "My Classes" ? GraduationCap : item.label === "Academic Logs" ? BookOpen : item.label === "Homework Given" ? NotebookPen : ClipboardList}
-              tone={item.label === "Academic Logs" ? "green" : item.label === "Homework Given" ? "violet" : item.label === "Upcoming Tests" ? "amber" : "blue"} featured={item.label === "My Classes"} />
+            <DashboardMetric key={item.label} label={item.label} value={busy ? "Loading" : item.value} context={item.context}
+              icon={item.icon} featured={item.label === "My Classes"} />
           ))}
         </div>
       </section>
@@ -850,15 +848,15 @@ function TeacherDashboard({ userId }: { userId: string }) {
       <Card title="Attendance & Missed Work" icon={<CalendarCheck size={18} />} preview={false}>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            { label: "Today’s attendance activity", value: attendanceOverviewUnavailable ? "—" : todayAttendanceRows.length, context: attendanceOverviewUnavailable ? "Currently unavailable" : "Records saved by you" },
-            { label: "Students absent today", value: attendanceOverviewUnavailable ? "—" : absentStudentCount, context: attendanceOverviewUnavailable ? "Currently unavailable" : todayAttendanceRows.length ? "Across your assigned classes" : "No attendance recorded yet" },
-            { label: "Missed academic work", value: attendanceOverviewUnavailable ? "—" : missedWorkCount, context: attendanceOverviewUnavailable ? "Currently unavailable" : "Based on today’s class activity" },
-            { label: "Pending follow-up", value: attendanceOverviewUnavailable ? "—" : missedWorkCount, context: attendanceOverviewUnavailable ? "Currently unavailable" : "Missed items to review" },
+            { label: "Today’s attendance activity", value: attendanceOverviewUnavailable ? "Unavailable" : todayAttendanceRows.length, context: attendanceOverviewUnavailable ? "Currently unavailable" : "Records saved by you" },
+            { label: "Students absent today", value: attendanceOverviewUnavailable ? "Unavailable" : absentStudentCount, context: attendanceOverviewUnavailable ? "Currently unavailable" : todayAttendanceRows.length ? "Across your assigned classes" : "No attendance recorded yet", attention: absentStudentCount > 0 },
+            { label: "Missed academic work", value: attendanceOverviewUnavailable ? "Unavailable" : missedWorkCount, context: attendanceOverviewUnavailable ? "Currently unavailable" : "Based on today’s class activity" },
+            { label: "Pending follow-up", value: attendanceOverviewUnavailable ? "Unavailable" : missedWorkCount, context: attendanceOverviewUnavailable ? "Currently unavailable" : "Missed items to review", attention: missedWorkCount > 0 },
           ].map((item) => (
-            <div key={item.label} className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-              <p className="text-xs font-semibold muted">{item.label}</p>
-              <p className="mt-2 text-2xl font-black">{item.value}</p>
-              <p className="mt-1 text-xs muted">{item.context}</p>
+            <div key={item.label} className="dashboard-metric">
+              <p className="dashboard-metric-label">{item.label}</p>
+              <p className={`dashboard-metric-value${!attendanceOverviewUnavailable && item.attention ? " dashboard-value-attention" : ""}`}>{item.value}</p>
+              <p className="dashboard-metric-context">{item.context}</p>
             </div>
           ))}
         </div>
@@ -868,11 +866,11 @@ function TeacherDashboard({ userId }: { userId: string }) {
           ) : !todayAttendanceRows.length ? (
             <p className="muted">Today&apos;s attendance has not been recorded yet.</p>
           ) : absentStudentCount === 0 ? (
-            <p className="font-medium text-emerald-700 dark:text-emerald-300">All students are accounted for today.</p>
+            <p className="font-medium text-success">All students are accounted for today.</p>
           ) : missedWorkCount === 0 ? (
-            <p className="font-medium text-amber-700 dark:text-amber-300">No missed academic activity requires attention.</p>
+            <p className="font-medium muted">No missed academic activity requires attention.</p>
           ) : (
-            <p className="font-medium text-amber-700 dark:text-amber-300">{absentStudentCount} absent student{absentStudentCount === 1 ? "" : "s"} may need to catch up on {missedWorkCount} academic item{missedWorkCount === 1 ? "" : "s"}.</p>
+            <p className="font-medium text-warning">{absentStudentCount} absent student{absentStudentCount === 1 ? "" : "s"} may need to catch up on {missedWorkCount} academic item{missedWorkCount === 1 ? "" : "s"}.</p>
           )}
         </div>
 
@@ -960,7 +958,7 @@ function TeacherDashboard({ userId }: { userId: string }) {
             <input value={noticeTitle} onChange={(e) => setNoticeTitle(e.target.value)} placeholder="Notice title" aria-label="Notice title" className="field" />
             <textarea value={noticeContent} onChange={(e) => setNoticeContent(e.target.value)} placeholder="Notice content" aria-label="Notice content" className="field min-h-24" />
             <div className="flex flex-wrap gap-2">
-              <button disabled={busy || attendanceLocked || !noticeTitle.trim() || !noticeContent.trim()} onClick={saveNotice} className="inline-flex items-center gap-2 rounded-xl gradient px-5 py-3 text-sm font-bold disabled:opacity-50"><Plus size={17} aria-hidden="true" /> {editingNotice ? "Save changes" : "Publish Notice"}</button>
+              <button disabled={busy || attendanceLocked || !noticeTitle.trim() || !noticeContent.trim()} onClick={saveNotice} className="btn btn-primary"><Plus size={17} aria-hidden="true" /> {editingNotice ? "Save changes" : "Publish Notice"}</button>
               {editingNotice && <button type="button" disabled={busy || attendanceLocked} onClick={() => { setEditingNotice(null); setNoticeTitle(""); setNoticeContent(""); }} className="rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-semibold">Cancel edit</button>}
             </div>
             {attendanceLocked && <p role="status" className="text-sm text-amber-800 dark:text-amber-200">Notice actions are paused while the attendance register is loading, saving or has unsaved marks. Save the attendance first.</p>}
@@ -1052,14 +1050,14 @@ function FamilyFeeBalances({ rows, total, error, loading }: {
           <ul aria-label="Fee balance preview" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {rows.map((fee) => <li key={fee.demand_id} className="min-w-0 space-y-3 rounded-xl bg-[var(--surface-2)] p-4">
               <div><h3 className="break-words text-sm font-semibold">{fee.fee_name}</h3>
-                <p className="mt-1 break-words text-xs muted">{formatFeeBillingPeriod(fee.billing_period)}{fee.academic_year_name ? ` · ${fee.academic_year_name}` : ""}</p>
+                <p className="mt-1 break-words text-xs muted">{fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "No billing period"}{fee.academic_year_name ? ` · ${fee.academic_year_name}` : ""}</p>
               </div>
               <dl className="space-y-2 text-sm">
                 {[["Net fee", fee.net_amount], ["Payments applied", fee.paid_amount], ["Outstanding", fee.balance]].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-1">
                   <dt className="text-xs muted">{label}</dt><dd className="break-words font-semibold tabular-nums">{value === null ? "Needs review" : formatFeeMoney(value)}</dd>
                 </div>)}
               </dl>
-              <p className="text-xs font-semibold capitalize">{fee.status.replaceAll("_", " ")}</p>
+              <p className={`badge capitalize ${fee.status === "paid" ? "text-success" : ["pending", "overdue", "review_required"].includes(fee.status) ? "text-warning" : ""}`}>{fee.status.replaceAll("_", " ")}</p>
             </li>)}
           </ul>
         </>}
@@ -1067,7 +1065,7 @@ function FamilyFeeBalances({ rows, total, error, loading }: {
 }
 
 function attendanceSavedCount(rows: FamilyAttendanceRow[]) {
-  if (!rows.length) return "—";
+  if (!rows.length) return "Unavailable";
   const present = rows.filter((row) => row.status === "present" || row.status === "late").length;
   return `${present} of ${rows.length}`;
 }
@@ -1087,7 +1085,7 @@ function AttendanceHistory({ title, rows, error, loading }: {
             {rows.map((row) => (
               <li key={row.attendance_date} className="flex items-center justify-between rounded-xl bg-[var(--surface-2)] p-3 text-sm">
                 <time dateTime={row.attendance_date}>{displayDate(row.attendance_date)}</time>
-                <span className={row.status === "absent" ? "font-semibold text-danger" : "font-semibold"}>
+                <span className={`badge ${row.status === "present" ? "text-success" : row.status === "absent" ? "text-danger" : row.status === "late" ? "text-warning" : ""}`}>
                   {attendanceLabels[row.status] ?? row.status}
                 </span>
               </li>
@@ -1103,7 +1101,7 @@ const classWorkUnavailable = <p role="alert" className="dashboard-empty text-dan
 function FamilyLearningPreview({ logs, activities, loading = false, unavailable = false }: { logs: LogRow[]; activities: ActivityRow[]; loading?: boolean; unavailable?: boolean }) {
   return <Card title="Recent learning & work" icon={<BookOpen size={17} />} right={<DashboardViewAll href="/modules/homework">Homework</DashboardViewAll>}>
     {loading ? <LoadingState variant="list" label="Loading learning and class work…" /> : unavailable ? classWorkUnavailable : <>
-    <div className="dashboard-learning-list">{activities.slice(0, 4).map((activity) => <article key={activity.id}><p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">{activity.activity_type.replaceAll("_", " ")}</p><h3 className="mt-1">{activity.title}</h3>{activity.due_date && <p>Due {displayDate(activity.due_date)}</p>}</article>)}</div>
+    <div className="dashboard-learning-list">{activities.slice(0, 4).map((activity) => <article key={activity.id}><p className="text-sm font-semibold">{activity.activity_type.replaceAll("_", " ")}</p><h3 className="mt-1">{activity.title}</h3>{activity.due_date && <p>Due {displayDate(activity.due_date)}</p>}</article>)}</div>
     {!activities.length && <p className="dashboard-empty">No homework or activities have been shared for this class yet.</p>}
     {logs.length > 0 && <div className="mt-4 border-t border-[var(--border)] pt-4"><p className="dashboard-caption">Latest class lesson</p><h3 className="mt-1 text-sm font-semibold">{logs[0].topic}</h3>{logs[0].summary && <p className="mt-1 text-xs leading-relaxed muted">{logs[0].summary}</p>}<p className="mt-2 text-xs muted">{displayDate(logs[0].log_date)} · {logs.length} recently loaded academic logs</p></div>}
     </>}
@@ -1151,15 +1149,15 @@ function StudentDashboard({ userId }: { userId: string }) {
       <Header role="student" subtitle="Your learning, attendance and school tasks, ready for today." />
       {message && <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">{message}</div>}
       <DashboardIdentity label="My Profile & Class" loading={!student && !message} name={student ? nameOf(student) : "Student profile"} subtitle={student ? "Your verified school profile" : "Checking your school profile…"}
-        details={[{ label: "Admission", value: student?.admission_no ?? "—" }, { label: "Roll No.", value: enrollmentError ? "Unavailable" : enrollment?.roll_no ?? "—" },
-          { label: "Class", value: enrollmentError ? "Unavailable" : enrollment?.classes?.name ?? "—" }, { label: "Section", value: enrollmentError ? "Unavailable" : enrollment?.sections?.name ?? "—" }]}
+        details={[{ label: "Admission", value: student?.admission_no ?? "Not recorded" }, { label: "Roll No.", value: enrollmentError ? "Unavailable" : enrollment?.roll_no ?? "Not recorded" },
+          { label: "Class", value: enrollmentError ? "Unavailable" : enrollment?.classes?.name ?? "Not recorded" }, { label: "Section", value: enrollmentError ? "Unavailable" : enrollment?.sections?.name ?? "Not recorded" }]}
         />
       <OfficialAttendanceSummary client={supabase} userId={userId} student={summaryStudent} role="student" loading={!summaryStudent && !message} />
       <div className="dashboard-metrics">
         <Stat label="Present or late" value={attendanceSavedCount(attendance)} tone="green" loading={!student && !message} />
-        <Stat label="Academic logs" value={logCount ?? "—"} context={logCount === null ? "Currently unavailable" : "Published this academic year"} loading={!student && !message} />
-        <Stat label="Homework & projects" value={learningError ? "—" : activities.length} context={learningError ? "Currently unavailable" : "From the latest 30 class logs"} tone="purple" loading={!student && !message} />
-        <Stat label="Fee records" value={feeCount ?? "—"} context={feesError ? "Currently unavailable" : "Fee demands on record"} tone="orange" loading={!student && !message} />
+        <Stat label="Academic logs" value={logCount ?? "Unavailable"} context={logCount === null ? "Currently unavailable" : "Published this academic year"} loading={!student && !message} />
+        <Stat label="Homework & projects" value={learningError ? "Unavailable" : activities.length} context={learningError ? "Currently unavailable" : "From the latest 30 class logs"} tone="purple" loading={!student && !message} />
+        <Stat label="Fee records" value={feeCount ?? "Unavailable"} context={feesError ? "Currently unavailable" : "Fee demands on record"} tone="orange" loading={!student && !message} />
       </div>
       <div className="dashboard-bento">
         <FamilyLearningPreview logs={logs} activities={activities} loading={!student && !message} unavailable={learningError} />
@@ -1241,15 +1239,15 @@ function ParentDashboard({ userId }: { userId: string }) {
         </select></div>
       </section>
       <DashboardIdentity label="Child Details" loading={!child && !message} name={child ? nameOf(child) : "Child profile"} subtitle={child ? "Verified linked student" : "Checking the selected child…"}
-        details={[{ label: "Admission", value: child?.admission_no ?? "—" }, { label: "Roll No.", value: enrollmentError ? "Unavailable" : enrollment?.roll_no ?? "—" },
-          { label: "Class", value: enrollmentError ? "Unavailable" : enrollment?.classes?.name ?? "—" }, { label: "Section", value: enrollmentError ? "Unavailable" : enrollment?.sections?.name ?? "—" }]}
+        details={[{ label: "Admission", value: child?.admission_no ?? "Not recorded" }, { label: "Roll No.", value: enrollmentError ? "Unavailable" : enrollment?.roll_no ?? "Not recorded" },
+          { label: "Class", value: enrollmentError ? "Unavailable" : enrollment?.classes?.name ?? "Not recorded" }, { label: "Section", value: enrollmentError ? "Unavailable" : enrollment?.sections?.name ?? "Not recorded" }]}
         />
       <OfficialAttendanceSummary client={supabase} userId={userId} student={summaryStudent} role="parent" loading={!summaryStudent && !message} />
       <div className="dashboard-metrics">
         <Stat label="Present or late" value={attendanceSavedCount(attendance)} tone="green" loading={!child && !message} />
-        <Stat label="Academic logs" value={logCount ?? "—"} context={logCount === null ? "Currently unavailable" : "Published this academic year"} loading={!child && !message} />
-        <Stat label="Homework & projects" value={learningError ? "—" : activities.length} context={learningError ? "Currently unavailable" : "From the latest 30 class logs"} tone="purple" loading={!child && !message} />
-        <Stat label="Fee records" value={feeCount ?? "—"} context={feesError ? "Currently unavailable" : "Fee demands on record"} tone="orange" loading={!child && !message} />
+        <Stat label="Academic logs" value={logCount ?? "Unavailable"} context={logCount === null ? "Currently unavailable" : "Published this academic year"} loading={!child && !message} />
+        <Stat label="Homework & projects" value={learningError ? "Unavailable" : activities.length} context={learningError ? "Currently unavailable" : "From the latest 30 class logs"} tone="purple" loading={!child && !message} />
+        <Stat label="Fee records" value={feeCount ?? "Unavailable"} context={feesError ? "Currently unavailable" : "Fee demands on record"} tone="orange" loading={!child && !message} />
       </div>
       <div className="dashboard-bento">
         <FamilyLearningPreview logs={logs} activities={activities} loading={!child && !message} unavailable={learningError} />
@@ -1504,23 +1502,22 @@ function AdminDashboard({ schoolId, userId, role, schoolRoles }: { schoolId: str
 
   const attendanceUnavailable = overview.attendanceStatuses === null || overview.attendanceToday === null || overview.absentToday === null
     || overview.absentToday > overview.attendanceToday;
-  const countValue = (value: number | null) => dashboardLoading ? "—" : value ?? "—";
+  const countValue = (value: number | null) => dashboardLoading ? "Loading" : value ?? "Unavailable";
 
   return (
-    <div className={`dashboard-role-flow space-y-6${principal ? " dashboard-principal" : ""}`}>
-      <DashboardGreeting eyebrow={role === "principal" ? "School leadership" : "School administration"}
-        title={role === "principal" ? "Principal Dashboard" : "School Admin Dashboard"}
+    <div className="dashboard-role-flow space-y-6">
+      <DashboardGreeting title={role === "principal" ? "Principal Dashboard" : "School Admin Dashboard"}
         description="A clear picture of your school, from daily attendance to learning and collections."
         href="/modules/students" action="Manage students">
-        <button type="button" onClick={refresh} disabled={dashboardLoading} className="dashboard-refresh"><RefreshCw size={15} className={dashboardLoading ? "animate-spin" : ""} aria-hidden="true" />Refresh</button>
+        <button type="button" onClick={refresh} disabled={dashboardLoading} className="btn btn-secondary"><RefreshCw size={15} className={dashboardLoading ? "animate-spin" : ""} aria-hidden="true" />Refresh</button>
       </DashboardGreeting>
       {dashboardError && <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">{dashboardError}</div>}
       <section aria-label="School Overview" className="dashboard-metrics dashboard-metrics-five">
-        <DashboardMetric label="Total Students" value={countValue(overview.students)} context="All retained student records" icon={Users} featured loading={dashboardLoading} />
-        <DashboardMetric label="Total Teachers" value={countValue(overview.teachers)} context="Retained school staff" icon={GraduationCap} tone="violet" loading={dashboardLoading} />
-        <DashboardMetric label="Today's Attendance" value={countValue(overview.attendanceToday)} context="Saved school-day records" icon={CalendarCheck} tone="green" loading={dashboardLoading} />
-        <DashboardMetric label="Absent Students" value={countValue(overview.absentToday)} context="Marked absent today" icon={UserRound} tone="rose" loading={dashboardLoading} />
-        <DashboardMetric label="This Month Collection" value={dashboardLoading ? "—" : overview.monthCollection === null ? "Unavailable" : formatFeeMoney(overview.monthCollection)} context="Net recorded collections" icon={IndianRupee} tone="amber" loading={dashboardLoading} />
+        <DashboardMetric label="Total Students" value={countValue(overview.students)} context="Enrolled students" icon={Users} featured loading={dashboardLoading} />
+        <DashboardMetric label="Total Teachers" value={countValue(overview.teachers)} context="Teaching staff" icon={GraduationCap} loading={dashboardLoading} />
+        <DashboardMetric label="Today's Attendance" value={countValue(overview.attendanceToday)} context="Marked today" icon={CalendarCheck} loading={dashboardLoading} />
+        <DashboardMetric label="Absent Students" value={countValue(overview.absentToday)} context="Marked absent today" icon={UserRound} attention={(overview.absentToday ?? 0) > 0} loading={dashboardLoading} />
+        <DashboardMetric label="This Month Collection" value={dashboardLoading ? "Loading" : overview.monthCollection === null ? "Unavailable" : formatFeeMoney(overview.monthCollection)} context="Collected this month" icon={IndianRupee} loading={dashboardLoading} />
       </section>
       <div className="dashboard-bento">
         <RecentLogChart logs={recentSchoolLogs} loading={dashboardLoading} unavailable={logsUnavailable} />
@@ -1543,12 +1540,22 @@ function AdminDashboard({ schoolId, userId, role, schoolRoles }: { schoolId: str
             : recentSchoolLogs.length === 0 && <p className="dashboard-empty">No academic activity has been recorded yet.</p>)}
         </Card>
         <Card title="School Overview" icon={<School size={17} />}><dl className="dashboard-mini-facts">
-          {[["Total Guardians", overview.parents], ["Total Classes", overview.classes], ["Total Sections", overview.sections], ["Teachers Active", overview.activeTeachers], ["Upcoming Exams", overview.upcomingExams]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{dashboardLoading ? <Skeleton className="h-6 w-12" /> : value ?? "—"}</dd></div>)}
+          {[["Total Guardians", overview.parents], ["Total Classes", overview.classes], ["Total Sections", overview.sections], ["Teachers Active", overview.activeTeachers], ["Upcoming Exams", overview.upcomingExams]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{dashboardLoading ? <Skeleton className="h-6 w-12" /> : value ?? "Unavailable"}</dd></div>)}
         </dl><p className="mt-4 text-xs leading-relaxed muted">Teachers active = teachers with an academic log today. Upcoming exams cover today through the next seven days.</p></Card>
         <Card title="Upcoming Tests" icon={<ClipboardList size={17} />} right={getNavigationModules(role, schoolRoles).some((item) => item.key === "exams") ? <DashboardViewAll href="/modules/exams" /> : undefined}><div className="dashboard-list">{dashboardLoading && <LoadingState label="Loading upcoming assessments…" />}{(!dashboardLoading ? upcomingSchoolAssessments : []).slice(0, 4).map((assessment) => <article key={assessment.id} className="dashboard-list-item"><h3>{assessment.name}</h3><p>{displayDate(assessment.assessment_date)} · {resultsLabel(assessment)}</p></article>)}</div>{!dashboardLoading && !upcomingSchoolAssessments.length && <p className="dashboard-empty">{overview.upcomingExams === null ? "Upcoming tests are unavailable right now." : "No tests are scheduled for the next seven days."}</p>}</Card>
         <Card title="Finance" icon={<IndianRupee size={17} />} right={<DashboardViewAll href="/modules/finance-reports">Reports</DashboardViewAll>}><div className="dashboard-mini-facts">
-          {[["Today's Collection", overview.todayCollection === null ? "Unavailable" : formatFeeMoney(overview.todayCollection)], ["This Month Collection", overview.monthCollection === null ? "Unavailable" : formatFeeMoney(overview.monthCollection)], ["Pending Fees", overview.pendingFees ?? "Unavailable"], ["Overdue Fees", overview.overdueFees ?? "Unavailable"]].map(([label, value]) => <article key={label}><h3>{label}</h3><p className="break-words">{dashboardLoading ? <Skeleton className="h-6 w-16" /> : value}</p></article>)}
-        </div><p className="mt-4 text-xs leading-relaxed muted">Net recorded collections and retained fee demands. Reversals use their approval date.</p></Card>
+          {[
+            { label: "Today's Collection", value: overview.todayCollection === null ? "Unavailable" : formatFeeMoney(overview.todayCollection) },
+            { label: "This Month Collection", value: overview.monthCollection === null ? "Unavailable" : formatFeeMoney(overview.monthCollection) },
+            { label: "Pending Fees", value: overview.pendingFees ?? "Unavailable" },
+            { label: "Overdue Fees", value: overview.overdueFees ?? "Unavailable", attention: (overview.overdueFees ?? 0) > 0 },
+          ].map(({ label, value, attention }) => (
+            <article key={label}>
+              <h3>{label}</h3>
+              <p className={`break-words${!dashboardLoading && attention ? " dashboard-value-attention" : ""}`}>{dashboardLoading ? <Skeleton className="h-6 w-16" /> : value}</p>
+            </article>
+          ))}
+        </div><p className="mt-4 text-xs leading-relaxed muted">Collections include reversals on the date they are approved. Fee counts come from recorded demands.</p></Card>
         <Card title="Recent Homework" icon={<NotebookPen size={17} />} right={<DashboardViewAll href="/modules/homework" />}><div className="dashboard-list">{dashboardLoading && <LoadingState label="Loading recent homework…" />}{(!dashboardLoading ? recentHomework : []).slice(0, 4).map((activity) => {
           const log = recentSchoolLogs.find((item) => item.id === activity.class_log_id);
           return <article key={activity.id} className="dashboard-list-item"><h3>{activity.title}</h3><p>{activity.due_date ? `Due ${displayDate(activity.due_date)}` : "No due date recorded"}{log && ` · ${classLabel(log)}`}</p></article>;

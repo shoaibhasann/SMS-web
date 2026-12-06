@@ -8,7 +8,7 @@ import { schoolDate } from "@/lib/attendance/types";
 import { createClient } from "@/lib/supabase/client";
 
 const eventTypes = {
-  school_event: "School event", ptm: "Parent–teacher meeting", exam: "Exam",
+  school_event: "School event", ptm: "Parent and teacher meeting", exam: "Exam",
   annual_function: "Annual function", sports_day: "Sports day", holiday: "Holiday", other: "Other",
 };
 const statuses = { draft: "Draft", scheduled: "Scheduled", cancelled: "Cancelled", completed: "Completed" };
@@ -48,7 +48,7 @@ export function displayTime(event: SchoolEvent) {
   const start = format.format(new Date(event.start_at));
   if (!event.end_at) return event.all_day ? `${start} · All day` : start;
   const end = format.format(new Date(Date.parse(event.end_at) - (event.all_day ? 1 : 0)));
-  return event.all_day ? `${start === end ? start : `${start} – ${end}`} · All day` : `${start} – ${end}`;
+  return event.all_day ? `${start === end ? start : `${start} to ${end}`} · All day` : `${start} to ${end}`;
 }
 
 function hasDisplayableDates(event: SchoolEvent) {
@@ -76,8 +76,8 @@ export function SchoolEventsWorkspace({ userId }: { userId: string }) {
     <header className="flex items-start gap-3">
       <CalendarDays size={26} className="mt-1 shrink-0 text-[var(--primary)]" aria-hidden="true" />
       <div>
-        <h1 className="text-2xl font-bold sm:text-3xl">Events &amp; Calendar</h1>
-        <p className="mt-2 text-sm muted">Plan and manage your school’s events. Dates and times use IST.</p>
+        <h1 className="page-title">Events &amp; Calendar</h1>
+        <p className="page-description">Plan and manage your school’s events. Dates and times use IST.</p>
       </div>
     </header>
     {accessError ? <section className="card space-y-3 p-5">

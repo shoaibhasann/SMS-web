@@ -23,17 +23,18 @@ describe("dashboard presentation from verified records", () => {
     expect(screen.getByRole("button", { name: "Save attendance" })).toBeEnabled();
   });
   it("uses a compact role greeting with a real action and no decorative hero gradient", () => {
-    render(<DashboardGreeting eyebrow="School administration" title="School Admin Dashboard" description="Your school overview." href="/modules/students" action="Manage students" />);
+    render(<DashboardGreeting title="School Admin Dashboard" description="Your school overview." href="/modules/students" action="Manage students" />);
     const heading = screen.getByRole("heading", { name: "School Admin Dashboard" });
     expect(heading.closest("header")).toHaveClass("dashboard-greeting"); expect(heading.closest("header")).not.toHaveClass("gradient");
     expect(screen.getByRole("link", { name: "Manage students" })).toHaveAttribute("href", "/modules/students");
+    expect(screen.queryByText("School administration")).not.toBeInTheDocument();
     expect(heading.closest("header")?.querySelector("time")).toHaveAttribute("datetime", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
   });
   it("shows canonical money/unknown values without growth claims or zero fallbacks", () => {
-    render(<><DashboardMetric label="Net collection" value="₹850.00" context="Recorded this month" featured /><DashboardMetric label="Unavailable metric" value="—" /></>);
+    render(<><DashboardMetric label="Net collection" value="₹850.00" context="Recorded this month" featured /><DashboardMetric label="Unavailable metric" value="Unavailable" /></>);
     expect(screen.getByText("Net collection").closest("article")).toHaveClass("is-featured");
     expect(within(screen.getByText("Net collection").closest("article")!).getByText("₹850.00")).toBeInTheDocument();
-    expect(within(screen.getByText("Unavailable metric").closest("article")!).getByText("—")).toBeInTheDocument();
+    expect(within(screen.getByText("Unavailable metric").closest("article")!).getByText("Unavailable")).toBeInTheDocument();
     expect(screen.queryByText(/growth|\+\d+%|last month/i)).not.toBeInTheDocument();
   });
   it("builds the attendance graphic and visible legend only from supplied status counts", () => {
@@ -44,13 +45,14 @@ describe("dashboard presentation from verified records", () => {
     expect(within(legend).getByText("Holiday")).toBeInTheDocument(); expect(screen.queryByText("75%")).not.toBeInTheDocument();
   });
   it("keeps absent/other-status aggregate semantics rather than claiming all other pupils are present", () => {
-    render(<AttendanceSegments title="Today’s attendance" detail="Saved records" href="/modules/attendance" segments={[{ label: "Absent", count: 8, color: "#df5871" }, { label: "Other statuses", count: 34, color: "#3867ff" }]} />);
-    expect(screen.getByRole("img")).toHaveAttribute("aria-label", "42 saved attendance records: Absent 8, Other statuses 34");
+    render(<AttendanceSegments title="Today’s attendance" detail="Saved records" href="/modules/attendance" segments={[{ label: "Absent", count: 8, color: "#df5871" }, { label: "Other statuses", count: 34, color: "#3867ff" }, { label: "Late", count: 0, color: "var(--attention)" }]} />);
+    expect(screen.getByRole("img")).toHaveAttribute("aria-label", "42 saved attendance records: Absent 8, Other statuses 34, Late 0");
     expect(screen.getByText("Other statuses")).toBeInTheDocument(); expect(screen.queryByText("Present")).not.toBeInTheDocument();
+    expect(screen.getByText("Late").querySelector("i")).toHaveAttribute("style", "background: var(--border);");
   });
   it("renders explicit empty/error attendance states without a fabricated chart", () => {
     const view = render(<AttendanceComposition rows={[]} href="/modules/attendance" />);
-    expect(screen.getByText(/No attendance records available/)).toBeInTheDocument(); expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByText("Attendance records will appear here once marked.")).toBeInTheDocument(); expect(screen.queryByRole("img")).not.toBeInTheDocument();
     view.rerender(<AttendanceComposition rows={[{ status: "present" }]} unavailable href="/modules/attendance" />);
     expect(screen.getByText(/Attendance is unavailable/)).toBeInTheDocument(); expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText(/Attendance is unavailable/)).toHaveClass("dashboard-unavailable"); expect(screen.getByText(/Attendance is unavailable/)).not.toHaveTextContent(/Refresh/);

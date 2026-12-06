@@ -39,7 +39,7 @@ function ParentDirectory({ userId }: { userId: string }) {
   }, [changed, client, revision, userId]);
   const schoolId = school || (access?.schools.length === 1 ? access.schools[0].id : "");
   return <div className="space-y-6">
-    <header><p className="text-xs font-bold uppercase tracking-widest text-[var(--primary)]">People</p><h1 className="mt-1 text-2xl font-black sm:text-3xl">Guardians</h1><p className="mt-2 text-sm leading-6 muted">School guardian records and their retained child links. Contact changes and invitations use the existing verified workflows.</p></header>
+    <header><h1 className="page-title">Guardians</h1><p className="page-description">School guardian records and their retained child links. Contact changes and invitations use the existing verified workflows.</p></header>
     {changed ? <p role="alert" className="card p-4 text-sm text-danger">Your account changed. Reopen this directory to verify access.</p>
       : error ? <div className="card space-y-3 p-4"><p role="alert" className="text-sm text-danger">{error}</p><button className={button} onClick={() => { setError(""); setRevision(value => value + 1); }}>Retry school access</button></div>
         : !access ? <LoadingState variant="form">Checking school access…</LoadingState>

@@ -95,7 +95,7 @@ describe("academic date defaults use the IST school day", () => {
     // The page stays open past midnight IST (00:30 IST on the 12th) before the teacher saves.
     vi.setSystemTime(new Date("2026-11-11T19:00:00Z"));
     fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
-    await screen.findByText("Draft saved — visible only to you.");
+    await screen.findByText("Draft saved. Visible only to you.");
     expect(mocks.saveLog).toHaveBeenCalledWith(expect.objectContaining({ log_date: "2026-11-11" }));
     await waitFor(() => expect(screen.getByLabelText("Date")).toHaveValue("2026-11-12"));
   });

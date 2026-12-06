@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, BellRing, RefreshCw, Smartphone } from "lucide-react";
+import { BellRing, RefreshCw, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LoadingState } from "@/components/ui/skeleton";
 import { boundMfaSession, mfaPath } from "@/lib/auth/staff-mfa";
@@ -63,18 +63,17 @@ export function AdminNotificationDelivery({ userId, schoolId }: { userId: string
   }, [client, revision, schoolId, userId]);
 
   return <div className="space-y-5">
-    <header className="flex flex-wrap items-start justify-between gap-4">
+    <header className="page-header">
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><BellRing size={21} /></span>
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)] text-[var(--primary)]"><BellRing size={18} /></span>
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-[var(--primary)]">School administration</p>
-          <h1 className="mt-1 text-2xl font-black sm:text-3xl">Notifications</h1>
-          <p className="mt-2 text-sm leading-6 muted">Review mobile push activity for your school.</p>
+          <h1 className="page-title">Notifications</h1>
+          <p className="page-description">Review mobile push activity for your school.</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} disabled={!summary} onClick={() => { setSummary(undefined); setRevision((value) => value + 1); }}><RefreshCw size={16} aria-hidden="true" /> Refresh</button>
-        <Link href="/modules/notices" className={button}>Notices &amp; Circulars <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        <Link href="/modules/notices" className={button}>Notices &amp; Circulars</Link>
       </div>
     </header>
 

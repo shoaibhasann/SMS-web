@@ -55,13 +55,16 @@ function AuditAccess({ userId }: { userId: string }) {
   const schoolId = schools.some(({ id }) => id === school) ? school : schools.length === 1 ? schools[0].id : "";
 
   return <div className="space-y-5">
-    <header className="flex flex-wrap items-center gap-3">
-      <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><ShieldCheck size={21} /></span>
-      <div><p className="text-xs font-semibold uppercase tracking-wider muted">School administration</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Audit Logs</h1></div>
-      <span className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold muted sm:ml-auto">Read-only history</span>
+    <header className="page-header">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)] text-[var(--primary)]"><ShieldCheck size={18} /></span>
+        <div>
+          <h1 className="page-title">Audit Logs</h1>
+          <p className="page-description max-w-3xl">Review recorded school actions and decisions. Times and date filters use IST. Records cannot be added, edited or deleted here.</p>
+        </div>
+      </div>
+      <span className="badge">Read-only history</span>
     </header>
-    <p className="max-w-3xl text-sm leading-6 muted">Review recorded school actions and decisions. Times and date filters use IST. Records cannot be added, edited or deleted here.</p>
     {sessionChanged ? <p role="alert" className="card p-4 text-sm">Your account changed. Reopen this page to check audit access.</p>
       : !access ? <LoadingState variant="form">Checking school audit access…</LoadingState>
       : "error" in access ? <section className="card space-y-3 p-4"><p role="alert" className="text-sm">{access.error}</p>

@@ -331,9 +331,9 @@ describe("student and parent attendance", () => {
       scenario: "a failed fetch",
       response: { data: null, error: { message: "read rejected" } },
       message: "Attendance could not be loaded. Refresh to try again.",
-      savedCount: "—",
+      savedCount: "Unavailable",
     },
-    { scenario: "an empty history", response: result([]), message: "No attendance records available.", savedCount: "—" },
+    { scenario: "an empty history", response: result([]), message: "No attendance records available.", savedCount: "Unavailable" },
     {
       scenario: "a recorded absence",
       response: result([{ attendance_date: "2026-11-03", academic_year_id: "year", status: "absent" }]),
@@ -558,6 +558,7 @@ describe("role dashboard request lifetimes", () => {
     expect(todayActivity.getByText("School-day lesson")).toBeInTheDocument();
     expect(todayActivity.queryByText("UTC-day lesson")).not.toBeInTheDocument();
     expect(within(screen.getByText("Today’s attendance activity").parentElement!).getByText("1")).toBeInTheDocument();
+    expect(within(screen.getByText("Students absent today").parentElement!).getByText("1")).toHaveClass("dashboard-value-attention");
   });
 
   it("clears the old child's data immediately and ignores its late response after another child is selected", async () => {
@@ -692,7 +693,7 @@ describe("canonical dashboard finance", () => {
     expect(feeBalances().getByRole("alert")).toHaveTextContent("Fee balances could not be loaded");
     expect(feeBalances().queryByText("No fee demands available.")).not.toBeInTheDocument();
     expect(feeBalances().queryByRole("list")).not.toBeInTheDocument();
-    expect(within(screen.getByText("Fee records", { exact: true }).parentElement!).getByText("—")).toBeInTheDocument();
+    expect(within(screen.getByText("Fee records", { exact: true }).parentElement!).getByText("Unavailable")).toBeInTheDocument();
     expect(within(screen.getByText("Fee records", { exact: true }).parentElement!).getByText("Currently unavailable")).toBeInTheDocument();
     expect(screen.getByText(role === "student" ? "Student current" : "Student a")).toBeInTheDocument();
   });
@@ -748,7 +749,12 @@ describe("canonical dashboard finance", () => {
     await financeValue("Today's Collection").findByText("₹350.00");
     expect(financeValue("This Month Collection").getByText("₹450.00")).toBeInTheDocument();
     expect(financeValue("Pending Fees").getByText("2")).toBeInTheDocument();
-    expect(financeValue("Overdue Fees").getByText("1")).toBeInTheDocument();
+    expect(financeValue("Overdue Fees").getByText("1")).toHaveClass("dashboard-value-attention");
+    const overview = within(screen.getByRole("region", { name: "School Overview" }));
+    for (const context of ["Enrolled students", "Teaching staff", "Marked today", "Collected this month"]) {
+      expect(overview.getByText(context)).toBeInTheDocument();
+    }
+    expect(overview.getByText("₹450.00")).not.toHaveClass("dashboard-value-attention");
     expect(officeFinanceSummary).toHaveBeenCalledWith(client, "school");
     expect(queries.some((query) => ["fee_payments", "student_fees"].includes(query.table))).toBe(false);
   });
@@ -761,6 +767,7 @@ describe("canonical dashboard finance", () => {
       render(<RoleDashboard role="admin" schoolId="school" userId="admin" />);
       await financeValue("Today's Collection").findByText("Unavailable");
       expect(officeFinance().getAllByText("Unavailable")).toHaveLength(4);
+      expect(financeValue("Overdue Fees").getByText("Unavailable")).not.toHaveClass("dashboard-value-attention");
       expect(officeFinance().queryByText("₹0.00")).not.toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("Some dashboard data could not be loaded");
       expect(queries.some((query) => query.table === "fee_payments")).toBe(false);
@@ -844,7 +851,7 @@ describe("principal dashboard assessments", () => {
     resolveQuery = () => result([]);
     render(<RoleDashboard role="principal" schoolId="school" userId="principal" />);
     expect(await screen.findByText("Some dashboard data could not be loaded. Please refresh or contact your administrator.")).toBeInTheDocument();
-    expect(within(screen.getByText("Upcoming Exams").parentElement!).getByText("—")).toBeInTheDocument();
+    expect(within(screen.getByText("Upcoming Exams").parentElement!).getByText("Unavailable")).toBeInTheDocument();
     expect(screen.queryByText("No tests are scheduled for the next seven days.")).not.toBeInTheDocument();
     expect(screen.getByText("Upcoming tests are unavailable right now.")).toBeInTheDocument();
   });

@@ -33,7 +33,7 @@ describe("Office official attendance workspace", () => {
   it("keeps missing calendar/marks and unverified pupils explicit without a partial rate", async () => {
     const missing = officePeriod({ state: "attendance_incomplete", complete_pupils: 2, incomplete_pupils: 1, marked_days: 14, unmarked_days: 1, absent_days: 0, percentage: null });
     report.mockResolvedValue(officeReport({ month_summary: missing, year_summary: missing })); render(<OfficialAttendanceReports {...props} />);
-    const monthly = await screen.findByRole("article", { name: "Monthly attendance" }); expect(within(monthly).getByText("Awaiting attendance")).toBeInTheDocument(); expect(within(monthly).getByText("—")).toBeInTheDocument(); expect(within(monthly).queryByText(/%/)).not.toBeInTheDocument();
+    const monthly = await screen.findByRole("article", { name: "Monthly attendance" }); expect(within(monthly).getByText("Awaiting attendance")).toBeInTheDocument(); expect(within(monthly).getByText("Not available")).toBeInTheDocument(); expect(within(monthly).queryByText(/%/)).not.toBeInTheDocument();
     expect(within(monthly).getByText(/not assumed Absent/)).toBeInTheDocument(); expect(screen.getByRole("button", { name: "Download PDF" })).toBeEnabled();
   });
   it("opens on the first class instead of the whole school, which stays one choice away", async () => {
@@ -80,7 +80,7 @@ describe("Office official attendance workspace", () => {
   });
   it("keeps an empty scope explicit instead of showing a made-up zero percent", async () => {
     const empty = emptyOfficePeriod("no_pupils"); report.mockResolvedValue(officeReport({ pupil_count: 0, month_summary: empty, year_summary: empty })); render(<OfficialAttendanceReports {...props} />);
-    const monthly = await screen.findByRole("article", { name: "Monthly attendance" }); expect(within(monthly).getByText("No enrolled pupils")).toBeInTheDocument(); expect(within(monthly).getByText("—")).toBeInTheDocument(); expect(within(monthly).queryByText("0%")).not.toBeInTheDocument();
+    const monthly = await screen.findByRole("article", { name: "Monthly attendance" }); expect(within(monthly).getByText("No enrolled pupils")).toBeInTheDocument(); expect(within(monthly).getByText("Not available")).toBeInTheDocument(); expect(within(monthly).queryByText("0%")).not.toBeInTheDocument();
   });
   it("clears catalog and totals when access disappears and offers a fresh check", async () => {
     report.mockRejectedValueOnce(new OfficeAttendanceReportError("Principal access removed", "access")); render(<OfficialAttendanceReports {...props} />);

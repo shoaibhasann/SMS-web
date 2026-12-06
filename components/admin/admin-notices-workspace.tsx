@@ -383,9 +383,8 @@ export function AdminNoticesWorkspace() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-blue-600">School Administration</p>
-        <h1 className="mt-1 text-3xl font-black">Notices &amp; Circulars</h1>
-        <p className="mt-2 text-sm muted">Publish announcements for a school audience, class, or section. Eligible students and linked guardians receive them in Notifications at the publish time.</p>
+        <h1 className="page-title">Notices &amp; Circulars</h1>
+        <p className="page-description">Publish announcements for a school audience, class, or section. Eligible students and linked guardians receive them in Notifications at the publish time.</p>
       </header>
 
       {error && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
@@ -425,7 +424,7 @@ export function AdminNoticesWorkspace() {
             <textarea required rows={5} value={content} onChange={(event) => setContent(event.target.value)} className="field w-full resize-y" />
           </label>
           <div className="flex flex-wrap gap-3 sm:col-span-2">
-            <button disabled={loading || saving || !schoolId || (!!editingId && conflictedId === editingId)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60">
+            <button disabled={loading || saving || !schoolId || (!!editingId && conflictedId === editingId)} className="btn btn-primary">
               {editingId ? <Pencil size={16} /> : <Plus size={16} />}{saving ? "Saving…" : editingId ? "Save changes" : publishStatus === "Draft" ? "Save draft" : "Publish notice"}
             </button>
             {editingId && <button type="button" onClick={reset} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold">Cancel</button>}

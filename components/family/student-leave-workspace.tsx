@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, Clock3, RefreshCw, Send, X } from "lucide-react";
+import { Check, Clock3, RefreshCw, Send, X } from "lucide-react";
 import { loadFamilyStudents, rememberFamilyChild, restoreFamilyChild, type FamilyStudent } from "@/lib/attendance/family";
 import { loadSchoolManagementAccess } from "@/lib/attendance/repository";
 import { schoolDate, studentName } from "@/lib/attendance/types";
@@ -57,9 +57,8 @@ function LeaveSession({ role, userId, mode, ...link }: { role: Role; userId: str
   const family = role === "parent" || role === "student";
   return <div className="space-y-6">
     <header>
-      <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-blue-700 dark:text-blue-300"><CalendarDays size={15} aria-hidden="true" /> Student wellbeing</p>
-      <h1 className="mt-2 text-3xl font-black tracking-tight">Leave requests</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed muted">{mode === "family"
+      <h1 className="page-title">Leave requests</h1>
+      <p className="page-description max-w-2xl">{mode === "family"
         ? "Request time away from school and follow the saved decision for each child."
         : "Review student leave with a recorded decision and reason. Historical requests stay with their original class and session."}</p>
     </header>
@@ -187,7 +186,7 @@ function FamilyStudentLeave({ client, student, role, requestId, onBusyChange, on
           <div className={label}><label htmlFor="student-leave-end">End date</label><input id="student-leave-end" className="field" type="date" required min={startDate || undefined} value={endDate} disabled={saving} onChange={(event) => { setEndDate(event.target.value); onDraftChange(true); }} /></div>
         </div>
         <div className={label}><label htmlFor="student-leave-reason">Leave reason</label><textarea id="student-leave-reason" className="field min-h-28 resize-y" rows={4} required minLength={3} maxLength={1000} value={reason} disabled={saving} onChange={(event) => { setReason(event.target.value); onDraftChange(true); }} aria-describedby="leave-reason-help" /></div>
-        <p id="leave-reason-help" className="text-xs muted">3–1,000 characters. Share only what the school needs to review this request.</p>
+        <p id="leave-reason-help" className="text-xs muted">3 to 1,000 characters. Share only what the school needs to review this request.</p>
         <button type="submit" className={`${primary} w-full`} disabled={saving}><Send size={16} aria-hidden="true" />{saving ? "Saving request…" : "Submit leave request"}</button>
       </form>}
       <p className="border-t border-[var(--border)] pt-4 text-xs leading-relaxed muted">A leave decision does not change the attendance register. Contact the school if an attendance record needs correction.</p>
@@ -307,8 +306,8 @@ function Message({ notice }: { notice: Notice }) {
 function RequestList({ rows, review }: { rows: StudentLeaveRequest[]; review?: (request: StudentLeaveRequest) => React.ReactNode }) {
   if (!rows.length) return <p className="p-5 text-sm muted">No leave requests on this page.</p>;
   return <ul className="divide-y divide-[var(--border)]" aria-label="Saved leave requests">{rows.map((request) => <li key={request.id} className="space-y-4 p-5">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold">{request.student_name}</h3><p className="mt-1 text-xs muted">{request.admission_no} · {[request.academic_year_name, request.class_name, request.section_name].filter(Boolean).join(" / ")}</p></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${request.status === "pending" ? "bg-amber-500/10 text-amber-800 dark:text-amber-200" : request.status === "approved" ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300" : "bg-red-500/10 text-red-700 dark:text-red-300"}`}>{request.status === "approved" ? <Check size={13} aria-hidden="true" /> : request.status === "rejected" ? <X size={13} aria-hidden="true" /> : <Clock3 size={13} aria-hidden="true" />}{statusLabels[request.status]}</span></div>
-    <p className="text-sm font-semibold"><time dateTime={request.start_date}>{dateFormat.format(new Date(`${request.start_date}T00:00:00Z`))}</time>{request.end_date !== request.start_date && <> – <time dateTime={request.end_date}>{dateFormat.format(new Date(`${request.end_date}T00:00:00Z`))}</time></>}</p>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold">{request.student_name}</h3><p className="mt-1 text-xs muted">{request.admission_no} · {[request.academic_year_name, request.class_name, request.section_name].filter(Boolean).join(" / ")}</p></div><span className={`badge ${request.status === "pending" ? "text-warning" : request.status === "approved" ? "text-success" : "text-danger"}`}>{request.status === "approved" ? <Check size={13} aria-hidden="true" /> : request.status === "rejected" ? <X size={13} aria-hidden="true" /> : <Clock3 size={13} aria-hidden="true" />}{statusLabels[request.status]}</span></div>
+    <p className="text-sm font-semibold"><time dateTime={request.start_date}>{dateFormat.format(new Date(`${request.start_date}T00:00:00Z`))}</time>{request.end_date !== request.start_date && <> to <time dateTime={request.end_date}>{dateFormat.format(new Date(`${request.end_date}T00:00:00Z`))}</time></>}</p>
     <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{request.reason}</p>
     <p className="text-xs muted">Requested{request.requester_name && ` by ${request.requester_name}`} · {timeFormat.format(new Date(request.created_at))} IST</p>
     {request.reviewed_at && <div className="rounded-xl bg-[var(--surface-2)] p-4"><p className="text-xs font-semibold">{statusLabels[request.status]}{request.reviewer_name && ` by ${request.reviewer_name}`} · {timeFormat.format(new Date(request.reviewed_at))} IST</p><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{request.review_note}</p></div>}
@@ -318,5 +317,5 @@ function RequestList({ rows, review }: { rows: StudentLeaveRequest[]; review?: (
 
 function HistoryPagination({ rows, page, busy, onPage }: { rows: StudentLeaveRequest[]; page: number; busy: boolean; onPage: (page: number) => void }) {
   const total = rows[0]?.total_count ?? 0;
-  return <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] p-5"><p className="text-xs muted">{rows.length ? `${page * studentLeavePageSize + 1}–${page * studentLeavePageSize + rows.length} of ${total} requests` : `Page ${page + 1}`}</p><div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy || page === 0} onClick={() => onPage(page - 1)}>Previous requests</button><button type="button" className={button} disabled={busy || (page + 1) * studentLeavePageSize >= total} onClick={() => onPage(page + 1)}>Next requests</button></div></footer>;
+  return <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] p-5"><p className="text-xs muted">{rows.length ? `${page * studentLeavePageSize + 1} to ${page * studentLeavePageSize + rows.length} of ${total} requests` : `Page ${page + 1}`}</p><div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy || page === 0} onClick={() => onPage(page - 1)}>Previous requests</button><button type="button" className={button} disabled={busy || (page + 1) * studentLeavePageSize >= total} onClick={() => onPage(page + 1)}>Next requests</button></div></footer>;
 }

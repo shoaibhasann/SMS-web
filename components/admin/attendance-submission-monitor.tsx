@@ -157,8 +157,8 @@ export function AttendanceSubmissionMonitor({ schoolId, userId, settings = false
                             <p className="break-words font-semibold">{section.class_name} · {section.section_name}</p>
                             <p className="mt-1 text-sm muted">{section.marked_count} of {section.expected_count} marked · {section.unmarked_count} unmarked</p>
                           </div>
-                          <span className={`rounded-full px-3 py-1 text-xs font-bold ${section.is_pending ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
-                            : section.status === "complete" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" : "bg-[var(--surface-2)] muted"}`}>
+                          <span className={`badge ${section.is_pending || section.status === "unmarked" ? "text-warning"
+                            : section.status === "complete" ? "text-success" : ""}`}>
                             {section.is_pending ? "Pending" : section.status === "complete" ? "Complete" : section.status === "partial" ? "Partial" : "Unmarked"}
                           </span>
                         </li>
@@ -247,7 +247,7 @@ function CutoffEditor({ client, schoolId, record, disabled, onSaved, onBusyChang
           </div>
           {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={`${button} bg-blue-700 text-white`} disabled={disabled || saving || reason.trim().length < 5}>{saving ? "Saving cutoff…" : "Save attendance cutoff"}</button>
+            <button type="submit" className="btn btn-primary" disabled={disabled || saving || reason.trim().length < 5}>{saving ? "Saving cutoff…" : "Save attendance cutoff"}</button>
             <button type="button" className={button} disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </form>}

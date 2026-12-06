@@ -145,7 +145,7 @@ function OwnSchoolAttendanceCalendar({ client, userId, schoolId, onLock }: Props
                       </>}
                       <label className="block space-y-2 text-sm font-semibold"><span>Change reason</span><textarea className="field" minLength={5} maxLength={300} required value={editor.reason} onChange={event => setEditor({ ...editor, reason: event.target.value })} /></label>
                     </fieldset>
-                    <div className="flex flex-wrap gap-2"><button type="submit" className={`${control} bg-[var(--primary)] text-white dark:text-[var(--bg)]`} disabled={saving || conflict}><Save size={15} aria-hidden="true" />{saving ? "Saving calendar…" : intent ? "Retry same calendar save" : "Save calendar change"}</button>
+                    <div className="flex flex-wrap gap-2"><button type="submit" className="btn btn-primary" disabled={saving || conflict}><Save size={15} aria-hidden="true" />{saving ? "Saving calendar…" : intent ? "Retry same calendar save" : "Save calendar change"}</button>
                       {!intent && <button type="button" className={control} disabled={saving} onClick={() => { setEditor(undefined); setConflict(false); setNotice(undefined); }}>Cancel calendar edit</button>}</div>
                     {intent && !saving && <p className="text-xs leading-5 muted">This save has an unknown outcome. Its request and fields stay fixed until the same save is confirmed.</p>}
                     {conflict && <div className="space-y-3 rounded-xl bg-[var(--surface-2)] p-3 text-xs leading-5"><p>Your draft uses revision {editor.expectedRevision}; the verified calendar is revision {calendar.revision}. Reload the calendar, compare its saved rules and choose a future date if today is locked.</p>
@@ -167,7 +167,7 @@ function OwnSchoolAttendanceCalendar({ client, userId, schoolId, onLock }: Props
 function MonthGrid({ calendar }: { calendar: CalendarRecord }) {
   const leading = new Date(`${calendar.from}T00:00:00Z`).getUTCDay(), cells = [...Array<null>(leading).fill(null), ...calendar.days];
   // relative keeps the cells' sr-only labels inside this scroller; without it they widen the page on phones.
-  return <div className="relative overflow-x-auto p-3"><table className="w-full min-w-[26rem] table-fixed text-center text-xs" aria-label="School working and closed days"><thead><tr>{weekdayLabels.map(day => <th scope="col" key={day} className="pb-2 font-semibold muted">{day}</th>)}</tr></thead>
+  return <div className="relative overflow-x-auto p-3"><table className="calendar-grid w-full min-w-[26rem] table-fixed text-center text-xs" aria-label="School working and closed days"><thead><tr>{weekdayLabels.map(day => <th scope="col" key={day} className="pb-2 font-semibold muted">{day}</th>)}</tr></thead>
     <tbody>{Array.from({ length: Math.ceil(cells.length / 7) }, (_, week) => <tr key={week}>{Array.from({ length: 7 }, (_, dayIndex) => {
       const day = cells[week * 7 + dayIndex];
       return <td key={dayIndex} className="p-0.5 align-top">{day && <div className={`min-h-16 rounded-lg border p-1 sm:p-1.5 ${day.day === calendar.server_today ? "border-[var(--primary)]" : "border-[var(--border)]"} ${day.configured && day.is_working === false ? "bg-amber-500/10" : "bg-[var(--surface-2)]"}`} title={day.label ?? undefined}>

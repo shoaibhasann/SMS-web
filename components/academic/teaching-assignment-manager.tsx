@@ -99,7 +99,7 @@ export function TeachingAssignmentManager({ repository: suppliedRepository, onCh
     if (!periods.rows) return quiet ? null : <p className="mt-2 text-xs muted">Checking timetable periods…</p>;
     if (!periods.rows.length) return quiet ? null : <p className="mt-2 text-xs muted">No timetable periods use this assignment.</p>;
     return <div className="mt-2 text-xs text-amber-800 dark:text-amber-200"><p>{intro}</p><ul className="mt-1 list-disc pl-5">{periods.rows.map((period) =>
-      <li key={period.id}>{timetableDays[period.day_of_week - 1]} · Period {period.period_no} · {formatTimetableTime(period.start_time)}–{formatTimetableTime(period.end_time)} · {period.class_name}{period.section_name ? ` / ${period.section_name}` : " (whole class)"}</li>)}</ul></div>;
+      <li key={period.id}>{timetableDays[period.day_of_week - 1]} · Period {period.period_no} · {formatTimetableTime(period.start_time)} to {formatTimetableTime(period.end_time)} · {period.class_name}{period.section_name ? ` / ${period.section_name}` : " (whole class)"}</li>)}</ul></div>;
   }
   function cancel() { setDraft(emptyDraft); setEditing(null); setPendingRemoval(null); setMessage(null); }
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -143,8 +143,8 @@ export function TeachingAssignmentManager({ repository: suppliedRepository, onCh
   return <div className="space-y-6">
     <section className={panel}>
       <div className="flex flex-wrap items-start justify-between gap-5">
-        <div><h1 className="text-2xl font-black sm:text-3xl">{school && !school.canManage ? "My Teaching Assignments" : "Teaching Assignments"}</h1>
-          <p className="mt-2 text-sm muted">{school?.canManage ? "Administrators and principals assign teachers to classes and subjects." : "Your school administrator or principal manages these assignments."}</p>
+        <div><h1 className="page-title">{school && !school.canManage ? "My Teaching Assignments" : "Teaching Assignments"}</h1>
+          <p className="page-description">{school?.canManage ? "Administrators and principals assign teachers to classes and subjects." : "Your school administrator or principal manages these assignments."}</p>
           {data && <p className="mt-2 text-sm text-[var(--primary)]">Academic year: {data.year.name}</p>}</div>
         <button type="button" className={action} disabled={busy || dirty || pendingRemoval !== null} onClick={() => {
           setMessage(null); setAccessVersion((value) => value + 1); setDataVersion((value) => value + 1);
@@ -152,7 +152,7 @@ export function TeachingAssignmentManager({ repository: suppliedRepository, onCh
       </div>
       <label className="mt-5 block text-sm font-semibold">School<select className={field} value={schoolId} disabled={busy || dirty || pendingRemoval !== null} onChange={(event) => {
         setSchoolId(event.target.value); setSearch(""); setTeacherFilter(""); cancel();
-      }}><option value="">Select school</option>{access.schools.map((item) => <option key={item.id} value={item.id}>{item.name}{item.canManage ? "" : " — my assignments"}</option>)}</select></label>
+      }}><option value="">Select school</option>{access.schools.map((item) => <option key={item.id} value={item.id}>{item.name}{item.canManage ? "" : ", my assignments"}</option>)}</select></label>
       {dirty && <p className="mt-2 text-xs muted">Save or cancel this assignment before changing school or refreshing.</p>}
     </section>
     {message && <div ref={messageElement} tabIndex={-1} role={message.error ? "alert" : "status"}
@@ -209,8 +209,8 @@ export function TeachingAssignmentManager({ repository: suppliedRepository, onCh
             <div className="mt-3 flex gap-3"><button type="button" disabled={busy} onClick={() => void remove()} className={`${action} text-danger`}>Confirm remove</button><button type="button" disabled={busy} onClick={() => setPendingRemoval(null)} className={action}>Keep assignment</button></div>
           </div>}
           {!rows.length ? <p className="py-6 text-sm muted">{data.rows.length ? "No assignments match these filters." : school.canManage ? "No teaching assignments found for this academic year." : "No teaching assignments found. Contact your school administrator or principal."}</p>
-            : <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm">
-              <thead><tr className="border-b border-[var(--border)]">{["Teacher", "Class", "Section", "Subject", "Role", ...(school.canManage ? ["Actions"] : [])].map((title) => <th key={title} scope="col" className="p-3 text-xs uppercase text-[var(--primary)]">{title}</th>)}</tr></thead>
+            : <div className="mt-5 overflow-x-auto" role="region" aria-label="Teaching assignment records" tabIndex={0}><table className="w-full min-w-[680px] text-left text-sm">
+              <thead><tr className="border-b border-[var(--border)]">{["Teacher", "Class", "Section", "Subject", "Role", ...(school.canManage ? ["Actions"] : [])].map((title) => <th key={title} scope="col" className="p-3 muted">{title}</th>)}</tr></thead>
               <tbody>{rows.map((row) => <tr key={row.id} className="border-b border-[var(--border)]">
                 <td className="p-3">{names.teachers.get(row.teacher_id)}</td><td className="p-3">{names.classes.get(row.class_id)}</td><td className="p-3">{row.section_id ? names.sections.get(row.section_id) : "All sections"}</td><td className="p-3">{names.subjects.get(row.subject_id)}</td><td className="p-3">{row.is_class_teacher ? "Class teacher" : "Subject teacher"}</td>
                 {school.canManage && <td className="p-3"><div className="flex gap-2">

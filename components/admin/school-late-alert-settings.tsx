@@ -69,7 +69,7 @@ function OwnSchoolLateAlertSettings({ client, schoolId, userId, onLock }: Props 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!policy || write.current || saving || blocked || sessionChanged || !intent && enabled === policy.enabled) return;
-    if (!validReason(reason)) { setNotice({ error: true, text: "Use a 5–300 character reason without control characters." }); return; }
+    if (!validReason(reason)) { setNotice({ error: true, text: "Use a 5 to 300 character reason without control characters." }); return; }
     let next: SchoolLateAlertSettingsIntent;
     try { next = intent ?? Object.freeze({ schoolId, expectedVersion: policy.version, enabled, reason: reason.trim(), requestId: crypto.randomUUID() }); }
     catch { setNotice({ error: true, text: "A secure change request could not be created. Reload before saving the policy." }); return; }

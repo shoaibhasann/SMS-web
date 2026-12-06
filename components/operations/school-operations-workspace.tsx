@@ -65,7 +65,7 @@ export function SchoolOperationsWorkspace({ kind, role, userId, initialChildId }
 
   const Icon = kind === "library" ? BookOpen : BusFront;
   return <div className="min-w-0 space-y-5 break-words">
-    <header className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><Icon size={26} className="mt-1 shrink-0 text-[var(--primary)]" aria-hidden="true" /><div><h1 className="text-2xl font-bold sm:text-3xl">{title[kind]}</h1><p className="mt-2 text-sm muted">{family ? kind === "library" ? "Your school library loans and return history." : "Your current school transport assignment." : kind === "library" ? "Manage the school catalogue, book issues and returns." : "Manage vehicles, routes and pupil assignments."}</p></div></div>
+    <header className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><Icon size={26} className="mt-1 shrink-0 text-[var(--primary)]" aria-hidden="true" /><div><h1 className="page-title">{title[kind]}</h1><p className="page-description">{family ? kind === "library" ? "Your school library loans and return history." : "Your current school transport assignment." : kind === "library" ? "Manage the school catalogue, book issues and returns." : "Manage vehicles, routes and pupil assignments."}</p></div></div>
       {!changed && <button type="button" className="btn btn-secondary" disabled={locked || !current} onClick={() => setAttempt(value => value + 1)}><RefreshCw size={16} aria-hidden="true" />Refresh {title[kind].toLowerCase()}</button>}</header>
     {changed ? <p role="alert" className="card p-5">Your sign-in changed. Reopen this page to verify access.</p>
       : current?.error ? <p role="alert" className="card p-5 text-danger">{current.error}</p>

@@ -59,12 +59,11 @@ export function TeacherDirectoryWorkspace({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-5">
-      <header className="gradient flex flex-wrap items-center gap-4 rounded-[28px] p-5 text-white sm:p-7">
-        <span className="grid size-12 place-items-center rounded-2xl bg-white/15"><GraduationCap aria-hidden="true" /></span>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-white/80">People</p>
-          <h1 className="text-2xl font-black sm:text-3xl">Teachers &amp; Staff</h1>
-          <p className="mt-1 text-sm text-white/85">Manage the school’s teachers and non-teaching staff. Teachers can link a verified school login by invitation.</p>
+      <header className="page-header">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)] text-[var(--primary)]"><GraduationCap size={20} aria-hidden="true" /></span>
+        <div className="min-w-0 flex-1">
+          <h1 className="page-title">Teachers &amp; Staff</h1>
+          <p className="page-description">Manage the school’s teachers and non-teaching staff. Teachers can link a verified school login by invitation.</p>
         </div>
       </header>
       {sessionChanged ? <p role="alert" className="card p-4 text-sm text-danger">Your account changed. Reload the page to check school access.</p>

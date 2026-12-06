@@ -74,7 +74,10 @@ describe("AppShell session lifecycle", () => {
     expect(screen.queryByText("Private school content")).not.toBeInTheDocument();
 
     await act(async () => pending.resolve({ userId: "admin-a", profileSchoolId: "school", roles: [{ role: "school_admin", school_id: "school" }] }));
-    const nav = screen.getByRole("navigation", { name: "Workspace pages" });
+    const sidebar = within(screen.getByRole("complementary", { name: "Desktop sidebar" }));
+    expect(sidebar.getByText("SMS")).toBeVisible();
+    expect(sidebar.queryByText("School Management System")).not.toBeInTheDocument();
+    const nav = sidebar.getByRole("navigation", { name: "Workspace pages" });
     expect(nav).toBeVisible();
     expect(within(nav).getByRole("group", { name: "People" })).toBeInTheDocument();
     expect(within(within(nav).getByRole("group", { name: "Finance" })).getByRole("link", { name: "Fees" })).toBeInTheDocument();

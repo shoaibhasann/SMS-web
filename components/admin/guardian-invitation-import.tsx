@@ -171,9 +171,9 @@ export function GuardianInvitationImport({ client, schoolId, busy, onBusyChange,
                   {preview.rows.map((row) => (
                     <tr key={row.rowNumber}>
                       <th scope="row" className="px-3 py-2 font-medium">{row.rowNumber}</th>
-                      <td className="break-all px-3 py-2">{row.admissionNumber || "—"}</td>
-                      <td className="break-words px-3 py-2">{row.studentName || "—"}</td>
-                      <td className="break-all px-3 py-2">{row.email || "—"}</td>
+                      <td className="break-all px-3 py-2">{row.admissionNumber || "Not recorded"}</td>
+                      <td className="break-words px-3 py-2">{row.studentName || "Not recorded"}</td>
+                      <td className="break-all px-3 py-2">{row.email || "Not recorded"}</td>
                       <td className={`px-3 py-2 ${row.error ? "text-red-700 dark:text-red-400" : "muted"}`}>
                         {row.error || (row.studentId ? "Ready" : "Match pending corrections to the CSV")}
                       </td>
@@ -183,7 +183,7 @@ export function GuardianInvitationImport({ client, schoolId, busy, onBusyChange,
               </table>
             </div>
             <button type="button" disabled={busy || reading || importing || !ready} onClick={() => void submit()}
-              className={`${button} bg-blue-700 text-white`}>
+              className="btn btn-primary">
               {importing ? "Creating invitations…" : `Create ${preview.rows.length} guardian invitation${preview.rows.length === 1 ? "" : "s"}`}
             </button>
           </div>

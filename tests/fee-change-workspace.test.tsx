@@ -197,7 +197,7 @@ describe("governed fee change UI", () => {
     fireEvent.change(screen.getByLabelText("Request reason"), { target: { value: "Line one\nLine two" } });
     expect(screen.getByRole("button", { name: "Preview requested change" })).toBeDisabled();
     fireEvent.submit(screen.getByLabelText("Request reason").closest("form")!);
-    await screen.findByText("Use a request reason of 5–500 printable characters on one line.");
+    await screen.findByText("Use a request reason of 5 to 500 printable characters on one line.");
     expect(api.request).not.toHaveBeenCalled();
     await user.click(await screen.findByRole("button", { name: "Review fee request" }));
     fireEvent.change(screen.getByLabelText("Review reason"), { target: { value: "Tiny" } });

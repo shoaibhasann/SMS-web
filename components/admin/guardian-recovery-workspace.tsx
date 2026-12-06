@@ -10,7 +10,7 @@ import { guardianRecoveryUrl, GuardianRecoveryError, loadGuardianRecovery, newGu
   type GuardianRecoveryCase, type GuardianRecoveryWorkspace as Workspace, type RecoveryIntent, type RecoveryReview } from "@/lib/guardian-invitations/recovery";
 
 const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
-const primary = `${button} bg-[var(--primary)] text-white dark:text-[var(--bg)]`;
+const primary = "btn btn-primary";
 const date = (value: string) => new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 type Props = { client: SupabaseClient; userId: string; schoolId: string; busy: boolean; onBusyChange(value: boolean): void };
 type ReviewChoice = { record: GuardianRecoveryCase; decision: RecoveryReview["decision"] };

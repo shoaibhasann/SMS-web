@@ -19,8 +19,8 @@ export default async function UpdatePasswordPage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-[var(--bg)] p-4 sm:p-6">
       <div className="card w-full max-w-md p-5 sm:p-9">
-        <div className="grid size-12 place-items-center rounded-2xl gradient"><ShieldCheck size={22} aria-hidden="true" /></div>
-        <h1 className="mt-5 text-2xl font-black">{recovery ? "Set a new password" : "Open a password reset link"}</h1>
+        <div className="grid size-12 place-items-center rounded-[var(--radius)] bg-[var(--primary-soft)] text-[var(--primary)]"><ShieldCheck size={22} aria-hidden="true" /></div>
+        <h1 className="mt-5 page-title">{recovery ? "Set a new password" : "Open a password reset link"}</h1>
         {recovery ? (
           <>
             <p className="mt-2 break-words text-sm muted">Recovering {recovery.accountLabel}. Password recovery keeps your existing child links and authenticator.</p>

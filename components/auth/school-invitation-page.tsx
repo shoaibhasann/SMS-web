@@ -62,10 +62,10 @@ export function SchoolInvitationPage({ kind }: { kind: InvitationKind }) {
   return (
     <main className="grid min-h-screen place-items-center bg-[var(--bg)] p-4 sm:p-6">
       <section className="card w-full max-w-lg overflow-hidden" aria-labelledby="school-invite-heading">
-        <header className="gradient p-5 text-white sm:p-7">
+        <header className="border-b border-[var(--border)] bg-[var(--surface-2)] p-5 sm:p-7">
           <div>
             <p className="flex items-center gap-3 text-[30px] font-black leading-none tracking-[-0.045em]"><BrandLogo size={36} />SMS</p>
-            <h1 id="school-invite-heading" className="mt-3 text-2xl font-black">{title}</h1>
+            <h1 id="school-invite-heading" className="mt-3 page-title">{title}</h1>
           </div>
         </header>
         <div className="space-y-5 p-5 sm:p-7">

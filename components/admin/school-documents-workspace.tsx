@@ -56,8 +56,8 @@ export function SchoolDocumentsWorkspace({ userId }: { userId: string }) {
   return <div className="space-y-5">
     <header className="flex items-start gap-3">
       <FileText className="mt-1 shrink-0 text-[var(--primary)]" aria-hidden="true" />
-      <div><h1 className="text-2xl font-bold sm:text-3xl">School Documents</h1>
-        <p className="mt-2 text-sm muted">Upload school PDFs and choose which ones families can access.</p></div>
+      <div><h1 className="page-title">School Documents</h1>
+        <p className="page-description">Upload school PDFs and choose which ones families can access.</p></div>
     </header>
     {error ? <div className="card space-y-3 p-5"><p role="alert">{error}</p>
       <button type="button" className="btn btn-secondary" onClick={() => { setError(""); setRefresh((value) => value + 1); }}>Retry</button></div>

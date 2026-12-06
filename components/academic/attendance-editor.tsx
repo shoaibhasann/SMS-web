@@ -39,12 +39,12 @@ type LoadState = {
 
 // Selected-status colours; each choice also carries its word, so colour never says it alone.
 const statusTone: Record<AttendanceStatus, string> = {
-  present: "border-emerald-700 bg-emerald-700 text-white",
-  absent: "border-red-700 bg-red-700 text-white",
-  late: "border-amber-400 bg-amber-400 text-slate-950",
-  half_day: "border-violet-700 bg-violet-700 text-white",
-  leave: "border-sky-700 bg-sky-700 text-white",
-  holiday: "border-slate-600 bg-slate-600 text-white",
+  present: "border-[var(--success)] bg-[var(--success-soft)] text-[var(--success-text)]",
+  absent: "border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)]",
+  late: "border-[var(--attention)] bg-[var(--attention-soft)] text-[var(--attention-text)]",
+  half_day: "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]",
+  leave: "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]",
+  holiday: "border-[var(--muted)] bg-[var(--surface-2)] text-[var(--text)]",
 };
 
 // 22023 on a Holiday write is the DB guard refusing pupil Holiday marks on a configured working day.
@@ -335,13 +335,14 @@ function ScopedAttendanceEditor({
                 <div key={student.id} className="flex flex-col gap-3 border-b border-[var(--border)] p-3 last:border-0 md:flex-row md:items-center">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{name}</p>
-                    <p className="text-xs muted">{student.admission_no} · Roll {student.roll_no || "—"}{current ? "" : " · Unmarked"}</p>
+                    <p className="text-xs muted">{student.admission_no} · Roll {student.roll_no || "Not recorded"}</p>
+                    {!current && <span className="badge text-warning mt-1">Unmarked</span>}
                   </div>
                   {/* Pills are relative so their sr-only radios stay inside the scrolling list instead of stretching the page. */}
                   {/* Phones: equal pills in a grid whose cells are never narrower than "Present"/"Holiday" (44px at 11px + padding), so a label wraps between words or moves to the next row instead of splitting mid-word. */}
                   <div role="radiogroup" aria-label={`Attendance for ${name}`} className="grid grid-cols-[repeat(auto-fit,minmax(3.125rem,1fr))] gap-1 md:flex md:flex-wrap md:gap-1.5">
                     {attendanceStatuses.filter((status) => status !== "holiday" || canChooseHoliday || current === "holiday").map((status) => (
-                      <label key={status} className={`relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-0.5 text-center text-[11px] font-semibold break-normal md:flex-none md:px-3 md:text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-600 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${current === status
+                      <label key={status} className={`relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border px-0.5 text-center text-[11px] font-semibold break-normal md:flex-none md:px-3 md:text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--primary)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${current === status
                         ? statusTone[status] : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}>
                         <input type="radio" name={`attendance-${student.id}`} value={status} checked={current === status}
                           disabled={rowDisabled || (status === "holiday" && !canChooseHoliday)} onChange={() => mark(student.id, status)} className="sr-only" />
@@ -363,7 +364,7 @@ function ScopedAttendanceEditor({
       {(dirty || canEdit || message) && <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-3 border-t border-[var(--border)] bg-[var(--surface)] py-3 lg:bottom-0">
         {message && <p role={message.error ? "alert" : "status"} className={`notice w-full ${message.error ? "notice-error" : message.pending ? "notice-warning" : "notice-success"}`}>{message.text}</p>}
         {dirty && <p className="text-xs muted">{dirtyIds.length} unsaved change{dirtyIds.length === 1 ? "" : "s"}. {historical ? "Request or discard before changing the date or class." : "Save or discard before changing the date or class."}</p>}
-        {canEdit && <button type="button" disabled={!ready || saving || !dirty || !students.length || (historical && (correctionConflict || !correctionReason.trim()))} onClick={save} className="min-h-11 w-full rounded-xl gradient px-4 py-2.5 text-sm font-bold disabled:opacity-50 sm:w-auto">
+        {canEdit && <button type="button" disabled={!ready || saving || !dirty || !students.length || (historical && (correctionConflict || !correctionReason.trim()))} onClick={save} className="btn btn-primary w-full sm:w-auto">
           {historical ? saving ? "Submitting correction…" : "Request correction" : saving ? "Saving attendance…" : "Save Attendance"}
         </button>}
       </div>}

@@ -12,9 +12,9 @@ export default async function ForgotPasswordPage({ searchParams }: {
         <Link href="/login" className="mb-8 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--primary)]">
           <ArrowLeft size={16} aria-hidden="true" /> Back to sign in
         </Link>
-        <div className="grid size-12 place-items-center rounded-2xl gradient"><ShieldCheck size={22} aria-hidden="true" /></div>
-        <h1 className="mt-5 text-2xl font-black">Reset your password</h1>
-        <p className="mt-2 text-sm muted">Enter the email address on your school account.</p>
+        <div className="grid size-12 place-items-center rounded-[var(--radius)] bg-[var(--primary-soft)] text-[var(--primary)]"><ShieldCheck size={22} aria-hidden="true" /></div>
+        <h1 className="mt-5 page-title">Reset your password</h1>
+        <p className="mt-2 page-description">Enter the email address on your school account.</p>
         {error === "invalid_recovery" && (
           <p role="alert" className="login-error mt-4">
             That reset link could not be opened. Request a new link and open it in this browser.

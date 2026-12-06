@@ -78,14 +78,14 @@ function Schedule({ assessmentId, role, userId }: Props) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="page-header">
         <div>
           {exact && <Link href={`/modules/exams?view=${role === "parent" ? "guardian" : "student"}`}
             className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--primary)] hover:underline">
             <ArrowLeft size={16} aria-hidden="true" /> Back to exam schedule
           </Link>}
-          <h1 className="text-3xl font-black">Exam schedule</h1>
-          <p className="mt-2 text-sm muted">{exact ? "Published exam details." : "Upcoming exams shared by your school."}</p>
+          <h1 className="page-title">Exam schedule</h1>
+          <p className="page-description">{exact ? "Published exam details." : "Upcoming exams shared by your school."}</p>
         </div>
         {valid && !sessionChanged && (
           <button type="button" aria-label="Refresh exam schedule" disabled={!result} onClick={refresh} className={button}>
@@ -149,7 +149,7 @@ function ExamList({ role, page, offset, onPage }: {
         ))}
       </ul> : <p className="p-5 text-sm muted">{offset ? "No upcoming exams on this page." : "No upcoming exams are scheduled."}</p>}
       {(offset > 0 || next) && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] p-4">
-        <p className="text-sm muted">{rows.length ? `Showing ${offset + 1}–${offset + rows.length} of ${total_count}` : `${total_count} upcoming exams`}</p>
+        <p className="text-sm muted">{rows.length ? `Showing ${offset + 1} to ${offset + rows.length} of ${total_count}` : `${total_count} upcoming exams`}</p>
         <div className="flex gap-2">
           <button type="button" className={button} aria-label="Previous exams" disabled={offset === 0} onClick={() => onPage(offset - pageSize)}>Previous</button>
           <button type="button" className={button} aria-label="Next exams" disabled={!next} onClick={() => onPage(offset + pageSize)}>Next</button>

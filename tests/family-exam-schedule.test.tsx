@@ -79,16 +79,16 @@ describe("family exam schedule", () => {
       rows: options.offset ? [other] : rows, total_count: 31,
     }));
     render(<ModulePage />);
-    expect(await screen.findByText("Showing 1–30 of 31")).toBeInTheDocument();
+    expect(await screen.findByText("Showing 1 to 30 of 31")).toBeInTheDocument();
     expect(screen.getByRole("main", { name: "parent workspace" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Exam 1 / })).toHaveAttribute("href", `/modules/exams?view=guardian&assessment=${rows[0].id}`);
     await user.click(screen.getByRole("button", { name: "Next exams" }));
-    expect(await screen.findByText("Showing 31–31 of 31")).toBeInTheDocument();
+    expect(await screen.findByText("Showing 31 to 31 of 31")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Geometry quiz/ })).toHaveAttribute("href", `/modules/exams?view=guardian&assessment=${other.id}`);
     expect(screen.getByRole("button", { name: "Next exams" })).toBeDisabled();
     expect(loadList).toHaveBeenLastCalledWith(expect.anything(), { userId: actor, role: "parent", offset: 30 }, expect.any(AbortSignal));
     await user.click(screen.getByRole("button", { name: "Refresh exam schedule" }));
-    expect(await screen.findByText("Showing 1–30 of 31")).toBeInTheDocument();
+    expect(await screen.findByText("Showing 1 to 30 of 31")).toBeInTheDocument();
   });
 
   it.each([["student", "student"], ["parent", "guardian"]] as const)("opens only the exact %s exam on mixed accounts", async (role, view) => {

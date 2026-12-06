@@ -65,14 +65,14 @@ function HomeworkDetail({ activityId, role, userId }: Props) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="page-header">
         <div>
           <Link href={familyNotificationsHref(role)}
             className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--primary)] hover:underline">
             <ArrowLeft size={16} aria-hidden="true" /> Back to notifications
           </Link>
-          <h1 className="text-3xl font-black">Homework</h1>
-          <p className="mt-2 text-sm muted">Homework set by your child’s teacher.</p>
+          <h1 className="page-title">Homework</h1>
+          <p className="page-description">Homework set by your child’s teacher.</p>
         </div>
         {validId && !sessionChanged && (
           <button type="button" aria-label="Refresh homework" disabled={refreshing}

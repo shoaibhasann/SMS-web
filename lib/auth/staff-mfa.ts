@@ -134,7 +134,7 @@ export async function listAuthenticators(client: SupabaseClient): Promise<Authen
 }
 export async function enrollAuthenticator(client: SupabaseClient, friendlyName: string) {
   const name = friendlyName.trim();
-  if (name.length < 2 || name.length > 60 || /[\u0000-\u001f\u007f]/.test(name)) throw new StaffMfaError("Use a 2–60 character device name.", "verification");
+  if (name.length < 2 || name.length > 60 || /[\u0000-\u001f\u007f]/.test(name)) throw new StaffMfaError("Use a 2 to 60 character device name.", "verification");
   const result = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: name, issuer: "SMS School" });
   providerError(result.error, "Setup could not be confirmed. Refresh the authenticator list before starting another setup.");
   if (!result.data || result.data.type !== "totp") throw new StaffMfaError("Authenticator setup could not be confirmed.");

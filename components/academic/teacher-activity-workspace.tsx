@@ -303,7 +303,7 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
     setSelectedSectionId(entry.log.section_id);
     setSelectedSubjectId(entry.log.subject_id);
     setMessage("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -403,7 +403,7 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
       setDueDate("");
       setMaximumMarks("");
       setMessage(editingActivityId
-        ? destinationStatus === "published" ? `${label} updated successfully.` : `${label} updated. Draft — visible only to teacher.`
+        ? destinationStatus === "published" ? `${label} updated successfully.` : `${label} updated. Draft. Visible only to teacher.`
         : module === "classwork" ? "Classwork submitted successfully." : "Homework submitted successfully.");
       await load();
     } catch (saveError) {
@@ -480,10 +480,9 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 dark:text-blue-300">Teacher Workspace</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">{label}</h1>
-        <button type="button" disabled={saving || loading} className="mt-3 min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => { setLoading(true); setEntries([]); resetForm(); setPendingDelete(null); setError(""); void load(); }}>Refresh teaching access</button>
+      <header className="page-header">
+        <h1 className="page-title">{label}</h1>
+        <button type="button" disabled={saving || loading} className="btn btn-secondary" onClick={() => { setLoading(true); setEntries([]); resetForm(); setPendingDelete(null); setError(""); void load(); }}>Refresh teaching access</button>
       </header>
 
       {message && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-sm text-success">{message}</div>}
@@ -562,7 +561,7 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
         {module === "homework" && <label className="block max-w-sm text-sm font-semibold"><span className="mb-2 block leading-5">Maximum marks (optional)</span><input type="number" min={0} step="0.01" value={maximumMarks} onChange={(event) => setMaximumMarks(event.target.value)} className="field w-full" /><span className="mt-2 block text-xs muted">Set a maximum for numeric grades. Without it, submissions can receive written feedback.</span></label>}
         {editingActivityId && <p className="text-sm muted">To use another date, class or subject, create new work.</p>}
         {selectedEntry?.log.status === "draft" && <p className="flex flex-wrap items-center gap-2"><span className="badge text-warning">Draft</span><span className="text-xs muted">Visible only to teacher. Editing will not publish the parent log.</span></p>}
-        <button type="submit" disabled={saving || loading || !academicYearId || !assignments.length || !classes.length || !selectedAssignment || sectionsLoading || Boolean(sectionsError)} className="inline-flex items-center gap-2 rounded-xl gradient px-5 py-3 text-sm font-bold disabled:opacity-50">
+        <button type="submit" disabled={saving || loading || !academicYearId || !assignments.length || !classes.length || !selectedAssignment || sectionsLoading || Boolean(sectionsError)} className="btn btn-primary">
           {editingActivityId ? <Pencil size={16} /> : <Plus size={16} />}{saving ? "Saving..." : editingActivityId ? `Update ${label}` : `Submit ${label}`}
         </button>
         {module === "homework" && assignments.length > 0 && (
@@ -599,10 +598,10 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
           }} className="min-h-11 rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">Apply history filters</button><p className="mt-2 text-xs muted">Apply to load all matching saved work, including older years. Your open draft is kept.</p></div>
         </div>
         {loading ? <LoadingState variant="table" className="p-5 text-sm muted">Loading complete {label.toLowerCase()} history for the selected scope...</LoadingState> : visibleEntries.length === 0 ? (
-          <div className="p-8 text-center">
-            <h3 className="font-bold">No {label} Yet</h3>
-            <p className="mt-1 text-sm muted">You haven&apos;t submitted any {label.toLowerCase()} yet.</p>
-            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="mt-4 inline-flex items-center gap-2 rounded-xl gradient px-4 py-2.5 text-sm font-bold"><Plus size={16} />Add {label}</button>
+          <div className="empty-state">
+            <h3 className="sr-only">No {label} Yet</h3>
+            <p>Saved {label.toLowerCase()} will appear here.</p>
+            <button type="button" onClick={() => window.scrollTo({ top: 0 })} className="btn btn-primary"><Plus size={16} />Add {label}</button>
           </div>
         ) : (
           <div className="divide-y divide-[var(--border)]">
@@ -627,7 +626,7 @@ function TeacherAcademicActivityView({ module }: { module: ActivityModule }) {
                         <div><dt className="text-xs muted">Class</dt><dd className="mt-1 font-medium">{className(entry.log.class_id)}</dd></div>
                         <div><dt className="text-xs muted">Section</dt><dd className="mt-1 font-medium">{sectionName(entry.log.section_id)}</dd></div>
                         <div><dt className="text-xs muted">Subject</dt><dd className="mt-1 font-medium">{subjectName(entry.log.subject_id)}</dd></div>
-                        {module === "homework" && <div><dt className="text-xs muted">Due Date</dt><dd className="mt-1 font-medium">{entry.activity.due_date ? displayDate(entry.activity.due_date) : "—"}</dd></div>}
+                        {module === "homework" && <div><dt className="text-xs muted">Due Date</dt><dd className="mt-1 font-medium">{entry.activity.due_date ? displayDate(entry.activity.due_date) : "Not recorded"}</dd></div>}
                         <div><dt className="text-xs muted">Teacher</dt><dd className="mt-1 font-medium">{entry.log.teacher_id === teacherId ? `${teacherName}${teacherEmail ? ` · ${teacherEmail}` : ""}` : "Previously assigned teacher"}</dd></div>
                         <div><dt className="text-xs muted">Status</dt><dd className="mt-1 flex flex-wrap items-center gap-2">{entry.log.status === "published" ? <span className="badge text-success">Published</span> : <><span className="badge text-warning">Draft</span><span className="text-xs muted">Visible only to teacher</span></>}</dd></div>
                         <div className="sm:col-span-2"><dt className="text-xs muted">{label} Details</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{entry.activity.title}</dd></div>

@@ -62,10 +62,10 @@ export function NoticeInbox({ announcement }: {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="page-header">
         <div>
-          <h1 className="text-3xl font-black">Notices &amp; Circulars</h1>
-          <p className="mt-2 text-sm muted">{announcement ? "Announcement from your notifications." : "Recent notices for your school and audience."}</p>
+          <h1 className="page-title">Notices &amp; Circulars</h1>
+          <p className="page-description">{announcement ? "Announcement from your notifications." : "Recent notices for your school and audience."}</p>
           {announcement && <Link className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline"
             href={role === "parent" ? "/modules/notices?view=guardian" : "/modules/notices"}>View all notices</Link>}
         </div>

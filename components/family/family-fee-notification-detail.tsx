@@ -86,14 +86,14 @@ function FeeDetail({ id, kind, studentId, role, userId }: TargetProps) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="page-header">
         <div>
           <Link href={familyNotificationsHref(role)}
             className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--primary)] hover:underline">
             <ArrowLeft size={16} aria-hidden="true" /> Back to notifications
           </Link>
-          <h1 className="text-3xl font-black">{title}</h1>
-          <p className="mt-2 text-sm muted">{subtitle}</p>
+          <h1 className="page-title">{title}</h1>
+          <p className="page-description">{subtitle}</p>
         </div>
         {validTarget && !sessionChanged && (
           <button type="button" aria-label={refresh} disabled={!result}
@@ -124,8 +124,7 @@ function PaymentSummary({ payment }: { payment: Payment }) {
           <h2 className="text-xl font-bold">{payment.fee_name}</h2>
           <p className="mt-1 text-sm muted">{payment.student_name}</p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${payment.status === "reversed"
-          ? "bg-amber-500/10 text-amber-800 dark:text-amber-300" : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"}`}>
+        <span className={`badge ${payment.status === "reversed" ? "text-warning" : "text-success"}`}>
           {payment.status === "reversed" ? "Reversed" : "Paid"}
         </span>
       </div>
@@ -142,8 +141,7 @@ function FeeSummary({ fee }: { fee: Fee }) {
           <h2 className="text-xl font-bold">{fee.fee_name}</h2>
           <p className="mt-1 text-sm muted">{fee.student_name}</p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${fee.status === "overdue"
-          ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}>
+        <span className="badge text-warning">
           {fee.status === "overdue" ? "Overdue" : "Due"}
         </span>
       </div>

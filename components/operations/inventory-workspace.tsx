@@ -35,8 +35,8 @@ export function InventoryWorkspace({ userId }: { userId: string }) {
   return <div className="space-y-5">
     <header className="flex items-start gap-3">
       <Boxes className="mt-1 shrink-0 text-[var(--primary)]" aria-hidden="true" />
-      <div><h1 className="text-2xl font-bold sm:text-3xl">Inventory</h1>
-        <p className="mt-2 text-sm muted">Track supplies, stock levels and movement history.</p></div>
+      <div><h1 className="page-title">Inventory</h1>
+        <p className="page-description">Track supplies, stock levels and movement history.</p></div>
     </header>
     {problem ? <div className="card space-y-3 p-5"><p role="alert">{problem}</p>
       <button type="button" className="btn btn-secondary" onClick={() => { setProblem(""); setRetry((n) => n + 1); }}>Retry</button></div>

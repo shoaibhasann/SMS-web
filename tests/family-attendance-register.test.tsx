@@ -85,7 +85,7 @@ describe("FamilyAttendanceRegister", () => {
 
     const table = await screen.findByRole("table", { name: "Attendance history" });
     expect(within(table).getAllByRole("row")).toHaveLength(31);
-    expect(screen.getByText("Showing 1–30 of 31 records")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1 to 30 of 31 records")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /save|mark|edit/i })).not.toBeInTheDocument();
@@ -95,12 +95,12 @@ describe("FamilyAttendanceRegister", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     const finalRow = await screen.findByRole("row", { name: /half day/i });
     expect(finalRow.querySelector("time")).toHaveAttribute("datetime", "2026-10-31");
-    expect(screen.getByText("Showing 31–31 of 31 records")).toBeInTheDocument();
+    expect(screen.getByText("Showing 31 to 31 of 31 records")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
     expect(loadHistory).toHaveBeenLastCalledWith(client, pupilOne, { offset: 30, limit: 30 });
 
     await user.click(screen.getByRole("button", { name: "Previous" }));
-    expect(await screen.findByText("Showing 1–30 of 31 records")).toBeInTheDocument();
+    expect(await screen.findByText("Showing 1 to 30 of 31 records")).toBeInTheDocument();
     expect(loadHistory).toHaveBeenLastCalledWith(client, pupilOne, { offset: 0, limit: 30 });
   });
 

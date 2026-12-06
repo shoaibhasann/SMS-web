@@ -155,7 +155,7 @@ export function AttendanceCorrectionQueue({ client, schoolId, userId, own = fals
                       <textarea required rows={2} maxLength={500} value={reason} disabled={saving} onChange={(event) => setReason(event.target.value)} className="field" />
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      <button type="submit" value="approved" disabled={disabled || saving || outdated.has(request.id) || requiresRefresh === request.id || !reason.trim()} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Approve correction</button>
+                      <button type="submit" value="approved" disabled={disabled || saving || outdated.has(request.id) || requiresRefresh === request.id || !reason.trim()} className="btn btn-primary">Approve correction</button>
                       <button type="submit" value="rejected" disabled={disabled || saving || requiresRefresh === request.id || !reason.trim()} className={buttonClass}>Reject correction</button>
                       <button type="button" disabled={saving} className={buttonClass} onClick={() => { setSelected(""); setReason(""); }}>Cancel</button>
                     </div>

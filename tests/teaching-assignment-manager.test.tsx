@@ -108,7 +108,7 @@ describe("administrator and principal assignment workflow", () => {
     render(<TeachingAssignmentManager repository={repo} />);
     await user.click(await screen.findByRole("button", { name: "Remove" }));
     const dialog = screen.getByRole("group", { name: "Confirm assignment removal" });
-    expect(await within(dialog).findByText("Monday · Period 2 · 08:00–09:00 · Class 1 / Section A")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Monday · Period 2 · 08:00 to 09:00 · Class 1 / Section A")).toBeInTheDocument();
     expect(within(dialog).getByText(/timetable periods use this assignment and are removed with it/)).toBeInTheDocument();
     expect(repo.timetablePeriods).toHaveBeenCalledWith("a", "assignment");
   });
@@ -120,10 +120,10 @@ describe("administrator and principal assignment workflow", () => {
     await waitFor(() => expect(repo.timetablePeriods).toHaveBeenCalledWith("a", "assignment"));
     // A class-teacher-only edit keeps the periods, so no removal warning is shown.
     await user.click(screen.getByRole("checkbox", { name: "Mark as class teacher" }));
-    expect(screen.queryByText("Wednesday · Period 1 · 10:00–10:40 · Class 1 (whole class)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Wednesday · Period 1 · 10:00 to 10:40 · Class 1 (whole class)")).not.toBeInTheDocument();
     expect(screen.queryByText(/removes these timetable periods/)).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole("combobox", { name: "Class" }), "class-2");
-    expect(await screen.findByText("Wednesday · Period 1 · 10:00–10:40 · Class 1 (whole class)")).toBeInTheDocument();
+    expect(await screen.findByText("Wednesday · Period 1 · 10:00 to 10:40 · Class 1 (whole class)")).toBeInTheDocument();
     expect(screen.getByText(/Changing the teacher, class, section or subject removes these timetable periods/)).toBeInTheDocument();
     await user.selectOptions(screen.getByRole("combobox", { name: "Class" }), "class");
     await user.selectOptions(screen.getByRole("combobox", { name: "Section" }), "section");

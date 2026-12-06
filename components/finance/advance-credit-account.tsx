@@ -28,7 +28,7 @@ type DayStatus = { day: string; open: boolean; error?: string };
 type Records = { key: string; account?: OfficeCreditAccount; fees?: FeeLedgerRow[]; requests?: CreditChangeRequest[]; requestCount?: number; day?: DayStatus; error?: string };
 const size = 20;
 const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
-const primary = `${button} border-blue-700 bg-blue-700 text-white hover:bg-blue-800`;
+const primary = "btn btn-primary";
 const errorClass = "rounded-xl border border-red-500/25 bg-red-500/5 p-4 text-sm text-red-800 dark:text-red-300";
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const activityLabels: Record<CreditActivity["kind"], string> = { receipt: "Advance received", allocation: "Applied to fee", allocation_return: "Returned to credit", refund: "Offline refund paid", receipt_reversal: "Advance entry reversed" };
@@ -100,14 +100,14 @@ function Fields({ id, amount, setAmount, reason, setReason, disabled, amountLabe
 }) {
   return <div className="grid gap-4 sm:grid-cols-2">
     {!hideAmount && <div><label htmlFor={`${id}-amount`} className="mb-2 block text-sm font-semibold">{amountLabel}</label><input id={`${id}-amount`} className="field" inputMode="decimal" autoComplete="off" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} required disabled={disabled} /></div>}
-    <div className={hideAmount ? "sm:col-span-2" : ""}><label htmlFor={`${id}-reason`} className="mb-2 block text-sm font-semibold">Reason</label><input id={`${id}-reason`} className="field" value={reason} onChange={(event) => setReason(event.target.value)} minLength={5} maxLength={500} required disabled={disabled} aria-describedby={`${id}-reason-help`} /><p id={`${id}-reason-help`} className="mt-1 text-xs muted">5–500 printable characters, on one line. Internal school record.</p></div>
+    <div className={hideAmount ? "sm:col-span-2" : ""}><label htmlFor={`${id}-reason`} className="mb-2 block text-sm font-semibold">Reason</label><input id={`${id}-reason`} className="field" value={reason} onChange={(event) => setReason(event.target.value)} minLength={5} maxLength={500} required disabled={disabled} aria-describedby={`${id}-reason-help`} /><p id={`${id}-reason-help`} className="mt-1 text-xs muted">5 to 500 printable characters, on one line. Internal school record.</p></div>
   </div>;
 }
 function MethodFields({ id, method, setMethod, reference, setReference, disabled, prefix = "Payment" }: {
   id: string; method: ManualPaymentMethod; setMethod: (value: ManualPaymentMethod) => void; reference: string; setReference: (value: string) => void; disabled: boolean; prefix?: string;
 }) {
   return <div className="grid gap-4 sm:grid-cols-2"><div><label htmlFor={`${id}-method`} className="mb-2 block text-sm font-semibold">{prefix} method</label><select id={`${id}-method`} className="field" value={method} disabled={disabled} onChange={(event) => { if (isManualPaymentMethod(event.target.value)) setMethod(event.target.value); }}>{manualPaymentMethods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
-    <div><label htmlFor={`${id}-reference`} className="mb-2 block text-sm font-semibold">Unique {prefix === "Payment" ? "receipt" : "payout"} / transaction reference</label><input id={`${id}-reference`} className="field" value={reference} onChange={(event) => setReference(event.target.value)} minLength={3} maxLength={120} required disabled={disabled} /><p className="mt-1 text-xs muted">Required for all methods, including cash. Use 3–120 printable characters. Each separate physical receipt or payout needs a different reference; reuse the saved operation to retry the same one.</p></div></div>;
+    <div><label htmlFor={`${id}-reference`} className="mb-2 block text-sm font-semibold">Unique {prefix === "Payment" ? "receipt" : "payout"} / transaction reference</label><input id={`${id}-reference`} className="field" value={reference} onChange={(event) => setReference(event.target.value)} minLength={3} maxLength={120} required disabled={disabled} /><p className="mt-1 text-xs muted">Required for all methods, including cash. Use 3 to 120 printable characters. Each separate physical receipt or payout needs a different reference; reuse the saved operation to retry the same one.</p></div></div>;
 }
 
 export function AdvanceCreditAccount(props: Props) {
@@ -221,7 +221,7 @@ function ScopedAdvanceCreditAccount({ client, schoolId, studentId, userId, canRe
       } else if (kind === "allocation") {
         if (!selectedFee?.financial_token || selectedFee.balance === null || delta > toPaise(selectedFee.balance)) throw new Error("Choose a valid fee and an amount within its outstanding balance.");
         showConfirmation({ operation: { kind: "allocation", input: { studentId, feeId: selectedFee.demand_id, amount: normalizedAmount, expectedCreditToken: account.financial_token!, expectedFeeToken: selectedFee.financial_token, reason: normalizedReason, requestId } }, amount: normalizedAmount,
-          title: "Confirm credit application", detail: `${selectedFee.fee_name} · ${formatFeeBillingPeriod(selectedFee.billing_period)}. Fee balance becomes ${formatMoney(fromPaise(toPaise(selectedFee.balance) - delta))}; available credit becomes ${formatMoney(fromPaise(available - delta))}. The server rechecks both balances.`, cash: "New money received: ₹0.00" });
+          title: "Confirm credit application", detail: `${selectedFee.fee_name} · ${selectedFee.billing_period ? formatFeeBillingPeriod(selectedFee.billing_period) : "Not recorded"}. Fee balance becomes ${formatMoney(fromPaise(toPaise(selectedFee.balance) - delta))}; available credit becomes ${formatMoney(fromPaise(available - delta))}. The server rechecks both balances.`, cash: "New money received: ₹0.00" });
       } else {
         const targetFee = kind === "allocation_return" ? fees.find((fee) => fee.demand_id === target?.fee_id) : undefined;
         if (kind !== "refund" && (!target || target.kind !== (kind === "allocation_return" ? "allocation" : "receipt"))) throw new Error("Choose the original entry from this loaded activity page.");
@@ -344,7 +344,7 @@ function ScopedAdvanceCreditAccount({ client, schoolId, studentId, userId, canRe
         </form>}
         {tab === "apply" && <form aria-label="Apply advance form" className="space-y-4" onSubmit={(event) => prepare(event, "allocation")}>
           <div><h3 className="text-lg font-bold">Apply stored credit</h3><p className="mt-1 text-sm muted">Reduce this student&apos;s fee balance with available credit. This creates no new cash receipt and does not add to day collections.</p></div>
-          <div><label htmlFor={`${id}-fee`} className="mb-2 block text-sm font-semibold">Fee to settle</label><select id={`${id}-fee`} className="field" required value={feeId} disabled={locked || Boolean(confirmation) || !account} onChange={(event) => setFeeId(event.target.value)}><option value="">Choose outstanding fee</option>{payableFees.map((fee) => <option key={fee.demand_id} value={fee.demand_id}>{fee.fee_name} · {formatFeeBillingPeriod(fee.billing_period)} · {fee.academic_year_name} · {displayMoney(fee.balance)}</option>)}</select></div>
+          <div><label htmlFor={`${id}-fee`} className="mb-2 block text-sm font-semibold">Fee to settle</label><select id={`${id}-fee`} className="field" required value={feeId} disabled={locked || Boolean(confirmation) || !account} onChange={(event) => setFeeId(event.target.value)}><option value="">Choose outstanding fee</option>{payableFees.map((fee) => <option key={fee.demand_id} value={fee.demand_id} aria-label={fee.billing_period ? undefined : `${fee.fee_name} · ${formatFeeBillingPeriod(fee.billing_period)} · ${fee.academic_year_name} · ${displayMoney(fee.balance)}`}>{fee.fee_name} · {fee.billing_period ? formatFeeBillingPeriod(fee.billing_period) : "Not recorded"} · {fee.academic_year_name} · {displayMoney(fee.balance)}</option>)}</select></div>
           {account && payableFees.length === 0 && <p className="text-sm muted">No valid outstanding fees are available for this student.</p>}
           <Fields id={`${id}-apply`} amount={amount} setAmount={setAmount} reason={reason} setReason={setReason} disabled={locked || Boolean(confirmation)} />
           <button className={primary} type="submit" disabled={locked || !dataReady || requiresRefresh || Boolean(confirmation)}>Review credit application</button>

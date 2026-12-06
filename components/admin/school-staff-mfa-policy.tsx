@@ -45,7 +45,7 @@ function OwnSchoolStaffMfaPolicy({ client, userId, schoolId, onLock }: Props) {
     event.preventDefault();
     if (!record?.can_manage || !security?.allowed || security.current_aal !== "aal2" || saving || request.current || conflict) return;
     const submission = intent ?? { schoolId, revision: record.revision, required: !record.required, requestId: crypto.randomUUID(), reason: reason.trim() };
-    if (!intent && (submission.reason.length < 5 || submission.reason.length > 300)) { setError("Use a 5–300 character change reason."); return; }
+    if (!intent && (submission.reason.length < 5 || submission.reason.length > 300)) { setError("Use a 5 to 300 character change reason."); return; }
     setIntent(submission); setSaving(true); setError(""); setNotice("");
     const controller = new AbortController(); request.current = controller;
     try {

@@ -10,6 +10,6 @@ describe("school office phone validation", () => {
   });
 
   it.each(["+(91) 1234567", "-0522 2345678", " (05) 2", "(0522) 2345678 ext9"])("still rejects %s", (phone) => {
-    expect(validateSchoolDetails({ ...details, phone })).toMatch(/7–15 digits/);
+    expect(validateSchoolDetails({ ...details, phone })).toMatch(/7 to 15 digits/);
   });
 });

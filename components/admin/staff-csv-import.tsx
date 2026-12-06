@@ -153,9 +153,9 @@ export function StaffCsvImport({
                   {rows.map((row) => (
                     <tr key={row.rowNumber}>
                       <td className="px-3 py-2 tabular-nums">{row.rowNumber}</td>
-                      <td className="max-w-40 break-words px-3 py-2 font-semibold">{row.employeeId || "—"}</td>
-                      <td className="max-w-52 break-words px-3 py-2">{row.fullName || "—"}</td>
-                      <td className="max-w-32 break-words px-3 py-2">{row.staffType || "—"}</td>
+                      <td className="max-w-40 break-words px-3 py-2 font-semibold">{row.employeeId || "Not recorded"}</td>
+                      <td className="max-w-52 break-words px-3 py-2">{row.fullName || "Not recorded"}</td>
+                      <td className="max-w-32 break-words px-3 py-2">{row.staffType || "Not recorded"}</td>
                       <td className="px-3 py-2">
                         {feedback?.kind === "success" ? "Imported"
                           : row.issue ? <span className="text-red-700 dark:text-red-400">{row.issue}</span> : "Ready"}

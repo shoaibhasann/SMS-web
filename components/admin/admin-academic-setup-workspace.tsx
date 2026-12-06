@@ -52,9 +52,8 @@ export function AdminAcademicSetupWorkspace({ userId }: { userId: string }) {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-[var(--primary)]">Academics · Configuration</p>
-        <h1 className="mt-1 text-3xl font-black">Academics &amp; Subjects</h1>
-        <p className="mt-2 text-sm muted">Set up the academic years, classes, sections and subjects used by enrollment and attendance.</p>
+        <h1 className="page-title">Academics &amp; Subjects</h1>
+        <p className="page-description">Set up the academic years, classes, sections and subjects used by enrollment and attendance.</p>
       </header>
       {sessionChanged ? <p role="alert" className="text-sm text-danger">Your sign-in changed. Refresh to check access.</p> : error ? (
         <section className="card space-y-3 p-4">
@@ -159,7 +158,7 @@ function SchoolAcademicSetup({ client, schoolId, userId, saving, setSaving }: {
   return (
     <section className="card space-y-4 p-4 sm:p-6" aria-label="School academic setup">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" aria-label="Record type"><SlidingIndicator className="rounded-xl border border-[var(--border)] bg-blue-700 [--slider-disabled-opacity:.6]" />
+        <div className="page-tabs flex flex-wrap gap-2" aria-label="Record type"><SlidingIndicator className="rounded-xl border border-[var(--border)] bg-blue-700 [--slider-disabled-opacity:.6]" />
           {tabs.map((tab) => (
             <button key={tab.key} type="button" aria-pressed={selectedTab.key === tab.key} disabled={saving}
               className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold aria-pressed:bg-blue-700 aria-pressed:text-white disabled:opacity-60"
@@ -235,7 +234,7 @@ function SchoolAcademicSetup({ client, schoolId, userId, saving, setSaving }: {
                     <label className="block space-y-1 text-sm font-semibold"><span>Subject code (optional)</span><input name="code" maxLength={30} className="field" /></label>
                   )}
                   <div className="sm:col-span-2">
-                    <button type="submit" className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+                    <button type="submit" className="btn btn-primary">
                       {saving ? "Saving…" : `Add ${selectedTab.name}`}
                     </button>
                   </div>

@@ -201,11 +201,10 @@ function PeopleWorkspace({ mode }: { mode: Mode }) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="page-header">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-blue-600">School Administration</p>
-          <h1 className="mt-1 text-3xl font-black">{title}</h1>
-          <p className="mt-2 text-sm muted">{description}</p>
+          <h1 className="page-title">{title}</h1>
+          <p className="page-description">{description}</p>
         </div>
         <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)]">
           <RefreshCw size={16} /> Refresh
